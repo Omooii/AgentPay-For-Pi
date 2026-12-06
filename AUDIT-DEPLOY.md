@@ -6,6 +6,15 @@ Ini **audit AI-assisted self-audit** oleh agent pembangunnya sendiri,
 dengan `server.py`, sebelum push GitHub publik dan deploy Cloudflare
 Workers. Tidak ada deploy/akun/repo/push yang dilakukan dalam audit ini.
 
+> **Pembaruan status (6 Desember 2026, setelah audit):** paket sudah
+> ter-push ke GitHub dan API ter-deploy di Cloudflare Pages —
+> `https://agentpay-for-pi.pages.dev/health` live 200 OK,
+> `payments_enabled: false`. Homepage masih 404 pada cek terakhir
+> karena Build output directory belum `public`. Perbaikan teknis
+> lanjutan (README, package.json, LICENSE, tautan footer
+> privacy/terms, sinkronisasi validasi `server.py`) diterapkan
+> setelah audit ini; pembayaran tetap belum aktif.
+
 ## Hasil tes persis
 
 - `node --test worker/test/worker.test.js` — **13 pass, 0 fail**

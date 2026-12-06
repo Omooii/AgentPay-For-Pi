@@ -1,0 +1,11 @@
+{
+  "name": "agentpay-for-pi",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "AgentPay for Pi — Staging/Testnet prototype: Pi Login verification and invoice checks. Payments are not enabled.",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/pages-functions.test.js worker/test/worker.test.js"
+  }
+}

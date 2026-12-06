@@ -8,6 +8,7 @@ No Pi payment is created by this prototype yet.
 from __future__ import annotations
 
 import json
+import math
 import os
 import time
 import urllib.error
@@ -19,7 +20,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 PUBLIC = ROOT / "public"
 PI_ME_URL = "https://api.minepi.com/v2/me"
-SEEN_NONCES: set[str] = set()
+# Insertion-ordered dict used as a bounded set (oldest evicted first).
+SEEN_NONCES: dict[str, None] = {}
+MAX_SEEN_NONCES = 10000
 
 CSP = (
     "default-src 'self'; "
@@ -27,6 +30,7 @@ CSP = (
     "style-src 'self'; "
     "img-src 'self' data:; "
     "connect-src 'self' https://socialchain.app; "
+    "object-src 'none'; "
     "frame-ancestors 'self' https://*.pinet.com https://*.minepi.com; "
     "base-uri 'none'; form-action 'self'"
 )
@@ -41,8 +45,8 @@ def decimal_value(value: object) -> Decimal | None:
 
 
 def check_invoice(payload: dict) -> tuple[int, dict]:
-    merchant = str(payload.get("merchant", "")).strip()
-    nonce = str(payload.get("nonce", "")).strip()
+    merchant = payload.get("merchant").strip() if isinstance(payload.get("merchant"), str) else ""
+    nonce = payload.get("nonce").strip() if isinstance(payload.get("nonce"), str) else ""
     amount = decimal_value(payload.get("amount"))
     limit = decimal_value(payload.get("limit"))
     expires_at = payload.get("expires_at")
@@ -55,14 +59,24 @@ def check_invoice(payload: dict) -> tuple[int, dict]:
         return 400, {"approved": False, "reason": "Batas belanja harus lebih dari 0."}
     if amount > limit:
         return 200, {"approved": False, "reason": "Jumlah melebihi batas belanja."}
-    if not isinstance(expires_at, (int, float)) or expires_at <= time.time():
+    now = time.time()
+    if (
+        not isinstance(expires_at, (int, float))
+        or isinstance(expires_at, bool)
+        or not math.isfinite(expires_at)
+        or expires_at <= now
+    ):
         return 200, {"approved": False, "reason": "Invoice sudah kedaluwarsa."}
+    if expires_at > now + 86400:
+        return 200, {"approved": False, "reason": "Masa berlaku invoice tidak valid."}
     if not nonce or len(nonce) > 128:
         return 400, {"approved": False, "reason": "Nonce invoice tidak valid."}
     if nonce in SEEN_NONCES:
         return 200, {"approved": False, "reason": "Invoice terdeteksi replay."}
 
-    SEEN_NONCES.add(nonce)
+    if len(SEEN_NONCES) >= MAX_SEEN_NONCES:
+        SEEN_NONCES.pop(next(iter(SEEN_NONCES)))
+    SEEN_NONCES[nonce] = None
     return 200, {
         "approved": True,
         "reason": "Invoice lolos pemeriksaan awal. Pembayaran belum dibuat.",
@@ -163,7 +177,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(400, {"error": "invalid_json"})
             return
         if self.path == "/api/auth/verify":
-            status, result = verify_pi_token(str(payload.get("access_token", "")))
+            token = payload.get("access_token")
+            status, result = verify_pi_token(token if isinstance(token, str) else "")
             self.send_json(status, result)
             return
         if self.path == "/api/invoice/check":

@@ -1,7 +1,11 @@
 # Deploy AgentPay for Pi ke Cloudflare Pages (gratis)
 
-Status: **paket siap, BELUM ter-deploy.** App tetap Staging/Testnet,
-pembayaran belum aktif (`payments_enabled: false`). Jalur utama yang
+Status (6 Desember 2026): **API sudah ter-deploy** —
+`https://agentpay-for-pi.pages.dev/health` live 200 OK dengan
+`payments_enabled: false`. Homepage masih 404 pada cek terakhir
+karena Build output directory belum diatur ke `public`; atur ke
+`public` lalu Retry deployment agar halaman statis ikut live.
+App tetap Staging/Testnet, pembayaran belum aktif. Jalur utama yang
 dipakai: **Cloudflare Pages** dari repo GitHub `Omooii/AgentPay-For-Pi`,
 project `agentpay-for-pi`, URL hasil `https://agentpay-for-pi.pages.dev`.
 
@@ -65,3 +69,10 @@ terpisah untuk submission — itu keputusan lain, bukan bagian paket ini.
 `https://agentpay-for-pi.<nama-subdomain-akun>.workers.dev` dengan rute
 yang sama. Pilih satu jalur saja agar URL yang didaftarkan ke Pi
 Developers tidak membingungkan.
+
+## Catatan CSP
+
+`connect-src` saat ini hanya `'self' https://socialchain.app`. Uji
+langsung di Pi Browser/Sandbox apakah Pi SDK membutuhkan domain
+tambahan (mis. `*.minepi.com`/`*.pinet.com`) sebelum melonggarkannya;
+jangan longgarkan membabi buta.
