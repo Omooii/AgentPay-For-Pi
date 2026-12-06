@@ -1,10 +1,14 @@
 # Deploy AgentPay for Pi ke Cloudflare Pages (gratis)
 
-Status (6 Desember 2026): **API sudah ter-deploy** —
-`https://agentpay-for-pi.pages.dev/health` live 200 OK dengan
-`payments_enabled: false`. Homepage masih 404 pada cek terakhir
-karena Build output directory belum diatur ke `public`; atur ke
-`public` lalu Retry deployment agar halaman statis ikut live.
+Status (6 Desember 2026): **live** — homepage, `/health`,
+`/privacy`, dan `/terms` di `https://agentpay-for-pi.pages.dev`
+semua 200 OK, `payments_enabled: false`, Build output directory
+`public` (huruf kecil). Langkah tersisa di Pi Developers (manual,
+helper MCP belum mengizinkan `update_app`): isi frontend URL
+`https://agentpay-for-pi.pages.dev`, privacy
+`https://agentpay-for-pi.pages.dev/privacy`, terms
+`https://agentpay-for-pi.pages.dev/terms`, lalu verifikasi
+kepemilikan URL bila diminta portal.
 App tetap Staging/Testnet, pembayaran belum aktif. Jalur utama yang
 dipakai: **Cloudflare Pages** dari repo GitHub `Omooii/AgentPay-For-Pi`,
 project `agentpay-for-pi`, URL hasil `https://agentpay-for-pi.pages.dev`.

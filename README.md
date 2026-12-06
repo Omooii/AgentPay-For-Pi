@@ -17,11 +17,19 @@ invoice yang sudah kedaluwarsa/replay bisa diblokir lebih dulu.
 
 - `GET https://agentpay-for-pi.pages.dev/health` — **live, 200 OK**:
   `{"ok":true,"network":"testnet","payments_enabled":false}`
-- Homepage `https://agentpay-for-pi.pages.dev/` — **belum live**
-  (masih 404 pada cek terakhir) karena Build output directory di
-  Cloudflare Pages belum diatur ke `public`. API (`/health` dan
-  `functions/`) sudah ter-deploy; halaman statis menunggu pengaturan
-  output directory itu, lalu Retry deployment. Lihat `DEPLOY.md`.
+- Homepage `https://agentpay-for-pi.pages.dev/` — **live, 200 OK**
+  (juga `/privacy` dan `/terms`), tampilan wallet simulasi: saldo
+  Test Pi simulasi lokal, swap simulasi, stake simulasi, merchant
+  simulasi, dan riwayat lokal. Semua berlabel simulasi/testnet;
+  poin tidak dijanjikan bisa ditukar Pi.
+- Pi Developers: `frontend_url`, `privacy_policy_url`, dan
+  `terms_of_service_url` masih harus diisi manual di Developer
+  Portal (helper MCP belum mengizinkan `update_app`):
+  frontend `https://agentpay-for-pi.pages.dev`,
+  privacy `https://agentpay-for-pi.pages.dev/privacy`,
+  terms `https://agentpay-for-pi.pages.dev/terms`.
+  Login Pi memakai `sandbox: true` hanya di Pi Sandbox/localhost;
+  di frontend ter-deploy sandbox dimatikan sesuai dokumentasi Pi.
 
 ## Arsitektur
 

@@ -3,43 +3,88 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>AgentPay for Pi — Staging</title>
+  <title>AgentPay for Pi — Staging Wallet Simulasi</title>
   <link rel="stylesheet" href="/styles.css">
   <script src="https://sdk.minepi.com/pi-sdk.js"></script>
 </head>
 <body>
   <main>
-    <p class="badge">Staging · Test Pi · bukan dana mainnet</p>
-    <h1>AgentPay for Pi</h1>
-    <p>Agent memeriksa merchant, jumlah, batas belanja, kedaluwarsa, dan replay sebelum pembayaran.</p>
-
-    <section>
-      <h2>1. Masuk dengan Pi</h2>
+    <header class="topbar">
+      <div>
+        <p class="badge">Staging · Testnet · Simulasi</p>
+        <h1>AgentPay for Pi</h1>
+      </div>
       <button id="login" type="button">Login Pi</button>
-      <p id="auth-status" role="status">Belum login.</p>
+    </header>
+    <p id="auth-status" class="status" role="status">Belum login. Buka di Pi Browser lalu tekan Login Pi.</p>
+
+    <section class="balance-card" aria-label="Saldo simulasi">
+      <p class="label">Saldo Test Pi (simulasi lokal)</p>
+      <p class="balance"><span id="balance-testpi">100.00</span> <small>Test Pi</small></p>
+      <p class="sub">Token simulasi: <strong id="balance-sim">0.00 SIM</strong> · Stake simulasi: <strong id="balance-staked">0.00 Test Pi</strong></p>
+      <p class="warn">Bukan dana asli/mainnet. Saldo, swap, stake, dan poin di halaman ini hanya simulasi di perangkat ini; poin tidak dijanjikan bisa ditukar Pi.</p>
+      <nav class="quick-actions" aria-label="Aksi cepat">
+        <a href="#bayar">Bayar</a>
+        <a href="#swap">Swap</a>
+        <a href="#stake">Stake</a>
+        <button id="topup-sim" type="button">Top up simulasi</button>
+      </nav>
     </section>
 
-    <section>
-      <h2>2. Pilih layanan merchant</h2>
-      <p>Semua layanan di bawah ini simulasi testnet, bukan pemenuhan asli.</p>
+    <section id="swap">
+      <h2>Swap token simulasi</h2>
+      <p>Kurs contoh simulasi: 1 Test Pi = 10 SIM, biaya simulasi 0,3%. Bukan harga pasar.</p>
+      <label>Dari
+        <select id="swap-from">
+          <option value="testpi">Test Pi (simulasi)</option>
+          <option value="sim">SIM (token simulasi)</option>
+        </select>
+      </label>
+      <label>Jumlah <input id="swap-amount" type="number" min="0" step="any" value="1"></label>
+      <p id="swap-quote" class="status" role="status"></p>
+      <button id="swap-run" type="button">Swap simulasi</button>
+    </section>
+
+    <section id="stake">
+      <h2>Stake simulasi</h2>
+      <p>Kunci Test Pi simulasi dan lihat estimasi poin simulasi. Poin tidak punya nilai uang dan tidak dijanjikan bisa ditukar Pi.</p>
+      <label>Jumlah Test Pi simulasi <input id="stake-amount" type="number" min="0" step="any" value="5"></label>
+      <label>Durasi
+        <select id="stake-days">
+          <option value="7">7 hari · estimasi 1 poin/hari per Test Pi</option>
+          <option value="30" selected>30 hari · estimasi 1,5 poin/hari per Test Pi</option>
+          <option value="90">90 hari · estimasi 2 poin/hari per Test Pi</option>
+        </select>
+      </label>
+      <p id="stake-quote" class="status" role="status"></p>
+      <button id="stake-run" type="button">Stake simulasi</button>
+      <button id="stake-release" type="button" class="secondary">Lepas stake simulasi</button>
+    </section>
+
+    <section id="bayar">
+      <h2>Bayar merchant simulasi</h2>
+      <p>Agent memeriksa merchant, jumlah, batas belanja, kedaluwarsa, dan replay sebelum pembayaran. Semua layanan simulasi testnet, bukan pemenuhan asli; pembayaran Pi belum diaktifkan.</p>
       <div class="catalog">
         <button type="button" data-merchant="Listrik Simulasi" data-amount="1">Bayar listrik</button>
         <button type="button" data-merchant="Pulsa Simulasi" data-amount="0.5">Beli pulsa/data</button>
         <button type="button" data-merchant="Minimarket Simulasi" data-amount="1.5">Barcode minimarket</button>
         <button type="button" data-merchant="Top Up Simulasi" data-amount="0.25">Top up</button>
       </div>
-    </section>
-
-    <section>
-      <h2>3. Periksa invoice</h2>
       <label>Merchant <input id="merchant" value="Warung Contoh" maxlength="80"></label>
       <label>Jumlah Test Pi <input id="amount" type="number" min="0.0000001" step="any" value="1"></label>
       <label>Batas belanja Test Pi <input id="limit" type="number" min="0.0000001" step="any" value="2"></label>
       <button id="check" type="button">Periksa invoice</button>
-      <p id="check-status" role="status">Pembayaran belum diaktifkan pada tahap login ini.</p>
+      <p id="check-status" class="status" role="status">Pembayaran belum diaktifkan pada tahap ini.</p>
+    </section>
+
+    <section>
+      <h2>Riwayat aktivitas lokal</h2>
+      <ul id="history" class="history"></ul>
+      <button id="reset-sim" type="button" class="secondary">Reset simulasi</button>
     </section>
   </main>
   <footer>
+    <p>AgentPay for Pi — Staging/Testnet, simulasi dan hiburan.</p>
     <p><a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms of Service</a></p>
   </footer>
   <script src="/app.js"></script>
