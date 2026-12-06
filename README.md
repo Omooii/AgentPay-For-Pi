@@ -1,6 +1,8 @@
-# AgentPay for Pi
+# AgentPay Wallet
 
-AgentPay for Pi adalah prototipe **Staging/Testnet** untuk Pi Network:
+**AgentPay Wallet** adalah produk wallet multi-aset dan multi-mata uang
+(agent memeriksa invoice dan batas belanja sebelum pembayaran). Edisi
+saat ini adalah **Edisi Pi** — prototipe **Staging/Testnet** untuk Pi Network:
 agent memeriksa invoice merchant dan batas belanja pengguna sebelum
 pembayaran Test Pi dibuat, supaya pembayaran yang melebihi batas atau
 invoice yang sudah kedaluwarsa/replay bisa diblokir lebih dulu.

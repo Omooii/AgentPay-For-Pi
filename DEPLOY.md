@@ -1,4 +1,4 @@
-# Deploy AgentPay for Pi ke Cloudflare Pages (gratis)
+# Deploy AgentPay Wallet (Edisi Pi) ke Cloudflare Pages (gratis)
 
 Status (6 Desember 2026): **live** — homepage, `/health`,
 `/privacy`, dan `/terms` di `https://agentpay-for-pi.pages.dev`
@@ -56,7 +56,7 @@ produksi wajib pindah ke KV atau Durable Object sebelum pembayaran nyata.
 
 ## Setelah URL publik aktif (butuh persetujuan Tatang ⭐)
 
-Isi di Pi Developers untuk app AgentPay for Pi (Staging):
+Isi di Pi Developers untuk app AgentPay for Pi (nama terdaftar di Pi Developers, Staging):
 
 - Frontend URL: `https://agentpay-for-pi.pages.dev`
 - Privacy Policy URL: `https://agentpay-for-pi.pages.dev/privacy`
