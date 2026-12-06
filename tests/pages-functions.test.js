@@ -150,3 +150,21 @@ test("prices returns real market shape, fallback stale on upstream fail", async 
   } finally { globalThis.fetch = orig; }
   assert.equal((await prices(ctx("POST", "/api/prices", {}))).status, 405);
 });
+
+import { onRequest as candles } from "../functions/api/candles.js";
+test("candles returns real OHLCV shape ascending, unknown symbol 400, stale fallback", async () => {
+  const orig = globalThis.fetch;
+  const rows = [[2000, 9, 12, 10, 11, 5], [1000, 8, 11, 9, 10, 4]];
+  globalThis.fetch = async () => new Response(JSON.stringify(rows), { status: 200 });
+  try {
+    const res = await candles(ctx("GET", "/api/candles?symbol=BTC"));
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.source, "coinbase");
+    assert.equal(body.stale, false);
+    assert.deepEqual(body.candles.map((c) => c.t), [1000, 2000]);
+    assert.equal(body.candles[1].c, 11);
+  } finally { globalThis.fetch = orig; }
+  assert.equal((await candles(ctx("GET", "/api/candles?symbol=NOPE"))).status, 400);
+  assert.equal((await candles(ctx("POST", "/api/candles?symbol=BTC", {}))).status, 405);
+});

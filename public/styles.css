@@ -118,3 +118,16 @@ section { padding: 14px; margin: 12px 0; }
 .swap-limit-row { margin: 12px 0 0; }
 .swap-trading { width: 100%; margin-top: 14px; padding: 16px; border-radius: 999px; background: #0e7490; color: #fff; font-size: 18px; }
 .asset-usdc { color: #5b8def; }
+
+/* Aset kepemilikan + sub-tab Trading Swap|Futures (7 Des 2026) */
+.trading-subtabs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
+.trading-subtab { padding: 16px; border-radius: 16px; background: #241d36; color: #9a8fc0; font-size: 19px; font-weight: 800; border: 1px solid #453a63; }
+.trading-subtab.active { background: #f5b942; color: #171321; border-color: #f5b942; }
+.owned-assets { display: grid; gap: 8px; margin-top: 10px; }
+.owned-row { display: flex; align-items: center; gap: 12px; background: #1d1730; border: 1px solid #453a63; border-radius: 14px; padding: 10px 14px; }
+.owned-row > div:first-of-type { flex: 1; min-width: 0; }
+.owned-row small { display: block; color: #cfc6e8; margin-top: 2px; }
+.owned-balance { text-align: right; }
+.order-details { background: #241d36; border-radius: 18px; padding: 12px 14px; margin: 12px 0; }
+.order-details summary { font-weight: 800; cursor: pointer; padding: 6px 0; }
+.order-details section { margin: 10px 0 0; padding: 0; background: transparent; }

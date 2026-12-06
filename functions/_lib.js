@@ -243,6 +243,46 @@ export async function getPrices() {
   }
 }
 
+
+// Real historical candles (Coinbase Exchange public API, no key):
+// hourly OHLCV, last 48 points ascending. Cached 60s per symbol; on
+// upstream failure serve last known with stale:true (empty if none).
+const CANDLE_SYMBOLS = { usdt: "USDT", btc: "BTC", eth: "ETH", zec: "ZEC", bnb: "BNB", sol: "SOL", xrp: "XRP" };
+const candleCache = new Map();
+export async function getCandles(symbolRaw) {
+  const symbol = String(symbolRaw || "").toUpperCase();
+  const key = symbol.toLowerCase();
+  if (key === "usdc") {
+    // No Coinbase USDC-USD pair; honest flat $1 peg reference.
+    const now = Math.floor(Date.now() / 3600000) * 3600;
+    const candles = Array.from({ length: 48 }, (_, i) => ({ t: now - (47 - i) * 3600, o: 1, h: 1, l: 1, c: 1, v: 0 }));
+    return { ok: true, symbol: "USDC", source: "peg", stale: false, granularity: 3600, candles };
+  }
+  if (!CANDLE_SYMBOLS[key]) return null;
+  const cached = candleCache.get(key);
+  if (cached && Date.now() - cached.at < 60000) return cached.payload;
+  try {
+    const res = await fetch(`https://api.exchange.coinbase.com/products/${CANDLE_SYMBOLS[key]}-USD/candles?granularity=3600`,
+      { headers: { Accept: "application/json", "User-Agent": "AgentPayWallet/0.1" }, signal: AbortSignal.timeout(8000) });
+    if (!res.ok) throw new Error("upstream");
+    const rows = await res.json();
+    if (!Array.isArray(rows) || !rows.length) throw new Error("bad candles");
+    const candles = rows
+      .filter((r) => Array.isArray(r) && r.length >= 6 && r.every((n) => Number.isFinite(Number(n))))
+      .map((r) => ({ t: Number(r[0]), l: Number(r[1]), h: Number(r[2]), o: Number(r[3]), c: Number(r[4]), v: Number(r[5]) }))
+      .filter((c) => c.c > 0)
+      .sort((a, b) => a.t - b.t)
+      .slice(-48);
+    if (candles.length < 2) throw new Error("bad candles");
+    const payload = { ok: true, symbol, source: "coinbase", stale: false, granularity: 3600, updated_at: new Date().toISOString(), candles };
+    candleCache.set(key, { at: Date.now(), payload });
+    return payload;
+  } catch {
+    if (cached) return { ...cached.payload, stale: true };
+    return { ok: true, symbol, source: "fallback", stale: true, granularity: 3600, updated_at: null, candles: [] };
+  }
+}
+
 // Test-only helper so node --test can isolate replay cases.
 export function __resetSeenNonces() {
   seenNonces.clear();

@@ -64,16 +64,16 @@ const SIM_KEY = "agentpay-sim-v1";
 const FEE = 0.003;
 // Harga awal fallback; diperbarui harga pasar nyata dari /api/prices.
 const ASSETS = {
-  testPi: { name: "Test Pi", symbol: "Test Pi", icon: "π", price: 0.5, change24h: 2.4, spark: [0.47,0.48,0.475,0.49,0.485,0.5], initial: 100 },
-  usdc: { name: "USDC (testnet)", symbol: "USDC", icon: "$", price: 1, change24h: 0.0, spark: [1,1,1.001,0.999,1,1], initial: 50 },
-  usdt: { name: "USDT (testnet)", symbol: "USDT", icon: "₮", price: 1, change24h: 0.0, spark: [1,1,0.999,1.001,1,1], initial: 50 },
-  btc: { name: "Bitcoin BTC (testnet)", symbol: "BTC", icon: "₿", price: 90000, change24h: -1.8, spark: [92500,91800,92100,90500,89800,90000], initial: 0.001 },
-  eth: { name: "Ethereum ETH (testnet)", symbol: "ETH", icon: "Ξ", price: 3000, change24h: 3.1, spark: [2880,2920,2905,2960,2985,3000], initial: 0.02 },
-  zec: { name: "Zcash ZEC (testnet)", symbol: "ZEC", icon: "Z", price: 420, change24h: 4.2, spark: [398,405,402,412,416,420], initial: 0 },
-  bnb: { name: "BNB (testnet)", symbol: "BNB", icon: "B", price: 850, change24h: -2.1, spark: [875,868,872,858,852,850], initial: 0 },
-  sol: { name: "Solana SOL (testnet)", symbol: "SOL", icon: "◎", price: 180, change24h: 1.7, spark: [174,176,175,178,179,180], initial: 0 },
-  xrp: { name: "XRP (testnet)", symbol: "XRP", icon: "X", price: 2.2, change24h: -0.9, spark: [2.26,2.24,2.25,2.22,2.21,2.2], initial: 0 },
-  sim: { name: "SIM (token testnet)", symbol: "SIM", icon: "S", price: 0.05, change24h: 5.6, spark: [0.045,0.047,0.046,0.049,0.048,0.05], initial: 0 },
+  testPi: { name: "Test Pi", symbol: "Test Pi", icon: "π", price: 0.5, change24h: 2.4, spark: [], initial: 100 },
+  usdc: { name: "USDC (testnet)", symbol: "USDC", icon: "$", price: 1, change24h: 0.0, spark: [], initial: 50 },
+  usdt: { name: "USDT (testnet)", symbol: "USDT", icon: "₮", price: 1, change24h: 0.0, spark: [], initial: 50 },
+  btc: { name: "Bitcoin BTC (testnet)", symbol: "BTC", icon: "₿", price: 90000, change24h: -1.8, spark: [], initial: 0.001 },
+  eth: { name: "Ethereum ETH (testnet)", symbol: "ETH", icon: "Ξ", price: 3000, change24h: 3.1, spark: [], initial: 0.02 },
+  zec: { name: "Zcash ZEC (testnet)", symbol: "ZEC", icon: "Z", price: 420, change24h: 4.2, spark: [], initial: 0 },
+  bnb: { name: "BNB (testnet)", symbol: "BNB", icon: "B", price: 850, change24h: -2.1, spark: [], initial: 0 },
+  sol: { name: "Solana SOL (testnet)", symbol: "SOL", icon: "◎", price: 180, change24h: 1.7, spark: [], initial: 0 },
+  xrp: { name: "XRP (testnet)", symbol: "XRP", icon: "X", price: 2.2, change24h: -0.9, spark: [], initial: 0 },
+  sim: { name: "SIM (token testnet)", symbol: "SIM", icon: "S", price: 0.05, change24h: 5.6, spark: [], initial: 0 },
 };
 // Kurs testnet: 1 Test Pi = nominal mata uang berikut. Bukan kurs pasar.
 const BUY_RATES = { IDR: 8000, USD: 0.5, CNY: 3.6, JPY: 75 };
@@ -109,6 +109,14 @@ function fmt(n) { return n.toFixed(2); }
 function fmtAsset(n) { return n >= 1 ? n.toFixed(2) : n.toFixed(6).replace(/0+$/, "").replace(/\.$/, ".0"); }
 function drawSpark(canvas, data, up) {
   const ctx = canvas.getContext("2d");
+  if (!Array.isArray(data) || data.length < 2) {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.beginPath();
+    ctx.moveTo(2, canvas.height / 2);
+    ctx.lineTo(canvas.width - 2, canvas.height / 2);
+    ctx.strokeStyle = "#9a8fc0"; ctx.lineWidth = 2; ctx.stroke();
+    return;
+  }
   const min = Math.min(...data), max = Math.max(...data), range = max - min || 1;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.beginPath();
@@ -198,6 +206,41 @@ function renderOrders() {
   document.querySelector("#orderbook-bids").replaceChildren(mk(0.999, "1.20"), mk(0.998, "0.80"), mk(0.997, "2.50"));
   document.querySelector("#orderbook-asks").replaceChildren(mk(1.001, "1.10"), mk(1.002, "0.90"), mk(1.003, "2.20"));
 }
+function renderOwned() {
+  const box = document.querySelector("#owned-assets");
+  if (!box) return;
+  const rows = Object.entries(ASSETS).map(([key, asset]) => ({ key, asset, amount: sim[key] || 0, usd: (sim[key] || 0) * asset.price }))
+    .sort((a, b) => b.usd - a.usd);
+  const total = rows.reduce((sum, r) => sum + r.usd, 0) + sim.staked * ASSETS.testPi.price;
+  document.querySelector("#owned-total").textContent = total.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  box.replaceChildren(...rows.map(({ key, asset, amount, usd }) => {
+    const row = document.createElement("div");
+    row.className = "owned-row";
+    const icon = document.createElement("span");
+    icon.className = `asset-icon asset-${key}`; icon.textContent = asset.icon; icon.setAttribute("aria-hidden", "true");
+    const main = document.createElement("div");
+    const title = document.createElement("strong"); title.textContent = asset.symbol;
+    const price = document.createElement("small");
+    price.textContent = `Harga pasar $${asset.price.toLocaleString("id-ID", { maximumFractionDigits: 4 })} · saldo testnet`;
+    main.append(title, price);
+    const bal = document.createElement("div"); bal.className = "owned-balance";
+    const amt = document.createElement("strong"); amt.textContent = `${fmtAsset(amount)} ${asset.symbol}`;
+    const val = document.createElement("small"); val.textContent = `≈ $${usd.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    bal.append(amt, val);
+    row.append(icon, main, bal);
+    return row;
+  }), (() => {
+    const row = document.createElement("div"); row.className = "owned-row";
+    const main = document.createElement("div");
+    const title = document.createElement("strong"); title.textContent = "Stake Test Pi";
+    const price = document.createElement("small"); price.textContent = "Terkunci di Earn testnet";
+    main.append(title, price);
+    const bal = document.createElement("div"); bal.className = "owned-balance";
+    const amt = document.createElement("strong"); amt.textContent = `${fmtAsset(sim.staked)} Test Pi`;
+    const val = document.createElement("small"); val.textContent = `≈ $${(sim.staked * ASSETS.testPi.price).toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    bal.append(amt, val); row.append(main, bal); return row;
+  })());
+}
 function render() {
   document.querySelector("#balance-testpi").textContent = fmt(sim.testPi);
   const va = document.querySelector("#va-balance"); if (va) va.textContent = fmt(sim.testPi);
@@ -232,6 +275,7 @@ function render() {
     return row;
   }));
   renderAssets();
+  renderOwned();
   renderOrders();
   renderFutures();
   const list = document.querySelector("#history");
@@ -540,7 +584,6 @@ async function loadRealPrices() {
       if (ASSETS[key] && Number.isFinite(v.usd) && v.usd > 0) {
         ASSETS[key].price = v.usd;
         ASSETS[key].change24h = Number.isFinite(v.change24h) ? v.change24h : 0;
-        ASSETS[key].spark = [...ASSETS[key].spark.slice(-5), v.usd];
       }
     }
     if (status) status.textContent = data.stale
@@ -591,5 +634,37 @@ document.querySelectorAll("[data-dapp-merchant]").forEach((btn) => {
   });
 });
 
+async function loadCandles() {
+  const keys = ["usdc", "usdt", "btc", "eth", "zec", "bnb", "sol", "xrp"];
+  let anyStale = false;
+  await Promise.all(keys.map(async (key) => {
+    try {
+      const res = await fetch(`/api/candles?symbol=${ASSETS[key].symbol}`);
+      const data = await res.json();
+      const closes = (data.candles || []).map((c) => c.c).filter((n) => Number.isFinite(n) && n > 0);
+      if (closes.length >= 2) ASSETS[key].spark = closes;
+      if (data.stale) anyStale = true;
+    } catch { anyStale = true; }
+  }));
+  const status = document.querySelector("#price-status");
+  if (status && anyStale) status.textContent = "Grafik candle terakhir yang diketahui (stale). Saldo testnet, bukan dana asli.";
+  render();
+}
+function showTradingMode(mode) {
+  const futures = mode === "futures";
+  document.querySelector("#trading-swap-panel").hidden = futures;
+  document.querySelector("#trading-futures-panel").hidden = !futures;
+  document.querySelector("#trading-tab-swap").classList.toggle("active", !futures);
+  document.querySelector("#trading-tab-futures").classList.toggle("active", futures);
+  document.querySelector("#trading-tab-swap").setAttribute("aria-selected", String(!futures));
+  document.querySelector("#trading-tab-futures").setAttribute("aria-selected", String(futures));
+}
+document.querySelector("#trading-tab-swap")?.addEventListener("click", () => showTradingMode("swap"));
+document.querySelector("#trading-tab-futures")?.addEventListener("click", () => showTradingMode("futures"));
+document.querySelectorAll("[data-trading-mode]").forEach((btn) => {
+  btn.addEventListener("click", () => showTradingMode(btn.dataset.tradingMode));
+});
+
 render();
 loadRealPrices();
+loadCandles();

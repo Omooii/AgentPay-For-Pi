@@ -12,6 +12,7 @@ import math
 import os
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from decimal import Decimal, InvalidOperation
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -65,6 +66,44 @@ def get_prices() -> dict:
         if _price_cache:
             return {**_price_cache["payload"], "stale": True}
         return {"ok": True, "source": "fallback", "stale": True, "prices": PRICE_FALLBACK}
+
+CANDLE_SYMBOLS = {"usdt": "USDT", "btc": "BTC", "eth": "ETH", "zec": "ZEC", "bnb": "BNB", "sol": "SOL", "xrp": "XRP"}
+_candle_cache: dict = {}
+
+def get_candles(symbol_raw: str | None) -> dict | None:
+    """Real hourly OHLCV candles from Coinbase public API; cache 60s, stale fallback."""
+    symbol = (symbol_raw or "").upper()
+    key = symbol.lower()
+    if key == "usdc":
+        now = int(time.time() // 3600) * 3600
+        candles = [{"t": now - (47 - i) * 3600, "o": 1, "h": 1, "l": 1, "c": 1, "v": 0} for i in range(48)]
+        return {"ok": True, "symbol": "USDC", "source": "peg", "stale": False, "granularity": 3600, "candles": candles}
+    if key not in CANDLE_SYMBOLS:
+        return None
+    cached = _candle_cache.get(key)
+    if cached and time.time() - cached["at"] < 60:
+        return cached["payload"]
+    try:
+        req = urllib.request.Request(
+            f"https://api.exchange.coinbase.com/products/{CANDLE_SYMBOLS[key]}-USD/candles?granularity=3600",
+            headers={"Accept": "application/json", "User-Agent": "AgentPayWallet/0.1"},
+        )
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            rows = json.loads(resp.read().decode("utf-8"))
+        candles = [
+            {"t": r[0], "l": r[1], "h": r[2], "o": r[3], "c": r[4], "v": r[5]}
+            for r in rows if isinstance(r, list) and len(r) >= 6 and isinstance(r[4], (int, float)) and r[4] > 0
+        ]
+        candles = sorted(candles, key=lambda c: c["t"])[-48:]
+        if len(candles) < 2:
+            raise ValueError("bad candles")
+        payload = {"ok": True, "symbol": symbol, "source": "coinbase", "stale": False, "granularity": 3600, "candles": candles}
+        _candle_cache[key] = {"at": time.time(), "payload": payload}
+        return payload
+    except Exception:
+        if cached:
+            return {**cached["payload"], "stale": True}
+        return {"ok": True, "symbol": symbol, "source": "fallback", "stale": True, "granularity": 3600, "candles": []}
 
 
 def decimal_value(value: object) -> Decimal | None:
@@ -186,6 +225,11 @@ class Handler(BaseHTTPRequestHandler):
             "/terms": ("terms.html", "text/html; charset=utf-8"),
             "/health": (None, "application/json; charset=utf-8"),
         }
+        parsed = urllib.parse.urlparse(self.path)
+        if parsed.path == "/api/candles":
+            payload = get_candles(urllib.parse.parse_qs(parsed.query).get("symbol", [None])[0])
+            self.send_json(200 if payload else 400, payload or {"error": "unknown_symbol"})
+            return
         if self.path == "/api/prices":
             self.send_json(200, get_prices())
             return

@@ -234,3 +234,16 @@ test("unsupported method returns 405, GET /api returns 404", async () => {
   const resApi = await worker.fetch(req("/api/invoice/check"), env);
   assert.equal(resApi.status, 404);
 });
+
+test("candles endpoint returns OHLCV shape, unknown symbol 400", async () => {
+  const orig = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify([[2000, 9, 12, 10, 11, 5], [1000, 8, 11, 9, 10, 4]]), { status: 200 });
+  try {
+    const res = await worker.fetch(req("/api/candles?symbol=ETH"), env);
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.symbol, "ETH");
+    assert.deepEqual(body.candles.map((c) => c.c), [10, 11]);
+  } finally { globalThis.fetch = orig; }
+  assert.equal((await worker.fetch(req("/api/candles?symbol=NOPE"), env)).status, 400);
+});

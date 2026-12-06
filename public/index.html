@@ -41,7 +41,7 @@
         <p class="balance">$<span id="balance-total">0.00</span> <small>USD testnet</small></p>
         <p class="sub"><strong id="balance-testpi">100.00</strong> Test Pi · <strong id="balance-sim">0.00 SIM</strong> · Stake: <strong id="balance-staked">0.00 Test Pi</strong></p>
         <p class="warn">Saldo testnet, bukan dana asli/mainnet. Harga koin adalah harga pasar nyata sebagai referensi; poin tidak dijanjikan bisa ditukar Pi.</p>
-        <nav class="action-grid" aria-label="Menu utama testnet"><button type="button" class="action-btn" data-goto="pay"><span class="action-circle"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-pay"></use></svg></span>Tambah dana</button><button type="button" class="action-btn" data-goto="dompet"><span class="action-circle"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-send"></use></svg></span>Kirim</button><button type="button" class="action-btn" id="scan-open"><span class="action-circle"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-scan"></use></svg></span>Pindai</button><button type="button" class="action-btn" data-goto="kartu"><span class="action-circle"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-pay"></use></svg></span>Kartu</button><button type="button" class="action-btn" data-goto="dompet"><span class="action-circle"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-stake"></use></svg></span>Earn</button><button type="button" class="action-btn" data-goto="trading"><span class="action-circle"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-chart"></use></svg></span>Futures</button><button type="button" class="action-btn" data-goto="dapp"><span class="action-circle"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-store"></use></svg></span>DApp</button><button type="button" class="action-btn" data-goto="pasar"><span class="action-circle"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-more"></use></svg></span>Lainnya</button></nav>
+        <nav class="action-grid" aria-label="Menu utama testnet"><button type="button" class="action-btn" data-goto="pay"><span class="action-circle"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-pay"></use></svg></span>Tambah dana</button><button type="button" class="action-btn" data-goto="dompet"><span class="action-circle"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-send"></use></svg></span>Kirim</button><button type="button" class="action-btn" id="scan-open"><span class="action-circle"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-scan"></use></svg></span>Pindai</button><button type="button" class="action-btn" data-goto="kartu"><span class="action-circle"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-pay"></use></svg></span>Kartu</button><button type="button" class="action-btn" data-goto="dompet"><span class="action-circle"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-stake"></use></svg></span>Earn</button><button type="button" class="action-btn" data-goto="trading" data-trading-mode="futures"><span class="action-circle"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-chart"></use></svg></span>Futures</button><button type="button" class="action-btn" data-goto="dapp"><span class="action-circle"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-store"></use></svg></span>DApp</button><button type="button" class="action-btn" data-goto="pasar"><span class="action-circle"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-more"></use></svg></span>Lainnya</button></nav>
       </section>
       <section class="promo" aria-label="Promo testnet">
         <div><h2>3 pembelian Test Pi pertama bebas biaya testnet</h2><p>Promo contoh testnet testnet, bukan penawaran asli.</p></div>
@@ -51,7 +51,7 @@
         <h2 class="h-icon"><svg class="icon icon-h" aria-hidden="true" focusable="false"><use href="#icon-chart"></use></svg>Pergerakan pasar nyata</h2>
         <canvas id="price-chart" class="price-chart" width="560" height="140" role="img" aria-label="Grafik harga BTC pasar nyata"></canvas>
         <div id="market-summary" class="market-summary"></div><p id="price-status" class="warn">Memuat harga pasar nyata…</p>
-        <p class="warn">Harga pasar nyata (referensi CoinGecko). Saldo testnet, bukan dana asli.</p>
+        <p class="warn">Grafik candle per jam nyata dari Coinbase. Saldo testnet, bukan dana asli.</p>
       </section>
     </div>
 
@@ -61,64 +61,12 @@
       <label class="check-row"><input id="watchlist-only" type="checkbox"> Hanya watchlist/favorit testnet</label>
       <div class="asset-list" id="asset-list"></div>
     </section></div>
-    <div class="tab-panel" data-panel="trading" hidden><section id="futures">
-      <h2 class="h-icon"><svg class="icon icon-h" aria-hidden="true" focusable="false"><use href="#icon-chart"></use></svg>Futures testnet</h2>
-      <p class="warn">Futures testnet seperti Polyester: harga pasar nyata sebagai referensi, margin dan PnL testnet, tanpa dana asli.</p>
-      <div class="two-col">
-        <label>Pair futures testnet
-          <select id="fut-pair">
-            <option value="btc">BTC/USDT</option><option value="eth">ETH/USDT</option>
-            <option value="zec">ZEC/USDT</option><option value="bnb">BNB/USDT</option>
-            <option value="sol">SOL/USDT</option><option value="xrp">XRP/USDT</option>
-          </select>
-        </label>
-        <label>Leverage testnet
-          <select id="fut-lev"><option>2</option><option>5</option><option selected>10</option><option>20</option></select>
-        </label>
-      </div>
-      <label>Margin (USDT testnet) <input id="fut-margin" type="number" min="0" step="any" value="10"></label>
-      <p id="fut-quote" class="status" role="status"></p>
-      <div class="two-col">
-        <button id="fut-long" type="button">Long testnet</button>
-        <button id="fut-short" type="button" class="secondary">Short testnet</button>
-      </div>
-      <h3>Posisi futures testnet</h3>
-      <ul id="fut-positions" class="history"></ul>
-    </section><section id="trading">
-      <h2 class="h-icon"><svg class="icon icon-h" aria-hidden="true" focusable="false"><use href="#icon-swap"></use></svg>Order beli/jual testnet</h2>
-      <p class="warn">Pasar testnet — harga pasar nyata sebagai referensi, saldo bukan dana asli. Order hanya mengubah saldo lokal.</p>
-      <label>Pasangan testnet
-        <select id="trade-asset">
-          <option value="usdt">USDT / Test Pi (testnet)</option>
-          <option value="btc">Bitcoin BTC / Test Pi (testnet)</option>
-          <option value="eth">Ethereum ETH / Test Pi (testnet)</option>
-          <option value="zec">Zcash ZEC / Test Pi (testnet)</option>
-          <option value="bnb">BNB / Test Pi (testnet)</option>
-          <option value="sol">Solana SOL / Test Pi (testnet)</option>
-          <option value="xrp">XRP / Test Pi (testnet)</option>
-          <option value="sim">SIM / Test Pi (testnet)</option>
-        </select>
-      </label>
-      <div class="two-col">
-        <label>Sisi
-          <select id="trade-side"><option value="buy">Beli</option><option value="sell">Jual</option></select>
-        </label>
-        <label>Tipe order
-          <select id="trade-type"><option value="market">Market testnet</option><option value="limit">Limit testnet</option></select>
-        </label>
-      </div>
-      <label>Jumlah aset <input id="trade-amount" type="number" min="0" step="any" value="1"></label>
-      <label>Harga limit (USD testnet per aset) <input id="trade-limit" type="number" min="0" step="any" value="1"></label>
-      <p id="trade-quote" class="status" role="status"></p>
-      <button id="trade-run" type="button">Pasang order testnet</button>
-      <h3>Order limit terbuka testnet</h3>
-      <ul id="open-orders" class="history"></ul>
-      <h3>Buku order contoh testnet</h3>
-      <div class="orderbook">
-        <div><h4>Beli (bid contoh)</h4><ul id="orderbook-bids"></ul></div>
-        <div><h4>Jual (ask contoh)</h4><ul id="orderbook-asks"></ul></div>
-      </div>
-    </section><section id="swap" class="swap-panel">
+    <div class="tab-panel" data-panel="trading" hidden>
+      <nav class="trading-subtabs" role="tablist" aria-label="Pilih Swap atau Futures testnet">
+        <button type="button" id="trading-tab-swap" class="trading-subtab active" role="tab" aria-selected="true">Swap</button>
+        <button type="button" id="trading-tab-futures" class="trading-subtab" role="tab" aria-selected="false">Futures</button>
+      </nav>
+      <div id="trading-swap-panel"><section id="swap" class="swap-panel">
       <div class="swap-tabs" role="tablist" aria-label="Swap atau Limit testnet">
         <button type="button" id="swap-tab-swap" class="swap-tab active" role="tab" aria-selected="true">Swap</button>
         <button type="button" id="swap-tab-limit" class="swap-tab" role="tab" aria-selected="false">Limit</button>
@@ -169,7 +117,68 @@
       <p id="swap-quote" class="status" role="status"></p>
       <button id="swap-run" type="button" class="swap-trading">Trading</button>
       <ul id="swap-limit-orders" class="history"></ul>
+    </section>
+      <details class="order-details"><summary>Order beli/jual testnet (spot)</summary><section id="trading">
+      <h2 class="h-icon"><svg class="icon icon-h" aria-hidden="true" focusable="false"><use href="#icon-swap"></use></svg>Order beli/jual testnet</h2>
+      <p class="warn">Pasar testnet — harga pasar nyata sebagai referensi, saldo bukan dana asli. Order hanya mengubah saldo lokal.</p>
+      <label>Pasangan testnet
+        <select id="trade-asset">
+          <option value="usdt">USDT / Test Pi (testnet)</option>
+          <option value="btc">Bitcoin BTC / Test Pi (testnet)</option>
+          <option value="eth">Ethereum ETH / Test Pi (testnet)</option>
+          <option value="zec">Zcash ZEC / Test Pi (testnet)</option>
+          <option value="bnb">BNB / Test Pi (testnet)</option>
+          <option value="sol">Solana SOL / Test Pi (testnet)</option>
+          <option value="xrp">XRP / Test Pi (testnet)</option>
+          <option value="sim">SIM / Test Pi (testnet)</option>
+        </select>
+      </label>
+      <div class="two-col">
+        <label>Sisi
+          <select id="trade-side"><option value="buy">Beli</option><option value="sell">Jual</option></select>
+        </label>
+        <label>Tipe order
+          <select id="trade-type"><option value="market">Market testnet</option><option value="limit">Limit testnet</option></select>
+        </label>
+      </div>
+      <label>Jumlah aset <input id="trade-amount" type="number" min="0" step="any" value="1"></label>
+      <label>Harga limit (USD testnet per aset) <input id="trade-limit" type="number" min="0" step="any" value="1"></label>
+      <p id="trade-quote" class="status" role="status"></p>
+      <button id="trade-run" type="button">Pasang order testnet</button>
+      <h3>Order limit terbuka testnet</h3>
+      <ul id="open-orders" class="history"></ul>
+      <h3>Buku order contoh testnet</h3>
+      <div class="orderbook">
+        <div><h4>Beli (bid contoh)</h4><ul id="orderbook-bids"></ul></div>
+        <div><h4>Jual (ask contoh)</h4><ul id="orderbook-asks"></ul></div>
+      </div>
+    </section></details>
+      </div>
+      <div id="trading-futures-panel" hidden><section id="futures">
+      <h2 class="h-icon"><svg class="icon icon-h" aria-hidden="true" focusable="false"><use href="#icon-chart"></use></svg>Futures testnet</h2>
+      <p class="warn">Futures testnet seperti Polyester: harga pasar nyata sebagai referensi, margin dan PnL testnet, tanpa dana asli.</p>
+      <div class="two-col">
+        <label>Pair futures testnet
+          <select id="fut-pair">
+            <option value="btc">BTC/USDT</option><option value="eth">ETH/USDT</option>
+            <option value="zec">ZEC/USDT</option><option value="bnb">BNB/USDT</option>
+            <option value="sol">SOL/USDT</option><option value="xrp">XRP/USDT</option>
+          </select>
+        </label>
+        <label>Leverage testnet
+          <select id="fut-lev"><option>2</option><option>5</option><option selected>10</option><option>20</option></select>
+        </label>
+      </div>
+      <label>Margin (USDT testnet) <input id="fut-margin" type="number" min="0" step="any" value="10"></label>
+      <p id="fut-quote" class="status" role="status"></p>
+      <div class="two-col">
+        <button id="fut-long" type="button">Long testnet</button>
+        <button id="fut-short" type="button" class="secondary">Short testnet</button>
+      </div>
+      <h3>Posisi futures testnet</h3>
+      <ul id="fut-positions" class="history"></ul>
     </section></div>
+    </div>
     <div class="tab-panel" data-panel="kartu" hidden><section id="kartu">
       <h2 class="h-icon"><svg class="icon icon-h" aria-hidden="true" focusable="false"><use href="#icon-pay"></use></svg>Kartu &amp; Virtual Account Pi testnet</h2>
       <p class="warn">Virtual account Pi testnet contoh — bukan kartu atau VA asli, tidak bisa menerima uang asli. Jangan masukkan data kartu asli.</p>
@@ -236,7 +245,13 @@
       <p id="buy-quote" class="status" role="status"></p>
       <button id="buy-run" type="button">Beli Test Pi testnet</button>
     </section></div>
-    <div class="tab-panel" data-panel="dompet" hidden><section id="stake">
+    <div class="tab-panel" data-panel="dompet" hidden><section id="owned-assets-section">
+      <h2 class="h-icon"><svg class="icon icon-h" aria-hidden="true" focusable="false"><use href="#icon-wallet"></use></svg>Aset kepemilikan testnet</h2>
+      <p class="label">Total nilai aset dimiliki (harga pasar nyata)</p>
+      <p class="balance">$<span id="owned-total">0.00</span> <small>USD testnet</small></p>
+      <div id="owned-assets" class="owned-assets"></div>
+      <p class="warn">Saldo testnet lokal, bukan dana asli. Nilai USD memakai harga pasar nyata sebagai referensi.</p>
+    </section><section id="stake">
       <h2 class="h-icon"><svg class="icon icon-h" aria-hidden="true" focusable="false"><use href="#icon-stake"></use></svg>Earn — Stake testnet</h2>
       <p>Earn testnet: stake Test Pi, dapat estimasi reward poin testnet, unstake kapan saja. Bukan janji hasil asli; poin tidak punya nilai uang dan tidak dijanjikan bisa ditukar Pi.</p>
       <label>Jumlah Test Pi testnet <input id="stake-amount" type="number" min="0" step="any" value="5"></label>
