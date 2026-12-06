@@ -80,3 +80,4 @@ main { padding-top: 14px; }
 .bottom-nav .icon { width: 22px; height: 22px; }
 .tab-panel[hidden] { display: none; }
 @media (max-width: 480px) { .balance { font-size: 36px; } .action-circle { width: 52px; height: 52px; } }
+#lang-select { flex: none; width: auto; margin: 0; padding: 10px 8px; border-radius: 999px; background: #241d36; color: #fff; border: 1px solid #453a63; font-size: 14px; font-weight: 700; }
