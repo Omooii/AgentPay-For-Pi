@@ -1,68 +1,101 @@
-# AgentPay Wallet
+# AgentPay Wallet — Edisi Pi (Testnet)
 
-**AgentPay Wallet** adalah produk wallet multi-aset dan multi-mata uang
-(agent memeriksa invoice dan batas belanja sebelum pembayaran). Edisi
-saat ini adalah **Edisi Pi** — prototipe **Staging/Testnet** untuk Pi Network:
-agent memeriksa invoice merchant dan batas belanja pengguna sebelum
-pembayaran Test Pi dibuat, supaya pembayaran yang melebihi batas atau
-invoice yang sudah kedaluwarsa/replay bisa diblokir lebih dulu.
+**AgentPay Wallet** adalah prototipe wallet multi-aset dengan agent yang
+memeriksa invoice merchant dan batas belanja sebelum pembayaran dibuat.
+Edisi ini adalah **Edisi Pi — Staging/Testnet** untuk Pi Network.
 
-> **Status jujur (6 Desember 2026):** pembayaran **belum aktif**
-> (`payments_enabled: false`). Yang sudah berjalan adalah login Pi
-> (verifikasi token di server) dan validasi invoice. Katalog merchant
-> (bayar listrik, pulsa/data, barcode minimarket, top up) adalah
-> **simulasi testnet**, bukan pemenuhan layanan asli. Ini hanya
-> simulasi dan hiburan; poin/saldo simulasi tidak punya nilai uang dan
-> tidak dijamin bisa ditukar menjadi Pi.
+**Demo live:** https://agentpay-for-pi.pages.dev/
+
+> **Status jujur (7 Desember 2026):** ini prototipe **testnet**.
+> Pembayaran Pi asli **belum aktif** (`payments_enabled: false`).
+> Saldo, posisi, NFT, dan poin di aplikasi adalah saldo testnet lokal
+> di browser — **bukan dana asli**, tidak punya nilai uang, dan tidak
+> dijamin bisa ditukar menjadi Pi atau aset apa pun. Harga pasar yang
+> ditampilkan adalah harga nyata sebagai referensi. Layanan merchant
+> yang disebut (mis. Alipay, ShopeePay, Amazon, listrik, pulsa) adalah
+> contoh alur testnet, **bukan integrasi asli dan bukan kemitraan**.
+> Jangan kirim aset atau uang asli ke alamat mana pun dari aplikasi ini.
+
+## Fitur
+
+- **Beranda** — dasbor rekening testnet, grid menu (Tambah dana, Kirim,
+  Pindai kamera, Kartu, Earn, Futures, DApp, Lainnya), banner testnet,
+  dan berita pasar yang diturunkan dari data harga nyata (tanpa berita
+  palsu atas nama media).
+- **Pasar** — kartu Kripto dengan gauge sentimen dari perubahan BTC/ETH
+  nyata, grafik candle mini bergerak, chip kategori
+  Kripto/Saham/Perpetual/Prediksi, dan daftar Kripto Populer dengan
+  harga, perubahan 24 jam, dan volume nyata. Indeks saham tidak
+  ditampilkan karena tidak ada sumber data nyata gratis di sini —
+  angkanya tidak dipalsukan.
+- **Harga real** — `GET /api/prices`: harga pasar nyata
+  USDT/USDC/BTC/ETH/ZEC/BNB/SOL/XRP dari Coinbase Exchange public API
+  (tanpa API key), cache 60 detik, fallback berlabel `stale` bila gagal.
+  USDC memakai peg $1 sebagai referensi.
+- **Candle nyata** — `GET /api/candles?symbol=BTC`: candle per jam nyata
+  Coinbase Exchange (48 titik OHLCV) untuk grafik besar dan sparkline.
+- **Trading — Swap** — tab Swap/Limit, kartu token dari/ke (termasuk
+  USDC), tombol Maks dan flip, tombol Trading; eksekusi terhadap saldo
+  testnet lokal dengan harga pasar nyata sebagai referensi.
+- **Trading — Futures** — panel terpisah dari Swap: chart candlestick
+  nyata, order book contoh dari harga real, long/short, leverage
+  1–20x, margin USDT testnet, estimasi likuidasi, posisi dan PnL
+  testnet mengikuti harga real. Bukan trading asli.
+- **Pay** — chip eSIM/top up seluler/transfer bank/belanja, banner
+  belanja dengan Pi testnet, dan katalog merchant testnet (listrik,
+  pulsa/data, barcode minimarket, top up) dengan cek invoice dan batas
+  belanja oleh agent sebelum pembayaran testnet dibuat.
+- **Dompet** — khusus koin: rekening, saldo, dan daftar aset
+  kepemilikan testnet dengan harga pasar nyata. Setiap koin bisa
+  diklik untuk detail **Terima/Kirim menurut jaringan testnet
+  masing-masing** (Test Pi → Pi Testnet, ETH → Ethereum Sepolia,
+  BTC → Bitcoin Testnet, USDT/USDC → ERC20 Sepolia / BNB Testnet,
+  SOL → Solana Devnet, XRP → XRP Testnet, ZEC → Zcash Testnet,
+  BNB → BNB Testnet). Alamat terima adalah alamat testnet contoh;
+  kirim dieksekusi lokal testnet dan tercatat di Riwayat.
+- **Lainnya** — Earn (stake Test Pi testnet, reward poin testnet),
+  Deposit & withdraw testnet lokal, NFT testnet (mint dan koleksi
+  lokal, bukan NFT asli/bernilai), dan Riwayat.
+- **Login Pi** — Pi SDK scope hanya `username`; access token
+  diverifikasi di server ke `https://api.minepi.com/v2/me`, token
+  tidak di-log dan tidak disimpan. Sandbox hanya di Pi
+  Sandbox/localhost; di frontend ter-deploy sandbox dimatikan.
+- Bahasa antarmuka: Indonesia (default), English, 中文, 日本語.
 
 ## Status live
 
-- `GET https://agentpay-for-pi.pages.dev/health` — **live, 200 OK**:
-  `{"ok":true,"network":"testnet","payments_enabled":false}`
-- Homepage `https://agentpay-for-pi.pages.dev/` — **live, 200 OK**
-  (juga `/privacy` dan `/terms`), tampilan wallet simulasi: saldo
-  Test Pi simulasi lokal, swap simulasi, stake simulasi, merchant
-  simulasi, dan riwayat lokal. Semua berlabel simulasi/testnet;
-  poin tidak dijanjikan bisa ditukar Pi.
-- Pi Developers: `frontend_url`, `privacy_policy_url`, dan
-  `terms_of_service_url` masih harus diisi manual di Developer
-  Portal (helper MCP belum mengizinkan `update_app`):
-  frontend `https://agentpay-for-pi.pages.dev`,
-  privacy `https://agentpay-for-pi.pages.dev/privacy`,
-  terms `https://agentpay-for-pi.pages.dev/terms`.
-  Login Pi memakai `sandbox: true` hanya di Pi Sandbox/localhost;
-  di frontend ter-deploy sandbox dimatikan sesuai dokumentasi Pi.
+- Homepage: https://agentpay-for-pi.pages.dev/ — live
+- `GET /health` → `{"ok":true,"network":"testnet","payments_enabled":false}`
+- `GET /api/prices` dan `GET /api/candles?symbol=BTC` — harga/candle nyata
+- `/privacy` dan `/terms` — live
+- Belum terdaftar di Pi Directory; akses lewat URL langsung.
 
 ## Arsitektur
 
-- `public/` — frontend statis: `index.html` (katalog merchant simulasi
-  + form cek invoice), `app.js` (Pi SDK, scope hanya `username`),
-  `privacy.html`, `terms.html`, dan `_headers` (CSP dan header
-  keamanan untuk Cloudflare Pages).
+- `public/` — frontend statis: `index.html`, `app.js`, `i18n.js`,
+  `styles.css`, `privacy.html`, `terms.html`, `_headers` (CSP dan
+  header keamanan Cloudflare Pages), `validation-key.txt` (verifikasi
+  domain Pi Developers).
 - `functions/` — Cloudflare Pages Functions:
   - `functions/health.js` — `GET /health`
-  - `functions/api/auth/verify.js` — verifikasi access token Pi ke
-    `https://api.minepi.com/v2/me` di server; token tidak di-log dan
-    tidak disimpan.
+  - `functions/api/auth/verify.js` — verifikasi token Pi di server
   - `functions/api/invoice/check.js` — validasi invoice: merchant,
     jumlah positif (parsing desimal eksak), batas belanja, masa
-    berlaku (finite, maks 1 hari), dan nonce anti-replay.
-  - `functions/_lib.js` — logika bersama ketiganya.
+    berlaku, nonce anti-replay
+  - `functions/api/prices.js` — harga pasar nyata (Coinbase, server-side)
+  - `functions/api/candles.js` — candle nyata (Coinbase, server-side)
+  - `functions/_lib.js` — logika bersama
 - `worker/src/index.js` + `wrangler.toml` — alternatif Cloudflare
   Workers dengan logika yang sama.
-- `server.py` — server lokal Python (stdlib saja) dengan logika yang
-  sama untuk pengembangan di mesin sendiri.
+- `server.py` — server lokal Python (stdlib saja) dengan logika yang sama.
 
 Batasan yang diketahui (belum untuk dana asli):
 
-- Nonce anti-replay disimpan in-memory per isolate (dibatasi 10.000),
-  jadi best-effort; produksi wajib KV/Durable Object.
-- Invoice belum terikat sesi login dan belum bertanda tangan merchant.
+- Pembayaran Pi belum aktif; app wallet dan API key Pi belum disiapkan.
+- Nonce anti-replay in-memory per isolate (best-effort); produksi
+  wajib KV/Durable Object. Invoice belum bertanda tangan merchant.
 - Belum ada rate limiting pada endpoint API.
-- CSP `connect-src` saat ini hanya `'self' https://socialchain.app`.
-  Perlu diuji langsung di Pi Browser/Sandbox apakah Pi SDK butuh
-  domain tambahan (mis. `*.minepi.com`/`*.pinet.com`) sebelum
-  dilonggarkan — jangan dilonggarkan membabi buta.
+- Saldo/posisi/NFT testnet tersimpan lokal di browser (localStorage).
 
 ## Menjalankan lokal
 
@@ -70,8 +103,9 @@ Batasan yang diketahui (belum untuk dana asli):
 python3 server.py          # http://127.0.0.1:3000
 ```
 
-Rute lokal: `/`, `/privacy`, `/terms`, `/health`,
-`POST /api/auth/verify`, `POST /api/invoice/check`.
+Rute lokal: `/`, `/privacy`, `/terms`, `/health`, `/api/prices`,
+`/api/candles?symbol=BTC`, `POST /api/auth/verify`,
+`POST /api/invoice/check`.
 
 ## Tes
 
@@ -82,8 +116,15 @@ python3 -m unittest discover -s tests      # Python: server.py
 
 ## Deploy
 
-Lihat `DEPLOY.md` (Cloudflare Pages, gratis) dan `AUDIT-DEPLOY.md`
+Lihat `DEPLOY.md` (Cloudflare Pages) dan `AUDIT-DEPLOY.md`
 (audit AI-assisted self-audit, bukan audit independen).
+
+## Disclaimer
+
+Prototipe Staging/Testnet untuk pembelajaran dan hackathon. Bukan
+produk keuangan, bukan nasihat investasi, dan tidak terafiliasi
+dengan Pi Network, Coinbase, atau merchant yang disebut sebagai
+contoh. Semua saldo testnet tidak bernilai dan tidak dapat ditukar.
 
 ## Lisensi
 
