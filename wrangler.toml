@@ -1,0 +1,13 @@
+# AgentPay for Pi (Pi Next, Staging/Testnet) — Cloudflare Workers, free tier.
+# No secrets are configured here; none are needed yet (payments disabled).
+name = "agentpay-for-pi"
+main = "worker/src/index.js"
+compatibility_date = "2026-12-01"
+
+# Static frontend from public/, served through the ASSETS binding.
+[assets]
+directory = "./public"
+binding = "ASSETS"
+# Worker runs first for every request so security headers (CSP etc.) are
+# applied to static assets too, not only to /, /privacy, /terms rewrites.
+run_worker_first = true

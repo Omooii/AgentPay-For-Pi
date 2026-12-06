@@ -1,0 +1,182 @@
+#!/usr/bin/env python3
+"""AgentPay for Pi staging server.
+
+Pi Login is verified server-side against Pi Platform API /me.
+No Pi payment is created by this prototype yet.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import time
+import urllib.error
+import urllib.request
+from decimal import Decimal, InvalidOperation
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+PUBLIC = ROOT / "public"
+PI_ME_URL = "https://api.minepi.com/v2/me"
+SEEN_NONCES: set[str] = set()
+
+CSP = (
+    "default-src 'self'; "
+    "script-src 'self' https://sdk.minepi.com; "
+    "style-src 'self'; "
+    "img-src 'self' data:; "
+    "connect-src 'self' https://socialchain.app; "
+    "frame-ancestors 'self' https://*.pinet.com https://*.minepi.com; "
+    "base-uri 'none'; form-action 'self'"
+)
+
+
+def decimal_value(value: object) -> Decimal | None:
+    try:
+        number = Decimal(str(value))
+    except (InvalidOperation, ValueError):
+        return None
+    return number if number.is_finite() else None
+
+
+def check_invoice(payload: dict) -> tuple[int, dict]:
+    merchant = str(payload.get("merchant", "")).strip()
+    nonce = str(payload.get("nonce", "")).strip()
+    amount = decimal_value(payload.get("amount"))
+    limit = decimal_value(payload.get("limit"))
+    expires_at = payload.get("expires_at")
+
+    if not merchant or len(merchant) > 80:
+        return 400, {"approved": False, "reason": "Merchant tidak valid."}
+    if amount is None or amount <= 0:
+        return 400, {"approved": False, "reason": "Jumlah harus lebih dari 0."}
+    if limit is None or limit <= 0:
+        return 400, {"approved": False, "reason": "Batas belanja harus lebih dari 0."}
+    if amount > limit:
+        return 200, {"approved": False, "reason": "Jumlah melebihi batas belanja."}
+    if not isinstance(expires_at, (int, float)) or expires_at <= time.time():
+        return 200, {"approved": False, "reason": "Invoice sudah kedaluwarsa."}
+    if not nonce or len(nonce) > 128:
+        return 400, {"approved": False, "reason": "Nonce invoice tidak valid."}
+    if nonce in SEEN_NONCES:
+        return 200, {"approved": False, "reason": "Invoice terdeteksi replay."}
+
+    SEEN_NONCES.add(nonce)
+    return 200, {
+        "approved": True,
+        "reason": "Invoice lolos pemeriksaan awal. Pembayaran belum dibuat.",
+        "merchant": merchant,
+        "amount": str(amount),
+        "limit": str(limit),
+    }
+
+
+def verify_pi_token(access_token: str) -> tuple[int, dict]:
+    if not access_token or len(access_token) > 4096:
+        return 400, {"authenticated": False, "reason": "Access token tidak valid."}
+    request = urllib.request.Request(
+        PI_ME_URL,
+        headers={"Authorization": f"Bearer {access_token}", "Accept": "application/json"},
+        method="GET",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=15) as response:
+            data = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as error:
+        return 401 if error.code == 401 else 502, {
+            "authenticated": False,
+            "reason": "Pi menolak atau gagal memverifikasi token.",
+        }
+    except (urllib.error.URLError, TimeoutError, ValueError):
+        return 502, {"authenticated": False, "reason": "Verifikasi Pi tidak dapat dihubungi."}
+
+    uid = data.get("uid")
+    if not isinstance(uid, str) or not uid:
+        return 502, {"authenticated": False, "reason": "Respons Pi tidak memuat UID."}
+    return 200, {
+        "authenticated": True,
+        "uid": uid,
+        "username": data.get("username") if isinstance(data.get("username"), str) else None,
+    }
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "AgentPayPi/0.1"
+
+    def send_json(self, status: int, payload: dict) -> None:
+        body = json.dumps(payload).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.security_headers()
+        self.end_headers()
+        self.wfile.write(body)
+
+    def security_headers(self) -> None:
+        self.send_header("Content-Security-Policy", CSP)
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Cache-Control", "no-store")
+
+    def read_json(self) -> dict | None:
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            return None
+        if length <= 0 or length > 16384:
+            return None
+        try:
+            payload = json.loads(self.rfile.read(length).decode("utf-8"))
+        except (UnicodeDecodeError, ValueError):
+            return None
+        return payload if isinstance(payload, dict) else None
+
+    def do_GET(self) -> None:
+        routes = {
+            "/": ("index.html", "text/html; charset=utf-8"),
+            "/app.js": ("app.js", "text/javascript; charset=utf-8"),
+            "/styles.css": ("styles.css", "text/css; charset=utf-8"),
+            "/privacy": ("privacy.html", "text/html; charset=utf-8"),
+            "/terms": ("terms.html", "text/html; charset=utf-8"),
+            "/health": (None, "application/json; charset=utf-8"),
+        }
+        if self.path == "/health":
+            self.send_json(200, {"ok": True, "network": "testnet", "payments_enabled": False})
+            return
+        route = routes.get(self.path)
+        if route is None:
+            self.send_json(404, {"error": "not_found"})
+            return
+        filename, content_type = route
+        body = (PUBLIC / filename).read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.security_headers()
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_POST(self) -> None:
+        payload = self.read_json()
+        if payload is None:
+            self.send_json(400, {"error": "invalid_json"})
+            return
+        if self.path == "/api/auth/verify":
+            status, result = verify_pi_token(str(payload.get("access_token", "")))
+            self.send_json(status, result)
+            return
+        if self.path == "/api/invoice/check":
+            status, result = check_invoice(payload)
+            self.send_json(status, result)
+            return
+        self.send_json(404, {"error": "not_found"})
+
+    def log_message(self, format: str, *args: object) -> None:
+        # Never log request bodies or access tokens.
+        print(f"{self.command} {self.path}")
+
+
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", "3000"))
+    ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()

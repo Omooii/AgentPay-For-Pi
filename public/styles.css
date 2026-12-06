@@ -1,0 +1,8 @@
+body { font-family: system-ui, sans-serif; margin: 0; background: #171321; color: #fff; }
+main { max-width: 640px; margin: auto; padding: 24px; }
+section { background: #241d36; border-radius: 16px; padding: 20px; margin: 18px 0; }
+label { display: block; margin: 14px 0; }
+input { box-sizing: border-box; width: 100%; padding: 12px; margin-top: 6px; border-radius: 10px; border: 1px solid #665a86; }
+button { padding: 12px 18px; border: 0; border-radius: 999px; background: #f5b942; font-weight: 700; }
+.badge { color: #f5b942; font-weight: 700; }
+.catalog { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }

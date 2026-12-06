@@ -1,0 +1,276 @@
+// AgentPay for Pi — Cloudflare Worker (Staging/Testnet).
+//
+// Faithful port of ../server.py. Pi Login is verified server-side against
+// the Pi Platform API /me endpoint. No Pi payment is created yet, and the
+// access token is never logged.
+//
+// Honest limitation: seen nonces live in a module-level Set, i.e. in memory
+// per Worker isolate. Isolates are recycled and requests may land on
+// different isolates, so replay protection is best-effort only. That is
+// acceptable for this staging prototype; production must move nonce storage
+// to KV or a Durable Object (atomic check-and-set) before real payments.
+
+const PI_ME_URL = "https://api.minepi.com/v2/me";
+const seenNonces = new Set();
+
+const CSP =
+  "default-src 'self'; " +
+  "script-src 'self' https://sdk.minepi.com; " +
+  "style-src 'self'; " +
+  "img-src 'self' data:; " +
+  "connect-src 'self' https://socialchain.app; " +
+  "object-src 'none'; " +
+  "frame-ancestors 'self' https://*.pinet.com https://*.minepi.com; " +
+  "base-uri 'none'; form-action 'self'";
+
+function securityHeaders(headers) {
+  headers.set("Content-Security-Policy", CSP);
+  headers.set("Referrer-Policy", "no-referrer");
+  headers.set("X-Content-Type-Options", "nosniff");
+  headers.set("Cache-Control", "no-store");
+  return headers;
+}
+
+function jsonResponse(status, payload) {
+  return new Response(JSON.stringify(payload), {
+    status,
+    headers: securityHeaders(
+      new Headers({ "Content-Type": "application/json; charset=utf-8" }),
+    ),
+  });
+}
+
+// Mirror server.py decimal_value() with exact decimal semantics: accept
+// JSON numbers and plain decimal strings only (no hex, arrays, booleans,
+// Infinity/NaN), and compare via digit strings so float rounding cannot
+// hide amount > limit. Returns {text, digits, exp} or null when invalid,
+// where value = digits * 10^exp and digits has no leading/trailing zeros.
+const DECIMAL_RE = /^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/;
+
+function decimalValue(value) {
+  let text;
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) return null;
+    text = String(value);
+  } else if (typeof value === "string") {
+    text = value.trim();
+  } else {
+    return null;
+  }
+  if (text.length > 64 || !DECIMAL_RE.test(text)) return null;
+
+  const [mantissa, expPart] = text.toLowerCase().split("e");
+  const exponent = expPart === undefined ? 0 : Number(expPart);
+  if (!Number.isInteger(exponent) || Math.abs(exponent) > 30) return null;
+  const negative = mantissa.startsWith("-");
+  const [intPart, fracPart = ""] = mantissa.replace(/^[+-]/, "").split(".");
+  let digits = (intPart + fracPart).replace(/^0+/, "");
+  let exp = exponent - fracPart.length;
+  const trimmed = digits.replace(/0+$/, "");
+  exp += digits.length - trimmed.length;
+  digits = trimmed;
+  if (!digits) return { text, digits: "0", exp: 0, positive: false };
+  return { text, digits, exp, positive: !negative };
+}
+
+// Compare two positive parsed decimals: -1, 0, or 1.
+function compareDecimal(a, b) {
+  const adjA = a.exp + a.digits.length;
+  const adjB = b.exp + b.digits.length;
+  if (adjA !== adjB) return adjA > adjB ? 1 : -1;
+  const len = Math.max(a.digits.length, b.digits.length);
+  const da = a.digits.padEnd(len, "0");
+  const db = b.digits.padEnd(len, "0");
+  return da === db ? 0 : da > db ? 1 : -1;
+}
+
+const MAX_SEEN_NONCES = 10000;
+
+export function checkInvoice(payload) {
+  const merchant =
+    typeof payload.merchant === "string" ? payload.merchant.trim() : "";
+  const nonce = typeof payload.nonce === "string" ? payload.nonce.trim() : "";
+  const amount = decimalValue(payload.amount);
+  const limit = decimalValue(payload.limit);
+  const expiresAt = payload.expires_at;
+  const now = Date.now() / 1000;
+
+  if (!merchant || merchant.length > 80) {
+    return [400, { approved: false, reason: "Merchant tidak valid." }];
+  }
+  if (amount === null || !amount.positive) {
+    return [400, { approved: false, reason: "Jumlah harus lebih dari 0." }];
+  }
+  if (limit === null || !limit.positive) {
+    return [400, { approved: false, reason: "Batas belanja harus lebih dari 0." }];
+  }
+  if (compareDecimal(amount, limit) > 0) {
+    return [200, { approved: false, reason: "Jumlah melebihi batas belanja." }];
+  }
+  // JSON.parse turns 1e999 into Infinity; require a finite, sane expiry.
+  if (typeof expiresAt !== "number" || !Number.isFinite(expiresAt) || expiresAt <= now) {
+    return [200, { approved: false, reason: "Invoice sudah kedaluwarsa." }];
+  }
+  if (expiresAt > now + 86400) {
+    return [200, { approved: false, reason: "Masa berlaku invoice tidak valid." }];
+  }
+  if (!nonce || nonce.length > 128) {
+    return [400, { approved: false, reason: "Nonce invoice tidak valid." }];
+  }
+  if (seenNonces.has(nonce)) {
+    return [200, { approved: false, reason: "Invoice terdeteksi replay." }];
+  }
+
+  // Bound memory: evict oldest nonces (insertion order) past the cap.
+  if (seenNonces.size >= MAX_SEEN_NONCES) {
+    seenNonces.delete(seenNonces.values().next().value);
+  }
+  seenNonces.add(nonce);
+  return [
+    200,
+    {
+      approved: true,
+      reason: "Invoice lolos pemeriksaan awal. Pembayaran belum dibuat.",
+      merchant,
+      amount: amount.text,
+      limit: limit.text,
+    },
+  ];
+}
+
+export async function verifyPiToken(accessToken) {
+  if (typeof accessToken !== "string" || !accessToken || accessToken.length > 4096) {
+    return [400, { authenticated: false, reason: "Access token tidak valid." }];
+  }
+  let data;
+  try {
+    const response = await fetch(PI_ME_URL, {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        Accept: "application/json",
+      },
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!response.ok) {
+      return [
+        response.status === 401 ? 401 : 502,
+        {
+          authenticated: false,
+          reason: "Pi menolak atau gagal memverifikasi token.",
+        },
+      ];
+    }
+    data = await response.json();
+  } catch {
+    return [
+      502,
+      { authenticated: false, reason: "Verifikasi Pi tidak dapat dihubungi." },
+    ];
+  }
+
+  if (typeof data?.uid !== "string" || !data.uid) {
+    return [
+      502,
+      { authenticated: false, reason: "Respons Pi tidak memuat UID." },
+    ];
+  }
+  return [
+    200,
+    {
+      authenticated: true,
+      uid: data.uid,
+      username: typeof data.username === "string" ? data.username : null,
+    },
+  ];
+}
+
+async function readJson(request) {
+  const declared = Number(request.headers.get("Content-Length") ?? "0");
+  if (Number.isFinite(declared) && declared > 16384) return null;
+  let text;
+  try {
+    text = await request.text();
+  } catch {
+    return null;
+  }
+  if (!text || new TextEncoder().encode(text).length > 16384) return null;
+  try {
+    const payload = JSON.parse(text);
+    return payload && typeof payload === "object" && !Array.isArray(payload)
+      ? payload
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+// Static routes mirrored from server.py; everything else under public/ is
+// served by the ASSETS binding as-is.
+const STATIC_REWRITES = new Map([
+  ["/", "/index.html"],
+  ["/privacy", "/privacy.html"],
+  ["/terms", "/terms.html"],
+]);
+
+async function serveStatic(request, env, pathname) {
+  if (!env?.ASSETS?.fetch) return jsonResponse(404, { error: "not_found" });
+  const target = new URL(request.url);
+  target.pathname = STATIC_REWRITES.get(pathname) ?? pathname;
+  const assetHeaders = new Headers(request.headers);
+  assetHeaders.delete("Cookie");
+  assetHeaders.delete("Authorization");
+  const assetResponse = await env.ASSETS.fetch(
+    new Request(target, { method: request.method, headers: assetHeaders }),
+  );
+  const headers = securityHeaders(new Headers(assetResponse.headers));
+  return new Response(assetResponse.body, {
+    status: assetResponse.status,
+    headers,
+  });
+}
+
+export async function handleRequest(request, env) {
+  const { pathname } = new URL(request.url);
+
+  if (request.method === "GET" || request.method === "HEAD") {
+    if (pathname.startsWith("/api/")) {
+      return jsonResponse(404, { error: "not_found" });
+    }
+    if (pathname === "/health") {
+      return jsonResponse(200, {
+        ok: true,
+        network: "testnet",
+        payments_enabled: false,
+      });
+    }
+    return serveStatic(request, env, pathname);
+  }
+
+  if (request.method === "POST") {
+    const payload = await readJson(request);
+    if (payload === null) return jsonResponse(400, { error: "invalid_json" });
+    if (pathname === "/api/auth/verify") {
+      const [status, result] = await verifyPiToken(payload.access_token);
+      return jsonResponse(status, result);
+    }
+    if (pathname === "/api/invoice/check") {
+      const [status, result] = checkInvoice(payload);
+      return jsonResponse(status, result);
+    }
+    return jsonResponse(404, { error: "not_found" });
+  }
+
+  return jsonResponse(405, { error: "method_not_allowed" });
+}
+
+// Test-only helper so node --test can isolate replay cases.
+export function __resetSeenNonces() {
+  seenNonces.clear();
+}
+
+export default {
+  fetch(request, env) {
+    return handleRequest(request, env);
+  },
+};
