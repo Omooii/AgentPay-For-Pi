@@ -198,6 +198,7 @@ function renderOrders() {
 }
 function render() {
   document.querySelector("#balance-testpi").textContent = fmt(sim.testPi);
+  const va = document.querySelector("#va-balance"); if (va) va.textContent = fmt(sim.testPi);
   document.querySelector("#balance-sim").textContent = `${fmt(sim.sim)} SIM`;
   document.querySelector("#balance-staked").textContent = `${fmt(sim.staked)} Test Pi`;
   const totalUsd = Object.entries(ASSETS).reduce((sum, [key, asset]) => sum + sim[key] * asset.price, 0)
@@ -501,5 +502,33 @@ async function loadRealPrices() {
 
 document.querySelector("#fut-long").addEventListener("click", () => openFutures("long"));
 document.querySelector("#fut-short").addEventListener("click", () => openFutures("short"));
+let scanStream = null;
+async function startScan() {
+  const status = document.querySelector("#scan-status");
+  const video = document.querySelector("#scan-video");
+  if (!navigator.mediaDevices?.getUserMedia) {
+    status.textContent = "Kamera tidak tersedia di browser ini. Buka di browser HP yang mendukung kamera.";
+    return;
+  }
+  try {
+    scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
+    video.srcObject = scanStream;
+    await video.play();
+    status.textContent = "Kamera aktif. Gambar hanya tampil di perangkat ini, tidak diunggah.";
+  } catch {
+    status.textContent = "Izin kamera ditolak atau kamera tidak tersedia. Izinkan kamera di pengaturan browser lalu coba lagi.";
+  }
+}
+function stopScan() {
+  if (scanStream) scanStream.getTracks().forEach((tr) => tr.stop());
+  scanStream = null;
+  const video = document.querySelector("#scan-video");
+  if (video) video.srcObject = null;
+  document.querySelector("#scan-status").textContent = "Kamera ditutup.";
+}
+document.querySelector("#scan-open")?.addEventListener("click", () => { showTab("pindai"); startScan(); });
+document.querySelector("#scan-start")?.addEventListener("click", startScan);
+document.querySelector("#scan-stop")?.addEventListener("click", stopScan);
+
 render();
 loadRealPrices();

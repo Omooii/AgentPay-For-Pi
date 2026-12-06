@@ -41,7 +41,7 @@
         <p class="balance">$<span id="balance-total">0.00</span> <small>USD testnet</small></p>
         <p class="sub"><strong id="balance-testpi">100.00</strong> Test Pi · <strong id="balance-sim">0.00 SIM</strong> · Stake: <strong id="balance-staked">0.00 Test Pi</strong></p>
         <p class="warn">Saldo testnet, bukan dana asli/mainnet. Harga koin adalah harga pasar nyata sebagai referensi; poin tidak dijanjikan bisa ditukar Pi.</p>
-        <nav class="action-grid" aria-label="Menu utama testnet"><button type="button" class="action-btn" data-goto="pay"><span class="action-circle"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-pay"></use></svg></span>Tambah dana</button><button type="button" class="action-btn" data-goto="dompet"><span class="action-circle"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-send"></use></svg></span>Kirim</button><button type="button" class="action-btn" data-goto="pay"><span class="action-circle"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-scan"></use></svg></span>Pindai</button><button type="button" class="action-btn" data-goto="pay"><span class="action-circle"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-pay"></use></svg></span>Kartu</button><button type="button" class="action-btn" data-goto="dompet"><span class="action-circle"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-stake"></use></svg></span>Earn</button><button type="button" class="action-btn" data-goto="trading"><span class="action-circle"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-chart"></use></svg></span>Futures</button><button type="button" class="action-btn" data-goto="pay"><span class="action-circle"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-store"></use></svg></span>DApp</button><button type="button" class="action-btn" data-goto="pasar"><span class="action-circle"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-more"></use></svg></span>Lainnya</button></nav>
+        <nav class="action-grid" aria-label="Menu utama testnet"><button type="button" class="action-btn" data-goto="pay"><span class="action-circle"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-pay"></use></svg></span>Tambah dana</button><button type="button" class="action-btn" data-goto="dompet"><span class="action-circle"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-send"></use></svg></span>Kirim</button><button type="button" class="action-btn" id="scan-open"><span class="action-circle"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-scan"></use></svg></span>Pindai</button><button type="button" class="action-btn" data-goto="kartu"><span class="action-circle"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-pay"></use></svg></span>Kartu</button><button type="button" class="action-btn" data-goto="dompet"><span class="action-circle"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-stake"></use></svg></span>Earn</button><button type="button" class="action-btn" data-goto="trading"><span class="action-circle"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-chart"></use></svg></span>Futures</button><button type="button" class="action-btn" data-goto="pay"><span class="action-circle"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-store"></use></svg></span>DApp</button><button type="button" class="action-btn" data-goto="pasar"><span class="action-circle"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-more"></use></svg></span>Lainnya</button></nav>
       </section>
       <section class="promo" aria-label="Promo testnet">
         <div><h2>3 pembelian Test Pi pertama bebas biaya testnet</h2><p>Promo contoh testnet testnet, bukan penawaran asli.</p></div>
@@ -150,6 +150,24 @@
       <label>Jumlah <input id="swap-amount" type="number" min="0" step="any" value="1"></label>
       <p id="swap-quote" class="status" role="status"></p>
       <button id="swap-run" type="button">Swap testnet</button>
+    </section></div>
+    <div class="tab-panel" data-panel="kartu" hidden><section id="kartu">
+      <h2 class="h-icon"><svg class="icon icon-h" aria-hidden="true" focusable="false"><use href="#icon-pay"></use></svg>Kartu &amp; Virtual Account Pi testnet</h2>
+      <p class="warn">Virtual account Pi testnet contoh — bukan kartu atau VA asli, tidak bisa menerima uang asli. Jangan masukkan data kartu asli.</p>
+      <p class="label">Nomor VA Pi testnet</p>
+      <p class="balance">8808 1124 0000 2137</p>
+      <p class="sub">Nama akun: AgentPay Wallet Testnet</p>
+      <p class="sub">Saldo: <strong id="va-balance">0.00</strong> Test Pi (testnet)</p>
+    </section></div>
+    <div class="tab-panel" data-panel="pindai" hidden><section id="pindai">
+      <h2 class="h-icon"><svg class="icon icon-h" aria-hidden="true" focusable="false"><use href="#icon-scan"></use></svg>Pindai kamera testnet</h2>
+      <p>Kamera hanya dibuka atas klik kamu. Gambar tidak diunggah ke server.</p>
+      <video id="scan-video" playsinline muted style="width:100%;max-height:320px;background:#000;border-radius:12px"></video>
+      <p id="scan-status" class="status" role="status">Kamera belum dibuka.</p>
+      <div class="two-col">
+        <button id="scan-start" type="button">Buka kamera</button>
+        <button id="scan-stop" type="button" class="secondary">Tutup kamera</button>
+      </div>
     </section></div>
     <div class="tab-panel" data-panel="pay" hidden><section id="bayar">
       <h2 class="h-icon"><svg class="icon icon-h" aria-hidden="true" focusable="false"><use href="#icon-store"></use></svg>Bayar merchant testnet</h2>
