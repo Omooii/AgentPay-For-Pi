@@ -219,7 +219,7 @@ export async function getPrices() {
   if (priceCache && Date.now() - priceCache.at < 60000) return priceCache.payload;
   try {
     // Coinbase Exchange public stats (no key); CoinGecko as backup.
-    const symbols = { usdc: "USDC", usdt: "USDT", btc: "BTC", eth: "ETH", zec: "ZEC", bnb: "BNB", sol: "SOL", xrp: "XRP" };
+    const symbols = { usdt: "USDT", btc: "BTC", eth: "ETH", zec: "ZEC", bnb: "BNB", sol: "SOL", xrp: "XRP" };
     let anyStale = false;
     const entries = await Promise.all(Object.entries(symbols).map(async ([key, sym]) => {
       try {
@@ -233,6 +233,7 @@ export async function getPrices() {
       } catch { anyStale = true; return [key, PRICE_FALLBACK[key]]; }
     }));
     const prices = Object.fromEntries(entries);
+    prices.usdc = { usd: 1, change24h: 0 }; // USDC peg $1 reference (no Coinbase USDC-USD pair)
     const payload = { ok: true, source: "coinbase", stale: anyStale, updated_at: new Date().toISOString(), prices };
     priceCache = { at: Date.now(), payload };
     return payload;
