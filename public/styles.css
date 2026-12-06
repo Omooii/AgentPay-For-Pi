@@ -35,3 +35,21 @@ footer a { color: #f5b942; }
   .balance { font-size: 34px; }
   button.secondary { margin: 10px 0 0; }
 }
+.asset-list { display: grid; gap: 10px; margin-top: 14px; }
+.asset-row { display: flex; align-items: center; gap: 12px; background: #1d1730; border: 1px solid #453a63; border-radius: 14px; padding: 12px; }
+.asset-row > div { flex: 1; min-width: 0; }
+.asset-row small { display: block; color: #cfc6e8; margin-top: 3px; line-height: 1.35; }
+.asset-icon { width: 42px; height: 42px; flex: none; display: grid; place-items: center; border-radius: 50%; font-size: 21px; font-weight: 800; background: #3a3157; color: #f5b942; }
+.asset-usdt { color: #5ee0b8; } .asset-btc { color: #f7931a; } .asset-eth { color: #a9b7ff; } .asset-sim { color: #ffd98a; }
+.asset-balance { text-align: right; white-space: nowrap; }
+@media (max-width: 480px) { .asset-balance { font-size: 14px; } }
+.check-row { display: flex; align-items: center; gap: 8px; }
+.check-row input { width: auto; margin: 0; }
+.sparkline { flex: none; }
+.up { color: #5ee0b8 !important; } .down { color: #ff8a8a !important; }
+.fav-btn { background: transparent; color: #f5b942; font-size: 22px; padding: 4px 6px; }
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.orderbook { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.orderbook ul { padding-left: 18px; line-height: 1.55; color: #e8e2f7; font-size: 14px; }
+.small-btn { padding: 5px 10px; font-size: 13px; }
+@media (max-width: 560px) { .sparkline { display: none; } .orderbook, .two-col { grid-template-columns: 1fr; } }
