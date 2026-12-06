@@ -28,12 +28,36 @@
   </svg>
   <main>
     <header class="topbar">
-      <span class="logo-circle"><svg class="icon icon-brand" aria-hidden="true" focusable="false"><use href="#icon-wallet"></use></svg></span>
+      <button id="profile-open" class="logo-circle" type="button" aria-label="Buka profil" aria-haspopup="dialog"><span id="profile-avatar">π</span></button>
       <label class="search-box"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-search"></use></svg><input id="asset-search" type="search" placeholder="Cari aset testnet" aria-label="Cari aset testnet"></label>
       <button id="login" type="button">Login Pi</button>
     </header>
     <p class="badge">AgentPay Wallet · Edisi Pi · Staging · Testnet · Testnet</p>
     <p id="auth-status" class="status" role="status">Belum login. Buka di Pi Browser lalu tekan Login Pi.</p>
+
+    <div id="profile-drawer" class="drawer-backdrop" hidden>
+      <aside class="drawer" role="dialog" aria-modal="true" aria-label="Profil AgentPay">
+        <div class="drawer-head">
+          <span class="drawer-avatar" id="drawer-avatar">π</span>
+          <button id="profile-switch" type="button" class="drawer-switch">Beralih</button>
+          <button id="profile-close" type="button" class="drawer-close" aria-label="Tutup profil">×</button>
+        </div>
+        <p class="drawer-name" id="drawer-name">Belum login</p>
+        <p class="drawer-uid">UID Pi: <span id="drawer-uid">—</span>
+          <button id="profile-copy-uid" type="button" class="small-btn secondary" disabled>Salin UID</button></p>
+        <p id="drawer-detail" class="warn" role="status">Login Pi untuk melihat nama akun dan UID terverifikasi. Token tidak ditampilkan.</p>
+        <nav class="drawer-menu" aria-label="Menu profil">
+          <button type="button" data-drawer-menu="kelola">Kelola <span>›</span></button>
+          <button type="button" data-drawer-menu="profil">Profil saya <span>›</span></button>
+          <button type="button" data-drawer-menu="notifikasi">Notifikasi <span>›</span></button>
+          <button type="button" data-drawer-menu="referral">Referral <span>›</span></button>
+          <button type="button" data-drawer-menu="favorit">Favorit Saya <span>›</span></button>
+          <button type="button" data-drawer-menu="terakhir">Terakhir digunakan <span>›</span></button>
+          <button type="button" data-drawer-menu="pengaturan">Pengaturan <span>›</span></button>
+          <button type="button" data-drawer-menu="dukungan">Dukungan <span>›</span></button>
+        </nav>
+      </aside>
+    </div>
 
     <div class="tab-panel" data-panel="beranda">
       <section class="balance-card" aria-label="Saldo testnet">

@@ -175,3 +175,17 @@ input[type="range"] { accent-color: #f5b942; padding: 0; }
 .coin-detail { margin-top: 12px; background: #241d36; border: 1px solid #453a63; border-radius: 16px; padding: 12px 14px; }
 .coin-detail h3 { margin: 0; }
 .coin-address { word-break: break-all; background: #171321; border-radius: 10px; padding: 10px; font-family: monospace; font-size: 13px; }
+
+/* Drawer profil */
+button.logo-circle { padding: 0; font-size: 22px; font-weight: 800; }
+.drawer-backdrop { position: fixed; inset: 0; background: #000a; z-index: 30; }
+.drawer { width: min(330px, 86vw); height: 100%; overflow-y: auto; background: #14101f; padding: 22px 18px 96px; box-shadow: 12px 0 32px #000a; }
+.drawer-head { display: flex; align-items: center; gap: 10px; }
+.drawer-avatar { width: 64px; height: 64px; display: grid; place-items: center; border-radius: 50%; background: #f5b942; color: #171321; font-size: 30px; font-weight: 800; }
+.drawer-switch { margin-left: auto; background: #2e2547; color: #fff; }
+.drawer-close { background: transparent; color: #fff; font-size: 26px; padding: 4px 10px; }
+.drawer-name { font-size: 22px; font-weight: 800; margin: 16px 0 4px; overflow-wrap: anywhere; }
+.drawer-uid { color: #cfc6e8; margin: 0 0 8px; overflow-wrap: anywhere; }
+.drawer-menu { display: grid; margin-top: 14px; }
+.drawer-menu button { display: flex; justify-content: space-between; align-items: center; background: transparent; color: #fff; border-radius: 0; padding: 15px 2px; font-size: 17px; text-align: left; }
+.drawer-menu button span { color: #cfc6e8; }

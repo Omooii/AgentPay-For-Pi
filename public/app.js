@@ -29,6 +29,52 @@ function withTimeout(promise, ms, message) {
   ]);
 }
 
+let piProfile = null;
+function renderProfile() {
+  const name = piProfile?.username || (piProfile?.uid ? "Akun Pi" : "Belum login");
+  const uid = piProfile?.uid || "—";
+  document.querySelector("#drawer-name").textContent = name;
+  document.querySelector("#drawer-uid").textContent = uid;
+  document.querySelector("#profile-copy-uid").disabled = !piProfile?.uid;
+  const initial = (piProfile?.username || "π").slice(0, 1).toUpperCase();
+  document.querySelector("#profile-avatar").textContent = initial;
+  document.querySelector("#drawer-avatar").textContent = initial;
+  if (piProfile) {
+    document.querySelector("#account-name").textContent = `Rekening ${name} · Testnet`;
+    loginButton.textContent = name;
+  }
+}
+const profileDrawer = document.querySelector("#profile-drawer");
+document.querySelector("#profile-open").addEventListener("click", () => { renderProfile(); profileDrawer.hidden = false; });
+document.querySelector("#profile-close").addEventListener("click", () => { profileDrawer.hidden = true; });
+profileDrawer.addEventListener("click", (e) => { if (e.target === profileDrawer) profileDrawer.hidden = true; });
+document.querySelector("#profile-switch").addEventListener("click", () => {
+  profileDrawer.hidden = true;
+  document.querySelector("#drawer-detail").textContent = "Beralih akun: login ulang dengan akun Pi lain di Pi Browser.";
+  loginButton.click();
+});
+document.querySelector("#profile-copy-uid").addEventListener("click", async () => {
+  const detail = document.querySelector("#drawer-detail");
+  if (!piProfile?.uid) { detail.textContent = "Belum login, UID belum ada."; return; }
+  try { await navigator.clipboard.writeText(piProfile.uid); detail.textContent = "UID Pi tersalin."; }
+  catch { detail.textContent = `Salin manual UID Pi: ${piProfile.uid}`; }
+});
+document.querySelectorAll("[data-drawer-menu]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const detail = document.querySelector("#drawer-detail");
+    const menu = btn.dataset.drawerMenu;
+    if (menu === "kelola") { profileDrawer.hidden = true; showTab("dompet"); }
+    else if (menu === "profil") detail.textContent = piProfile ? `Profil terverifikasi: ${piProfile.username || "Akun Pi"} · UID Pi ${piProfile.uid}. Testnet, token tidak ditampilkan.` : "Belum login. Tekan Login Pi di Pi Browser.";
+    else if (menu === "notifikasi") detail.textContent = "Belum ada notifikasi testnet.";
+    else if (menu === "referral") detail.textContent = "Referral belum tersedia di testnet ini, tidak ada imbalan yang dijanjikan.";
+    else if (menu === "favorit") { profileDrawer.hidden = true; document.querySelector("#watchlist-only").checked = true; showTab("pasar"); render(); }
+    else if (menu === "terakhir") { profileDrawer.hidden = true; showTab("lainnya"); showLainnyaMode("riwayat"); }
+    else if (menu === "pengaturan") detail.textContent = "Pengaturan testnet: saldo dan riwayat tersimpan lokal di perangkat ini. Reset ada di Lainnya · Riwayat.";
+    else if (menu === "dukungan") detail.textContent = "Dukungan testnet: baca Privacy dan Terms di bagian bawah halaman. Jangan kirim aset asli ke alamat testnet.";
+  });
+});
+renderProfile();
+
 loginButton.addEventListener("click", async () => {
   if (!window.Pi) {
     authStatus.textContent = "Pi SDK tidak tersedia. Buka halaman ini di Pi Browser.";
@@ -51,7 +97,12 @@ loginButton.addEventListener("click", async () => {
     authStatus.textContent = result.authenticated
       ? `Login terverifikasi sebagai ${result.username || result.uid}.`
       : `Login gagal diverifikasi: ${result.reason}`;
-    if (result.authenticated) addHistory(`Login Pi terverifikasi (${result.username || result.uid})`);
+    if (result.authenticated) {
+      piProfile = { username: result.username || null, uid: result.uid || null };
+      renderProfile();
+      document.querySelector("#drawer-detail").textContent = `Login terverifikasi. UID Pi: ${piProfile.uid || "—"}`;
+      addHistory(`Login Pi terverifikasi (${result.username || result.uid})`);
+    }
   } catch (error) {
     authStatus.textContent = `Login dibatalkan atau gagal: ${error.message || error}`;
   } finally {
