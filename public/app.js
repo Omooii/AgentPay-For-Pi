@@ -150,6 +150,17 @@ function drawCandles(canvas, candles) {
     ctx.fillRect(x - step * 0.32, top, step * 0.64, Math.max(2, bottom - top));
   });
 }
+function drawSparkAnimated(canvas, data, up) {
+  if (!Array.isArray(data) || data.length < 2) { drawSpark(canvas, data, up); return; }
+  const start = performance.now();
+  const step = (now) => {
+    const t = Math.min(1, (now - start) / 900);
+    const n = Math.max(2, Math.floor(data.length * t));
+    drawSpark(canvas, data.slice(0, n), up);
+    if (t < 1 && canvas.isConnected) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
 function liquidationPrice(side, entry, lev) {
   // Estimasi sederhana testnet (maintenance margin diabaikan sebagian).
   return side === "long" ? entry * (1 - 0.9 / lev) : entry * (1 + 0.9 / lev);
@@ -321,17 +332,56 @@ function render() {
   }
   const pasarTop = document.querySelector("#pasar-top");
   if (pasarTop) {
-    pasarTop.replaceChildren(...["btc", "eth"].map((key) => {
+    // Gauge sentimen testnet diturunkan dari perubahan BTC/ETH nyata 24 jam (bukan indeks resmi).
+    const avgChange = (ASSETS.btc.change24h + ASSETS.eth.change24h) / 2;
+    const score = Math.max(0, Math.min(100, Math.round(50 + avgChange * 5)));
+    const label = score < 25 ? "Ketakutan" : score < 45 ? "Hati-hati" : score < 55 ? "Netral" : score < 75 ? "Optimis" : "Serakah";
+    const gauge = document.createElement("div"); gauge.className = "pasar-card pasar-gauge";
+    const gTitle = document.createElement("strong"); gTitle.textContent = "Kripto · Sentimen pasar testnet";
+    const needleAngle = -90 + score * 1.8;
+    const svgWrap = document.createElement("div"); svgWrap.className = "gauge-wrap";
+    svgWrap.innerHTML = `<svg viewBox="0 0 160 92" role="img" aria-label="Gauge sentimen pasar testnet ${score} ${label}">
+      <path d="M14 84 A66 66 0 0 1 42 30" fill="none" stroke="#ff5d8f" stroke-width="12" stroke-linecap="round"/>
+      <path d="M48 26 A66 66 0 0 1 80 18" fill="none" stroke="#f59e0b" stroke-width="12" stroke-linecap="round"/>
+      <path d="M86 18 A66 66 0 0 1 116 27" fill="none" stroke="#a3e635" stroke-width="12" stroke-linecap="round"/>
+      <path d="M122 31 A66 66 0 0 1 146 84" fill="none" stroke="#34d399" stroke-width="12" stroke-linecap="round"/>
+      <g class="gauge-needle" style="transform: rotate(${needleAngle}deg)"><line x1="80" y1="84" x2="80" y2="34" stroke="#fff" stroke-width="4" stroke-linecap="round"/></g>
+      <circle cx="80" cy="84" r="7" fill="#f5b942"/>
+      <text x="80" y="70" text-anchor="middle" font-size="24" font-weight="800" fill="#fff">${score}</text>
+    </svg>`;
+    const gNote = document.createElement("small");
+    gNote.textContent = `${label} · dari rata-rata perubahan BTC/ETH nyata 24 jam (${avgChange >= 0 ? "+" : ""}${avgChange.toFixed(1)}%), bukan indeks resmi`;
+    gauge.append(gTitle, svgWrap, gNote);
+    const cards = ["btc", "eth"].map((key) => {
       const asset = ASSETS[key];
       const card = document.createElement("div"); card.className = "pasar-card";
       const title = document.createElement("strong"); title.textContent = `Kripto · ${asset.symbol}`;
       const price = document.createElement("p"); price.className = "pasar-price";
       price.textContent = `$${asset.price.toLocaleString("id-ID", { maximumFractionDigits: 2 })}`;
+      const mini = document.createElement("canvas");
+      mini.width = 220; mini.height = 56; mini.className = "pasar-mini-chart";
+      mini.setAttribute("aria-label", `Grafik candle nyata ${asset.symbol}`);
       const ch = document.createElement("small");
       ch.className = asset.change24h >= 0 ? "up" : "down";
       ch.textContent = `${asset.change24h >= 0 ? "+" : ""}${asset.change24h.toFixed(1)}% 24 jam · harga pasar nyata${asset.volume24h ? ` · volume ${asset.volume24h.toLocaleString("id-ID", { maximumFractionDigits: 0 })} ${asset.symbol}` : ""}`;
-      card.append(title, price, ch); return card;
-    }));
+      card.append(title, price, mini, ch);
+      requestAnimationFrame(() => {
+        if (Array.isArray(asset.candles) && asset.candles.length >= 2) {
+          const candles = asset.candles.slice(-32);
+          const start = performance.now();
+          const step = (now) => {
+            const t = Math.min(1, (now - start) / 900);
+            drawCandles(mini, candles.slice(0, Math.max(2, Math.floor(candles.length * t))));
+            if (t < 1 && mini.isConnected) requestAnimationFrame(step);
+          };
+          requestAnimationFrame(step);
+        } else {
+          drawSparkAnimated(mini, asset.spark, asset.change24h >= 0);
+        }
+      });
+      return card;
+    });
+    pasarTop.replaceChildren(gauge, ...cards);
   }
   renderAssets();
   renderOwned();
