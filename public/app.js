@@ -69,11 +69,16 @@ function renderNotifications() {
   if (!on) items = ["Notifikasi dalam aplikasi mati. Nyalakan untuk alert harga hari ini."];
   else {
     const fmt = (a) => `${a.symbol} ${a.change24h >= 0 ? "naik" : "turun"} hari ini ${a.change24h >= 0 ? "+" : ""}${a.change24h.toFixed(1)}% · $${a.price.toLocaleString("id-ID", { maximumFractionDigits: 4 })}`;
-    const coins = Object.values(ASSETS).filter((a) => ["BTC","ETH","ZEC","BNB","SOL","XRP"].includes(a.symbol));
+    // Semua koin menyala: harga pasar nyata /api/prices (USDC peg $1 referensi);
+    // Test Pi harga testnet contoh, bukan harga pasar nyata.
+    const order = ["usdt", "usdc", "btc", "eth", "zec", "bnb", "sol", "xrp"];
+    const coins = order.map((k) => ASSETS[k]);
     const byChange = [...coins].sort((a, b) => b.change24h - a.change24h);
-    items = [fmt(ASSETS.btc), fmt(ASSETS.eth),
-      `Naik terbesar hari ini: ${fmt(byChange[0])}`,
-      `Turun/terlemah hari ini: ${fmt(byChange[byChange.length - 1])}`];
+    items = [
+      `Berita pasar hari ini: naik terbesar ${fmt(byChange[0])}; terlemah ${fmt(byChange[byChange.length - 1])}.`,
+      ...coins.map(fmt),
+      `${fmt(ASSETS.testPi)} (harga testnet contoh, bukan harga pasar nyata)`,
+    ];
   }
   for (const id of ["#notif-list", "#set-notif-list"]) {
     const list = document.querySelector(id); if (!list) continue;
@@ -487,6 +492,7 @@ function render() {
         { title: `${gainer.asset.symbol} naik terbesar, ${fmtCh(gainer.asset)} dalam 24 jam di harga pasar nyata`, asset: gainer.asset },
         { title: `${loser.asset.symbol} paling lemah, ${fmtCh(loser.asset)} dalam 24 jam di harga pasar nyata`, asset: loser.asset },
         { title: `BTC $${ASSETS.btc.price.toLocaleString("id-ID", { maximumFractionDigits: 0 })} (${fmtCh(ASSETS.btc)}), ETH $${ASSETS.eth.price.toLocaleString("id-ID", { maximumFractionDigits: 0 })} (${fmtCh(ASSETS.eth)}) memimpin pasar kripto`, asset: ASSETS.btc },
+        { title: `Semua koin hari ini: ${["usdt","usdc","btc","eth","zec","bnb","sol","xrp"].map((k) => `${ASSETS[k].symbol} ${fmtCh(ASSETS[k])}`).join(" · ")} di harga pasar nyata; Test Pi ${fmtCh(ASSETS.testPi)} harga testnet contoh`, asset: ASSETS.eth },
       ];
       news.replaceChildren(...items.map(({ title, asset }) => {
         const card = document.createElement("article"); card.className = "news-card";
