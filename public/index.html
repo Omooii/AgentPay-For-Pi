@@ -118,38 +118,57 @@
         <div><h4>Beli (bid contoh)</h4><ul id="orderbook-bids"></ul></div>
         <div><h4>Jual (ask contoh)</h4><ul id="orderbook-asks"></ul></div>
       </div>
-    </section><section id="swap">
-      <h2 class="h-icon"><svg class="icon icon-h" aria-hidden="true" focusable="false"><use href="#icon-swap"></use></svg>Swap token testnet</h2>
-      <p>Swap antar-aset testnet memakai harga pasar nyata sebagai referensi, biaya 0,3%. Saldo testnet, bukan dana asli.</p>
-      <label>Dari
-        <select id="swap-from">
-          <option value="testPi">Test Pi (testnet)</option>
-          <option value="usdt">USDT (testnet)</option>
-          <option value="btc">Bitcoin BTC (testnet)</option>
-          <option value="eth">Ethereum ETH (testnet)</option>
-          <option value="zec">Zcash ZEC (testnet)</option>
-          <option value="bnb">BNB (testnet)</option>
-          <option value="sol">Solana SOL (testnet)</option>
-          <option value="xrp">XRP (testnet)</option>
-          <option value="sim">SIM (token testnet)</option>
-        </select>
+    </section><section id="swap" class="swap-panel">
+      <div class="swap-tabs" role="tablist" aria-label="Swap atau Limit testnet">
+        <button type="button" id="swap-tab-swap" class="swap-tab active" role="tab" aria-selected="true">Swap</button>
+        <button type="button" id="swap-tab-limit" class="swap-tab" role="tab" aria-selected="false">Limit</button>
+      </div>
+      <p class="warn swap-note">Testnet — saldo bukan dana asli, harga pasar nyata sebagai referensi, biaya 0,3%.</p>
+      <div class="swap-card">
+        <div class="swap-card-top">
+          <select id="swap-from" class="swap-token" aria-label="Token dari (testnet)">
+          <option value="eth" selected>ETH</option>
+          <option value="usdc">USDC</option>
+          <option value="usdt">USDT</option>
+          <option value="btc">BTC</option>
+          <option value="testPi">Test Pi</option>
+          <option value="zec">ZEC</option>
+          <option value="bnb">BNB</option>
+          <option value="sol">SOL</option>
+          <option value="xrp">XRP</option>
+          <option value="sim">SIM</option>
+          </select>
+          <span class="swap-balance"><span id="swap-from-balance">0</span> <button type="button" id="swap-maks" class="swap-maks">Maks.</button></span>
+        </div>
+        <input id="swap-amount" class="swap-amount" type="number" min="0" step="any" value="0" inputmode="decimal" aria-label="Jumlah swap testnet">
+        <p class="swap-usd" id="swap-from-usd">≈ $0.00</p>
+      </div>
+      <button type="button" id="swap-flip" class="swap-flip" aria-label="Tukar arah swap testnet">⇅</button>
+      <div class="swap-card">
+        <div class="swap-card-top">
+          <select id="swap-to" class="swap-token" aria-label="Token ke (testnet)">
+          <option value="usdc" selected>USDC</option>
+          <option value="eth">ETH</option>
+          <option value="usdt">USDT</option>
+          <option value="btc">BTC</option>
+          <option value="testPi">Test Pi</option>
+          <option value="zec">ZEC</option>
+          <option value="bnb">BNB</option>
+          <option value="sol">SOL</option>
+          <option value="xrp">XRP</option>
+          <option value="sim">SIM</option>
+          </select>
+          <span class="swap-balance" id="swap-to-balance">0</span>
+        </div>
+        <p class="swap-amount swap-receive" id="swap-receive">--</p>
+        <p class="swap-usd" id="swap-to-usd">≈ $0.00</p>
+      </div>
+      <label id="swap-limit-row" class="swap-limit-row" hidden>Harga limit (USD per token dari, testnet)
+        <input id="swap-limit-price" type="number" min="0" step="any" inputmode="decimal" placeholder="Harga limit USD">
       </label>
-      <label>Ke
-        <select id="swap-to">
-          <option value="usdt">USDT (testnet)</option>
-          <option value="testPi">Test Pi (testnet)</option>
-          <option value="btc">Bitcoin BTC (testnet)</option>
-          <option value="eth">Ethereum ETH (testnet)</option>
-          <option value="zec">Zcash ZEC (testnet)</option>
-          <option value="bnb">BNB (testnet)</option>
-          <option value="sol">Solana SOL (testnet)</option>
-          <option value="xrp">XRP (testnet)</option>
-          <option value="sim" selected>SIM (token testnet)</option>
-        </select>
-      </label>
-      <label>Jumlah <input id="swap-amount" type="number" min="0" step="any" value="1"></label>
       <p id="swap-quote" class="status" role="status"></p>
-      <button id="swap-run" type="button">Swap testnet</button>
+      <button id="swap-run" type="button" class="swap-trading">Trading</button>
+      <ul id="swap-limit-orders" class="history"></ul>
     </section></div>
     <div class="tab-panel" data-panel="kartu" hidden><section id="kartu">
       <h2 class="h-icon"><svg class="icon icon-h" aria-hidden="true" focusable="false"><use href="#icon-pay"></use></svg>Kartu &amp; Virtual Account Pi testnet</h2>

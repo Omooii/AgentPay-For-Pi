@@ -271,9 +271,9 @@ export async function handleRequest(request, env) {
 // Real market reference prices (CoinGecko public API, no key). Balances
 // remain testnet; only the price reference is real. Cached 60s per
 // isolate; on upstream failure serve last known / fallback with stale.
-const PRICE_IDS = { usdt: "tether", btc: "bitcoin", eth: "ethereum", zec: "zcash", bnb: "binancecoin", sol: "solana", xrp: "ripple" };
+const PRICE_IDS = { usdc: "usd-coin", usdt: "tether", btc: "bitcoin", eth: "ethereum", zec: "zcash", bnb: "binancecoin", sol: "solana", xrp: "ripple" };
 const PRICE_FALLBACK = {
-  usdt: { usd: 0.9993, change24h: 0.02 }, btc: { usd: 46671, change24h: 6.54 },
+  usdc: { usd: 1.0, change24h: 0.0 }, usdt: { usd: 0.9993, change24h: 0.02 }, btc: { usd: 46671, change24h: 6.54 },
   eth: { usd: 1444.65, change24h: 7.65 }, zec: { usd: 823.39, change24h: -3.93 },
   bnb: { usd: 462.11, change24h: 7.5 }, sol: { usd: 61.91, change24h: 8.43 },
   xrp: { usd: 0.7758, change24h: 4.55 },
@@ -283,7 +283,7 @@ export async function getPrices() {
   if (priceCache && Date.now() - priceCache.at < 60000) return priceCache.payload;
   try {
     // Coinbase Exchange public stats (no key); CoinGecko as backup.
-    const symbols = { usdt: "USDT", btc: "BTC", eth: "ETH", zec: "ZEC", bnb: "BNB", sol: "SOL", xrp: "XRP" };
+    const symbols = { usdc: "USDC", usdt: "USDT", btc: "BTC", eth: "ETH", zec: "ZEC", bnb: "BNB", sol: "SOL", xrp: "XRP" };
     let anyStale = false;
     const entries = await Promise.all(Object.entries(symbols).map(async ([key, sym]) => {
       try {

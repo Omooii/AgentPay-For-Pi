@@ -99,3 +99,22 @@ section { padding: 14px; margin: 12px 0; }
 .asset-zec { color: #f4b728; } .asset-bnb { color: #f0b90b; } .asset-sol { color: #9945ff; } .asset-xrp { color: #cfd8e3; }
 .sparkline { display: block; }
 @media (max-width: 480px) { .action-circle { width: 60px; height: 60px; } .price-chart-mini { width: 72px; } }
+
+/* Swap/Limit seperti wallet (7 Des 2026): kartu token, flip, tombol Trading */
+.swap-panel { padding: 14px; }
+.swap-tabs { display: flex; gap: 22px; justify-content: center; margin-bottom: 8px; }
+.swap-tab { background: transparent; color: #9a8fc0; font-size: 20px; font-weight: 800; padding: 6px 4px; border-radius: 0; }
+.swap-tab.active { color: #fff; border-bottom: 3px solid #14b8a6; }
+.swap-note { text-align: center; margin: 4px 0 12px; }
+.swap-card { background: #1d1730; border: 1px solid #453a63; border-radius: 18px; padding: 14px 16px; }
+.swap-card-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.swap-token { width: auto; margin: 0; padding: 8px 12px; border-radius: 999px; background: #2e2547; color: #fff; font-weight: 800; font-size: 17px; }
+.swap-balance { color: #cfc6e8; font-size: 14px; white-space: nowrap; }
+.swap-maks { background: transparent; color: #fff; padding: 2px 4px; font-size: 14px; }
+.swap-amount { width: 100%; margin: 10px 0 0; padding: 0; border: 0; background: transparent; color: #fff; text-align: center; font-size: 44px; font-weight: 800; outline: none; }
+.swap-receive { color: #9a8fc0; }
+.swap-usd { text-align: center; color: #9a8fc0; margin: 4px 0 2px; }
+.swap-flip { display: grid; place-items: center; width: 46px; height: 46px; margin: -8px auto; position: relative; z-index: 1; border-radius: 50%; background: #0f766e; color: #5eead4; font-size: 22px; padding: 0; }
+.swap-limit-row { margin: 12px 0 0; }
+.swap-trading { width: 100%; margin-top: 14px; padding: 16px; border-radius: 999px; background: #0e7490; color: #fff; font-size: 18px; }
+.asset-usdc { color: #5b8def; }

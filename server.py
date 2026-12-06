@@ -36,8 +36,8 @@ CSP = (
 )
 
 
-PRICE_IDS = {"usdt": "tether", "btc": "bitcoin", "eth": "ethereum", "zec": "zcash", "bnb": "binancecoin", "sol": "solana", "xrp": "ripple"}
-PRICE_FALLBACK = {"usdt": {"usd": 0.9993, "change24h": 0.02}, "btc": {"usd": 46671, "change24h": 6.54}, "eth": {"usd": 1444.65, "change24h": 7.65}, "zec": {"usd": 823.39, "change24h": -3.93}, "bnb": {"usd": 462.11, "change24h": 7.5}, "sol": {"usd": 61.91, "change24h": 8.43}, "xrp": {"usd": 0.7758, "change24h": 4.55}}
+PRICE_IDS = {"usdc": "usd-coin", "usdt": "tether", "btc": "bitcoin", "eth": "ethereum", "zec": "zcash", "bnb": "binancecoin", "sol": "solana", "xrp": "ripple"}
+PRICE_FALLBACK = {"usdc": {"usd": 1.0, "change24h": 0.0}, "usdt": {"usd": 0.9993, "change24h": 0.02}, "btc": {"usd": 46671, "change24h": 6.54}, "eth": {"usd": 1444.65, "change24h": 7.65}, "zec": {"usd": 823.39, "change24h": -3.93}, "bnb": {"usd": 462.11, "change24h": 7.5}, "sol": {"usd": 61.91, "change24h": 8.43}, "xrp": {"usd": 0.7758, "change24h": 4.55}}
 _price_cache: dict = {}
 
 def get_prices() -> dict:

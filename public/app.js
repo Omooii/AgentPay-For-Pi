@@ -65,6 +65,7 @@ const FEE = 0.003;
 // Harga awal fallback; diperbarui harga pasar nyata dari /api/prices.
 const ASSETS = {
   testPi: { name: "Test Pi", symbol: "Test Pi", icon: "π", price: 0.5, change24h: 2.4, spark: [0.47,0.48,0.475,0.49,0.485,0.5], initial: 100 },
+  usdc: { name: "USDC (testnet)", symbol: "USDC", icon: "$", price: 1, change24h: 0.0, spark: [1,1,1.001,0.999,1,1], initial: 50 },
   usdt: { name: "USDT (testnet)", symbol: "USDT", icon: "₮", price: 1, change24h: 0.0, spark: [1,1,0.999,1.001,1,1], initial: 50 },
   btc: { name: "Bitcoin BTC (testnet)", symbol: "BTC", icon: "₿", price: 90000, change24h: -1.8, spark: [92500,91800,92100,90500,89800,90000], initial: 0.001 },
   eth: { name: "Ethereum ETH (testnet)", symbol: "ETH", icon: "Ξ", price: 3000, change24h: 3.1, spark: [2880,2920,2905,2960,2985,3000], initial: 0.02 },
@@ -80,8 +81,8 @@ let sim = loadSim();
 
 function defaultSim() {
   return {
-    testPi: 100, usdt: 50, btc: 0.001, eth: 0.02, zec: 0, bnb: 0, sol: 0, xrp: 0, sim: 0, staked: 0,
-    favorites: [], orders: [], futures: [], history: ["Saldo awal testnet 100 Test Pi"],
+    testPi: 100, usdc: 50, usdt: 50, btc: 0.001, eth: 0.02, zec: 0, bnb: 0, sol: 0, xrp: 0, sim: 0, staked: 0,
+    favorites: [], orders: [], futures: [], swapLimits: [], history: ["Saldo awal testnet 100 Test Pi"],
   };
 }
 function loadSim() {
@@ -97,6 +98,7 @@ function loadSim() {
       if (Array.isArray(raw.favorites)) base.favorites = raw.favorites.filter((x) => x in ASSETS);
       if (Array.isArray(raw.futures)) base.futures = raw.futures.filter((o) => o && o.asset in ASSETS && Number.isFinite(o.margin) && Number.isFinite(o.entry) && Number.isFinite(o.lev));
       if (Array.isArray(raw.orders)) base.orders = raw.orders.filter((o) => o && o.asset in ASSETS && Number.isFinite(o.amount) && Number.isFinite(o.limit));
+      if (Array.isArray(raw.swapLimits)) base.swapLimits = raw.swapLimits.filter((o) => o && o.from in ASSETS && o.to in ASSETS && Number.isFinite(o.amount) && Number.isFinite(o.limitPrice));
       return base;
     }
   } catch { /* abaikan */ }
@@ -206,7 +208,7 @@ function render() {
   document.querySelector("#balance-total").textContent = totalUsd.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const chart = document.querySelector("#price-chart");
   if (chart) drawSpark(chart, ASSETS.btc.spark, ASSETS.btc.change24h >= 0);
-  document.querySelector("#market-summary").replaceChildren(...["usdt", "btc", "eth", "zec", "bnb", "sol", "xrp"].map((key) => {
+  document.querySelector("#market-summary").replaceChildren(...["usdc", "usdt", "btc", "eth", "zec", "bnb", "sol", "xrp"].map((key) => {
     const asset = ASSETS[key];
     const row = document.createElement("div");
     row.className = "market-row coin-row";
@@ -325,11 +327,42 @@ function stakeQuote() {
   const perDay = days === 7 ? 1 : days === 30 ? 1.5 : 2;
   return { amount, days, points: amount * days * perDay };
 }
+let swapMode = "swap";
+function updateSwapUi() {
+  const from = document.querySelector("#swap-from").value;
+  const to = document.querySelector("#swap-to").value;
+  const amount = Number(document.querySelector("#swap-amount").value);
+  const q = swapQuote();
+  document.querySelector("#swap-from-balance").textContent = fmtAsset(sim[from] || 0);
+  document.querySelector("#swap-to-balance").textContent = fmtAsset(sim[to] || 0);
+  const fromUsd = Number.isFinite(amount) && amount > 0 ? amount * ASSETS[from].price : 0;
+  document.querySelector("#swap-from-usd").textContent = `≈ $${fromUsd.toLocaleString("en-US", {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
+  document.querySelector("#swap-receive").textContent = q ? fmtAsset(q.received) : "--";
+  document.querySelector("#swap-to-usd").textContent = q
+    ? `≈ $${(q.received * ASSETS[to].price).toLocaleString("en-US", {minimumFractionDigits: 2, maximumFractionDigits: 2})}` : "≈ $0.00";
+  document.querySelector("#swap-limit-row").hidden = swapMode !== "limit";
+  document.querySelector("#swap-tab-swap").classList.toggle("active", swapMode === "swap");
+  document.querySelector("#swap-tab-limit").classList.toggle("active", swapMode === "limit");
+  document.querySelector("#swap-tab-swap").setAttribute("aria-selected", swapMode === "swap");
+  document.querySelector("#swap-tab-limit").setAttribute("aria-selected", swapMode === "limit");
+  const list = document.querySelector("#swap-limit-orders");
+  if (list) list.replaceChildren(...(sim.swapLimits || []).map((o, i) => {
+    const li = document.createElement("li");
+    li.textContent = `Limit testnet: ${fmtAsset(o.amount)} ${ASSETS[o.from].symbol} → ${ASSETS[o.to].symbol} @ $${o.limitPrice.toLocaleString("en-US")} `;
+    const btn = document.createElement("button");
+    btn.type = "button"; btn.className = "secondary small-btn"; btn.textContent = "Batalkan";
+    btn.addEventListener("click", () => { sim.swapLimits.splice(i, 1); addHistory("Batalkan limit swap testnet"); });
+    li.append(btn); return li;
+  }));
+}
 function updateQuotes() {
   const q = swapQuote();
+  updateSwapUi();
   document.querySelector("#swap-quote").textContent = q
-    ? `Estimasi terima ${fmtAsset(q.received)} ${ASSETS[q.to].symbol} testnet (setelah biaya 0,3%).`
-    : "Pilih dua aset testnet berbeda dan masukkan jumlah.";
+    ? (swapMode === "limit"
+      ? `Limit testnet: jual ${fmtAsset(q.amount)} ${ASSETS[q.from].symbol} bila harga ≥ limit. Estimasi terima ${fmtAsset(q.received)} ${ASSETS[q.to].symbol} testnet (biaya 0,3%).`
+      : `Estimasi terima ${fmtAsset(q.received)} ${ASSETS[q.to].symbol} testnet (setelah biaya 0,3%).`)
+    : "Pilih dua token testnet berbeda dan masukkan jumlah.";
   const b = buyQuote();
   document.querySelector("#buy-currency-label").textContent = document.querySelector("#buy-currency").value;
   document.querySelector("#buy-quote").textContent = b
@@ -345,17 +378,36 @@ function updateQuotes() {
     ? `Estimasi ${fmt(s.points)} poin testnet untuk ${s.days} hari. Poin tidak dijanjikan bisa ditukar Pi.`
     : "Masukkan jumlah stake testnet.";
 }
-["#fut-pair", "#fut-lev", "#fut-margin", "#swap-amount", "#swap-from", "#swap-to", "#buy-amount", "#buy-currency", "#buy-method", "#trade-asset", "#trade-side", "#trade-type", "#trade-amount", "#trade-limit", "#stake-amount", "#stake-days"].forEach((sel) => {
+["#fut-pair", "#fut-lev", "#fut-margin", "#swap-amount", "#swap-from", "#swap-to", "#swap-limit-price", "#buy-amount", "#buy-currency", "#buy-method", "#trade-asset", "#trade-side", "#trade-type", "#trade-amount", "#trade-limit", "#stake-amount", "#stake-days"].forEach((sel) => {
   document.querySelector(sel).addEventListener("input", updateQuotes);
   document.querySelector(sel).addEventListener("change", updateQuotes);
 });
 
+document.querySelector("#swap-tab-swap").addEventListener("click", () => { swapMode = "swap"; updateQuotes(); });
+document.querySelector("#swap-tab-limit").addEventListener("click", () => { swapMode = "limit"; updateQuotes(); });
+document.querySelector("#swap-flip").addEventListener("click", () => {
+  const f = document.querySelector("#swap-from"), t = document.querySelector("#swap-to");
+  [f.value, t.value] = [t.value, f.value]; updateQuotes();
+});
+document.querySelector("#swap-maks").addEventListener("click", () => {
+  document.querySelector("#swap-amount").value = sim[document.querySelector("#swap-from").value] || 0; updateQuotes();
+});
 document.querySelector("#swap-run").addEventListener("click", () => {
   const q = swapQuote();
   if (!q) return;
   if (q.amount > sim[q.from]) {
     addHistory(`Swap testnet gagal: saldo ${ASSETS[q.from].symbol} testnet tidak cukup`);
     return;
+  }
+  if (swapMode === "limit") {
+    const limitPrice = Number(document.querySelector("#swap-limit-price").value);
+    if (!Number.isFinite(limitPrice) || limitPrice <= 0) { addHistory("Limit testnet gagal: isi harga limit USD"); return; }
+    if (ASSETS[q.from].price < limitPrice) {
+      sim.swapLimits = sim.swapLimits || [];
+      sim.swapLimits.push({ from: q.from, to: q.to, amount: q.amount, limitPrice });
+      addHistory(`Limit swap testnet terbuka: ${fmtAsset(q.amount)} ${ASSETS[q.from].symbol} → ${ASSETS[q.to].symbol} @ $${limitPrice.toLocaleString("en-US")}`);
+      return;
+    }
   }
   sim[q.from] -= q.amount;
   sim[q.to] += q.received;
