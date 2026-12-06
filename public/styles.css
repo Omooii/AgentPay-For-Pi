@@ -169,3 +169,9 @@ input[type="range"] { accent-color: #f5b942; padding: 0; }
 .cat-chip { background: #241d36; color: #cfc6e8; border: 1px solid #453a63; padding: 9px 14px; }
 .cat-chip.active { background: #f5b942; color: #171321; }
 .dompet-menu { margin: 14px 0; }
+
+/* Detail koin Dompet Terima/Kirim testnet (7 Des 2026) */
+.owned-row-btn { width: 100%; text-align: left; color: inherit; font: inherit; cursor: pointer; }
+.coin-detail { margin-top: 12px; background: #241d36; border: 1px solid #453a63; border-radius: 16px; padding: 12px 14px; }
+.coin-detail h3 { margin: 0; }
+.coin-address { word-break: break-all; background: #171321; border-radius: 10px; padding: 10px; font-family: monospace; font-size: 13px; }

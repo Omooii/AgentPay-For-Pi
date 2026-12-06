@@ -242,6 +242,57 @@ function renderOrders() {
   document.querySelector("#orderbook-bids").replaceChildren(mk(0.999, "1.20"), mk(0.998, "0.80"), mk(0.997, "2.50"));
   document.querySelector("#orderbook-asks").replaceChildren(mk(1.001, "1.10"), mk(1.002, "0.90"), mk(1.003, "2.20"));
 }
+// Jaringan + alamat terima contoh testnet per koin (bukan alamat asli).
+const COIN_NETWORKS = {
+  testPi: [{ name: "Pi Testnet", address: "GTESTPIAGENTPAYWALLETTESTNETEXAMPLE000000000000000000000" }],
+  eth: [{ name: "Ethereum Sepolia", address: "0x0000000000000000000000000000000000007e57" }],
+  btc: [{ name: "Bitcoin Testnet", address: "tb1qagentpaytestnetexample00000000000000000" }],
+  usdt: [
+    { name: "ERC20 Sepolia", address: "0x0000000000000000000000000000000000007e57" },
+    { name: "BNB Testnet (BEP20)", address: "0x0000000000000000000000000000000000007e57" },
+  ],
+  usdc: [
+    { name: "ERC20 Sepolia", address: "0x0000000000000000000000000000000000007e57" },
+    { name: "BNB Testnet (BEP20)", address: "0x0000000000000000000000000000000000007e57" },
+  ],
+  sol: [{ name: "Solana Devnet", address: "AgentPayDevnetExample1111111111111111111111" }],
+  xrp: [{ name: "XRP Testnet", address: "rAgentPayTestnetExample000000000000" }],
+  zec: [{ name: "Zcash Testnet", address: "tmAgentPayTestnetExample000000000000" }],
+  bnb: [{ name: "BNB Testnet", address: "0x0000000000000000000000000000000000007e57" }],
+  sim: [{ name: "SIM Testnet lokal", address: "sim-testnet-agentpay-example" }],
+};
+let coinDetailKey = null;
+function openCoinDetail(key) {
+  coinDetailKey = key;
+  const asset = ASSETS[key];
+  const panel = document.querySelector("#coin-detail");
+  if (!panel || !asset) return;
+  panel.hidden = false;
+  document.querySelector("#coin-detail-title").textContent = `${asset.symbol} · Terima/Kirim testnet`;
+  document.querySelector("#coin-detail-balance").textContent = `Saldo ${fmtAsset(sim[key] || 0)} ${asset.symbol} testnet · harga pasar $${asset.price.toLocaleString("id-ID", { maximumFractionDigits: 4 })}`;
+  const netSel = document.querySelector("#coin-network");
+  netSel.replaceChildren(...(COIN_NETWORKS[key] || []).map((n, i) => {
+    const o = document.createElement("option"); o.value = String(i); o.textContent = n.name; return o;
+  }));
+  updateCoinReceive();
+  document.querySelector("#coin-detail-status").textContent = "";
+  panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+function updateCoinReceive() {
+  if (!coinDetailKey) return;
+  const nets = COIN_NETWORKS[coinDetailKey] || [];
+  const net = nets[Number(document.querySelector("#coin-network").value) || 0] || nets[0];
+  if (net) document.querySelector("#coin-receive-address").textContent = `${net.address} (${net.name})`;
+}
+function setCoinMode(send) {
+  document.querySelector("#coin-receive-panel").hidden = send;
+  document.querySelector("#coin-send-panel").hidden = !send;
+  for (const [id, active] of [["#coin-tab-receive", !send], ["#coin-tab-send", send]]) {
+    const el = document.querySelector(id);
+    el.classList.toggle("active", active);
+    el.setAttribute("aria-selected", String(active));
+  }
+}
 let ownedExpanded = false;
 function renderOwned() {
   const box = document.querySelector("#owned-assets");
@@ -255,8 +306,11 @@ function renderOwned() {
   if (changeEl) changeEl.textContent = `Perubahan 24 jam (harga pasar nyata): ${weighted >= 0 ? "+" : ""}${weighted.toFixed(1)}% · saldo testnet`;
   const visible = ownedExpanded ? rows : rows.slice(0, 5);
   box.replaceChildren(...visible.map(({ key, asset, amount, usd }) => {
-    const row = document.createElement("div");
-    row.className = "owned-row";
+    const row = document.createElement("button");
+    row.type = "button";
+    row.className = "owned-row owned-row-btn";
+    row.setAttribute("aria-label", `Detail ${asset.symbol} testnet, Terima atau Kirim`);
+    row.addEventListener("click", () => openCoinDetail(key));
     const icon = document.createElement("span");
     icon.className = `asset-icon asset-${key}`; icon.textContent = asset.icon; icon.setAttribute("aria-hidden", "true");
     const main = document.createElement("div");
@@ -859,6 +913,31 @@ document.querySelector("#owned-more")?.addEventListener("click", (e) => {
   ownedExpanded = !ownedExpanded;
   e.currentTarget.textContent = ownedExpanded ? "Lihat lebih sedikit" : "Lihat selengkapnya";
   renderOwned();
+});
+document.querySelector("#coin-detail-close")?.addEventListener("click", () => {
+  document.querySelector("#coin-detail").hidden = true;
+  coinDetailKey = null;
+});
+document.querySelector("#coin-network")?.addEventListener("change", updateCoinReceive);
+document.querySelector("#coin-tab-receive")?.addEventListener("click", () => setCoinMode(false));
+document.querySelector("#coin-tab-send")?.addEventListener("click", () => setCoinMode(true));
+document.querySelector("#coin-send-run")?.addEventListener("click", () => {
+  const status = document.querySelector("#coin-detail-status");
+  if (!coinDetailKey) return;
+  const asset = ASSETS[coinDetailKey];
+  const nets = COIN_NETWORKS[coinDetailKey] || [];
+  const net = nets[Number(document.querySelector("#coin-network").value) || 0] || nets[0];
+  const dest = document.querySelector("#coin-send-address").value.trim();
+  const amount = Number(document.querySelector("#coin-send-amount").value);
+  if (dest.length < 8) { status.textContent = "Kirim testnet gagal: isi alamat tujuan testnet yang valid."; return; }
+  if (!Number.isFinite(amount) || amount <= 0) { status.textContent = "Kirim testnet gagal: jumlah harus lebih dari 0."; return; }
+  if (amount > (sim[coinDetailKey] || 0)) { status.textContent = `Kirim testnet gagal: saldo ${asset.symbol} testnet tidak cukup.`; return; }
+  sim[coinDetailKey] -= amount;
+  const msg = `Kirim testnet ${fmtAsset(amount)} ${asset.symbol} via ${net ? net.name : "testnet"} ke ${dest} (lokal, bukan dana asli)`;
+  addHistory(msg);
+  openCoinDetail(coinDetailKey);
+  setCoinMode(true);
+  document.querySelector("#coin-detail-status").textContent = `${msg}. Selesai lokal, tercatat di Riwayat.`;
 });
 
 

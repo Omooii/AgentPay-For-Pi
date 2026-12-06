@@ -323,7 +323,29 @@
         <button type="button" id="owned-more" class="secondary">Lihat selengkapnya</button>
         <button type="button" data-goto="pasar">Jelajah</button>
       </div>
-      <p class="warn">Saldo testnet lokal, bukan dana asli. Nilai USD memakai harga pasar nyata sebagai referensi.</p>
+      <p class="warn">Saldo testnet lokal, bukan dana asli. Nilai USD memakai harga pasar nyata sebagai referensi. Ketuk koin untuk Terima/Kirim testnet.</p>
+      <div id="coin-detail" class="coin-detail" hidden>
+        <div class="live-head"><h3 id="coin-detail-title">Detail koin testnet</h3><button type="button" id="coin-detail-close" class="secondary">Tutup</button></div>
+        <p class="sub" id="coin-detail-balance"></p>
+        <label>Jaringan testnet
+          <select id="coin-network"></select>
+        </label>
+        <nav class="trading-subtabs" role="tablist" aria-label="Terima atau Kirim testnet">
+          <button type="button" id="coin-tab-receive" class="trading-subtab active" role="tab" aria-selected="true">Terima</button>
+          <button type="button" id="coin-tab-send" class="trading-subtab" role="tab" aria-selected="false">Kirim</button>
+        </nav>
+        <div id="coin-receive-panel">
+          <p class="label">Alamat terima testnet contoh</p>
+          <p class="coin-address" id="coin-receive-address"></p>
+          <p class="warn">Hanya alamat contoh testnet lokal. Jangan kirim aset asli ke alamat ini.</p>
+        </div>
+        <div id="coin-send-panel" hidden>
+          <label>Alamat tujuan testnet <input id="coin-send-address" type="text" autocomplete="off" placeholder="Alamat testnet tujuan"></label>
+          <label>Jumlah <input id="coin-send-amount" type="number" min="0" step="any" value="0"></label>
+          <button type="button" id="coin-send-run">Kirim testnet</button>
+        </div>
+        <p id="coin-detail-status" class="status" role="status"></p>
+      </div>
     </section></div>
     <div class="tab-panel" data-panel="lainnya" hidden>
       <section>
