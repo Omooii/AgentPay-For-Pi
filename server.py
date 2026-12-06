@@ -36,6 +36,37 @@ CSP = (
 )
 
 
+PRICE_IDS = {"usdt": "tether", "btc": "bitcoin", "eth": "ethereum", "zec": "zcash", "bnb": "binancecoin", "sol": "solana", "xrp": "ripple"}
+PRICE_FALLBACK = {"usdt": {"usd": 0.9993, "change24h": 0.02}, "btc": {"usd": 46671, "change24h": 6.54}, "eth": {"usd": 1444.65, "change24h": 7.65}, "zec": {"usd": 823.39, "change24h": -3.93}, "bnb": {"usd": 462.11, "change24h": 7.5}, "sol": {"usd": 61.91, "change24h": 8.43}, "xrp": {"usd": 0.7758, "change24h": 4.55}}
+_price_cache: dict = {}
+
+def get_prices() -> dict:
+    """Real market reference prices; balances stay testnet."""
+    if _price_cache and time.time() - _price_cache["at"] < 60:
+        return _price_cache["payload"]
+    try:
+        ids = ",".join(PRICE_IDS.values())
+        req = urllib.request.Request(
+            f"https://api.coingecko.com/api/v3/simple/price?ids={ids}&vs_currencies=usd&include_24hr_change=true",
+            headers={"Accept": "application/json", "User-Agent": "AgentPayWallet/0.1"},
+        )
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        prices = {}
+        for key, pid in PRICE_IDS.items():
+            usd = data[pid]["usd"]; ch = data[pid].get("usd_24h_change", 0)
+            if not isinstance(usd, (int, float)) or usd <= 0:
+                raise ValueError("bad price")
+            prices[key] = {"usd": usd, "change24h": ch if isinstance(ch, (int, float)) else 0}
+        payload = {"ok": True, "source": "coingecko", "stale": False, "prices": prices}
+        _price_cache.update(at=time.time(), payload=payload)
+        return payload
+    except Exception:
+        if _price_cache:
+            return {**_price_cache["payload"], "stale": True}
+        return {"ok": True, "source": "fallback", "stale": True, "prices": PRICE_FALLBACK}
+
+
 def decimal_value(value: object) -> Decimal | None:
     try:
         number = Decimal(str(value))
@@ -155,6 +186,9 @@ class Handler(BaseHTTPRequestHandler):
             "/terms": ("terms.html", "text/html; charset=utf-8"),
             "/health": (None, "application/json; charset=utf-8"),
         }
+        if self.path == "/api/prices":
+            self.send_json(200, get_prices())
+            return
         if self.path == "/health":
             self.send_json(200, {"ok": True, "network": "testnet", "payments_enabled": False})
             return

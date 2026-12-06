@@ -203,6 +203,43 @@ export async function readJson(request) {
 }
 
 
+
+// Real market reference prices (CoinGecko public API, no key). Balances
+// remain testnet; only the price reference is real. Cached 60s per
+// isolate; on upstream failure serve last known / fallback with stale.
+const PRICE_IDS = { usdt: "tether", btc: "bitcoin", eth: "ethereum", zec: "zcash", bnb: "binancecoin", sol: "solana", xrp: "ripple" };
+const PRICE_FALLBACK = {
+  usdt: { usd: 0.9993, change24h: 0.02 }, btc: { usd: 46671, change24h: 6.54 },
+  eth: { usd: 1444.65, change24h: 7.65 }, zec: { usd: 823.39, change24h: -3.93 },
+  bnb: { usd: 462.11, change24h: 7.5 }, sol: { usd: 61.91, change24h: 8.43 },
+  xrp: { usd: 0.7758, change24h: 4.55 },
+};
+let priceCache = null;
+export async function getPrices() {
+  if (priceCache && Date.now() - priceCache.at < 60000) return priceCache.payload;
+  try {
+    const ids = Object.values(PRICE_IDS).join(",");
+    const res = await fetch(
+      `https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd&include_24hr_change=true`,
+      { headers: { Accept: "application/json", "User-Agent": "AgentPayWallet/0.1" }, signal: AbortSignal.timeout(8000) },
+    );
+    if (!res.ok) throw new Error("upstream");
+    const data = await res.json();
+    const prices = {};
+    for (const [key, id] of Object.entries(PRICE_IDS)) {
+      const usd = data?.[id]?.usd, ch = data?.[id]?.usd_24h_change;
+      if (!Number.isFinite(usd) || usd <= 0) throw new Error("bad price");
+      prices[key] = { usd, change24h: Number.isFinite(ch) ? ch : 0 };
+    }
+    const payload = { ok: true, source: "coingecko", stale: false, updated_at: new Date().toISOString(), prices };
+    priceCache = { at: Date.now(), payload };
+    return payload;
+  } catch {
+    if (priceCache) return { ...priceCache.payload, stale: true };
+    return { ok: true, source: "fallback", stale: true, updated_at: null, prices: PRICE_FALLBACK };
+  }
+}
+
 // Test-only helper so node --test can isolate replay cases.
 export function __resetSeenNonces() {
   seenNonces.clear();

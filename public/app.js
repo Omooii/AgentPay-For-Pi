@@ -59,29 +59,29 @@ loginButton.addEventListener("click", async () => {
   }
 });
 
-// ---- Simulasi wallet lokal (bukan dana asli) ----
+// ---- Testnet wallet lokal (bukan dana asli) ----
 const SIM_KEY = "agentpay-sim-v1";
 const FEE = 0.003;
-// Harga contoh simulasi dalam USD simulasi — bukan harga pasar.
+// Harga awal fallback; diperbarui harga pasar nyata dari /api/prices.
 const ASSETS = {
   testPi: { name: "Test Pi", symbol: "Test Pi", icon: "π", price: 0.5, change24h: 2.4, spark: [0.47,0.48,0.475,0.49,0.485,0.5], initial: 100 },
-  usdt: { name: "USDT (simulasi)", symbol: "USDT", icon: "₮", price: 1, change24h: 0.0, spark: [1,1,0.999,1.001,1,1], initial: 50 },
-  btc: { name: "Bitcoin BTC (simulasi)", symbol: "BTC", icon: "₿", price: 90000, change24h: -1.8, spark: [92500,91800,92100,90500,89800,90000], initial: 0.001 },
-  eth: { name: "Ethereum ETH (simulasi)", symbol: "ETH", icon: "Ξ", price: 3000, change24h: 3.1, spark: [2880,2920,2905,2960,2985,3000], initial: 0.02 },
-  zec: { name: "Zcash ZEC (simulasi)", symbol: "ZEC", icon: "Z", price: 420, change24h: 4.2, spark: [398,405,402,412,416,420], initial: 0 },
-  bnb: { name: "BNB (simulasi)", symbol: "BNB", icon: "B", price: 850, change24h: -2.1, spark: [875,868,872,858,852,850], initial: 0 },
-  sol: { name: "Solana SOL (simulasi)", symbol: "SOL", icon: "◎", price: 180, change24h: 1.7, spark: [174,176,175,178,179,180], initial: 0 },
-  xrp: { name: "XRP (simulasi)", symbol: "XRP", icon: "X", price: 2.2, change24h: -0.9, spark: [2.26,2.24,2.25,2.22,2.21,2.2], initial: 0 },
-  sim: { name: "SIM (token simulasi)", symbol: "SIM", icon: "S", price: 0.05, change24h: 5.6, spark: [0.045,0.047,0.046,0.049,0.048,0.05], initial: 0 },
+  usdt: { name: "USDT (testnet)", symbol: "USDT", icon: "₮", price: 1, change24h: 0.0, spark: [1,1,0.999,1.001,1,1], initial: 50 },
+  btc: { name: "Bitcoin BTC (testnet)", symbol: "BTC", icon: "₿", price: 90000, change24h: -1.8, spark: [92500,91800,92100,90500,89800,90000], initial: 0.001 },
+  eth: { name: "Ethereum ETH (testnet)", symbol: "ETH", icon: "Ξ", price: 3000, change24h: 3.1, spark: [2880,2920,2905,2960,2985,3000], initial: 0.02 },
+  zec: { name: "Zcash ZEC (testnet)", symbol: "ZEC", icon: "Z", price: 420, change24h: 4.2, spark: [398,405,402,412,416,420], initial: 0 },
+  bnb: { name: "BNB (testnet)", symbol: "BNB", icon: "B", price: 850, change24h: -2.1, spark: [875,868,872,858,852,850], initial: 0 },
+  sol: { name: "Solana SOL (testnet)", symbol: "SOL", icon: "◎", price: 180, change24h: 1.7, spark: [174,176,175,178,179,180], initial: 0 },
+  xrp: { name: "XRP (testnet)", symbol: "XRP", icon: "X", price: 2.2, change24h: -0.9, spark: [2.26,2.24,2.25,2.22,2.21,2.2], initial: 0 },
+  sim: { name: "SIM (token testnet)", symbol: "SIM", icon: "S", price: 0.05, change24h: 5.6, spark: [0.045,0.047,0.046,0.049,0.048,0.05], initial: 0 },
 };
-// Kurs contoh simulasi: 1 Test Pi = nominal mata uang berikut. Bukan kurs pasar.
+// Kurs testnet: 1 Test Pi = nominal mata uang berikut. Bukan kurs pasar.
 const BUY_RATES = { IDR: 8000, USD: 0.5, CNY: 3.6, JPY: 75 };
 let sim = loadSim();
 
 function defaultSim() {
   return {
     testPi: 100, usdt: 50, btc: 0.001, eth: 0.02, zec: 0, bnb: 0, sol: 0, xrp: 0, sim: 0, staked: 0,
-    favorites: [], orders: [], history: ["Saldo awal simulasi 100 Test Pi"],
+    favorites: [], orders: [], futures: [], history: ["Saldo awal testnet 100 Test Pi"],
   };
 }
 function loadSim() {
@@ -95,6 +95,7 @@ function loadSim() {
       if (Number.isFinite(raw.staked)) base.staked = raw.staked;
       if (Array.isArray(raw.history)) base.history = raw.history.filter((x) => typeof x === "string");
       if (Array.isArray(raw.favorites)) base.favorites = raw.favorites.filter((x) => x in ASSETS);
+      if (Array.isArray(raw.futures)) base.futures = raw.futures.filter((o) => o && o.asset in ASSETS && Number.isFinite(o.margin) && Number.isFinite(o.entry) && Number.isFinite(o.lev));
       if (Array.isArray(raw.orders)) base.orders = raw.orders.filter((o) => o && o.asset in ASSETS && Number.isFinite(o.amount) && Number.isFinite(o.limit));
       return base;
     }
@@ -127,7 +128,7 @@ function renderAssets() {
   const list = document.querySelector("#asset-list");
   if (!entries.length) {
     const p = document.createElement("p");
-    p.textContent = "Watchlist simulasi kosong. Tekan bintang pada aset untuk menambah favorit.";
+    p.textContent = "Watchlist testnet kosong. Tekan bintang pada aset untuk menambah favorit.";
     list.replaceChildren(p);
     return;
   }
@@ -143,12 +144,12 @@ function renderAssets() {
     title.textContent = asset.name;
     const price = document.createElement("small");
     const sign = asset.change24h > 0 ? "+" : "";
-    price.textContent = `Harga contoh simulasi $${asset.price.toLocaleString("id-ID")} · 24 jam simulasi ${sign}${asset.change24h.toFixed(1)}% · bukan harga pasar`;
+    price.textContent = `Harga pasar $${asset.price.toLocaleString("id-ID", {maximumFractionDigits: 4})} · 24 jam ${sign}${asset.change24h.toFixed(1)}% · saldo testnet`;
     price.className = asset.change24h >= 0 ? "up" : "down";
     main.append(title, price);
     const spark = document.createElement("canvas");
     spark.width = 72; spark.height = 24; spark.className = "sparkline";
-    spark.setAttribute("aria-label", `Grafik harga simulasi ${asset.symbol}`);
+    spark.setAttribute("aria-label", `Grafik harga testnet ${asset.symbol}`);
     drawSpark(spark, asset.spark, asset.change24h >= 0);
     const balance = document.createElement("strong");
     balance.className = "asset-balance";
@@ -157,10 +158,10 @@ function renderAssets() {
     fav.type = "button"; fav.className = "fav-btn";
     const active = sim.favorites.includes(key);
     fav.textContent = active ? "★" : "☆";
-    fav.setAttribute("aria-label", `${active ? "Hapus" : "Tambah"} ${asset.symbol} ${active ? "dari" : "ke"} watchlist simulasi`);
+    fav.setAttribute("aria-label", `${active ? "Hapus" : "Tambah"} ${asset.symbol} ${active ? "dari" : "ke"} watchlist testnet`);
     fav.addEventListener("click", () => {
       sim.favorites = active ? sim.favorites.filter((x) => x !== key) : [...sim.favorites, key];
-      addHistory(`${active ? "Hapus" : "Tambah"} ${asset.symbol} ${active ? "dari" : "ke"} watchlist simulasi`);
+      addHistory(`${active ? "Hapus" : "Tambah"} ${asset.symbol} ${active ? "dari" : "ke"} watchlist testnet`);
     });
     row.append(icon, main, spark, balance, fav);
     return row;
@@ -170,17 +171,17 @@ function renderOrders() {
   const list = document.querySelector("#open-orders");
   if (!sim.orders.length) {
     const li = document.createElement("li");
-    li.textContent = "Tidak ada order limit simulasi terbuka.";
+    li.textContent = "Tidak ada order limit testnet terbuka.";
     list.replaceChildren(li);
   } else {
     list.replaceChildren(...sim.orders.map((order, index) => {
       const li = document.createElement("li");
-      li.textContent = `${order.side === "buy" ? "Beli" : "Jual"} ${fmtAsset(order.amount)} ${ASSETS[order.asset].symbol} @ $${order.limit.toLocaleString("id-ID")} simulasi `;
+      li.textContent = `${order.side === "buy" ? "Beli" : "Jual"} ${fmtAsset(order.amount)} ${ASSETS[order.asset].symbol} @ $${order.limit.toLocaleString("id-ID")} testnet `;
       const cancel = document.createElement("button");
       cancel.type = "button"; cancel.className = "secondary small-btn"; cancel.textContent = "Batalkan";
       cancel.addEventListener("click", () => {
         sim.orders.splice(index, 1);
-        addHistory(`Batalkan order limit simulasi ${ASSETS[order.asset].symbol}`);
+        addHistory(`Batalkan order limit testnet ${ASSETS[order.asset].symbol}`);
       });
       li.append(cancel);
       return li;
@@ -217,18 +218,19 @@ function render() {
     title.textContent = asset.symbol;
     const price = document.createElement("small");
     const sign = asset.change24h > 0 ? "+" : "";
-    price.textContent = `$${asset.price.toLocaleString("id-ID")} ${sign}${asset.change24h.toFixed(1)}% simulasi`;
+    price.textContent = `$${asset.price.toLocaleString("id-ID", {maximumFractionDigits: 4})} ${sign}${asset.change24h.toFixed(1)}%`;
     price.className = asset.change24h >= 0 ? "up" : "down";
     main.append(title, price);
     const spark = document.createElement("canvas");
     spark.width = 96; spark.height = 32; spark.className = "sparkline price-chart-mini";
-    spark.setAttribute("aria-label", `Grafik harga simulasi ${asset.symbol}`);
+    spark.setAttribute("aria-label", `Grafik harga testnet ${asset.symbol}`);
     drawSpark(spark, asset.spark, asset.change24h >= 0);
     row.append(icon, main, spark);
     return row;
   }));
   renderAssets();
   renderOrders();
+  renderFutures();
   const list = document.querySelector("#history");
   list.replaceChildren(...sim.history.slice(-12).reverse().map((entry) => {
     const li = document.createElement("li");
@@ -241,6 +243,52 @@ function addHistory(entry) {
   sim.history.push(entry);
   saveSim();
   render();
+}
+
+function futPnl(pos) {
+  const dir = pos.side === "long" ? 1 : -1;
+  return pos.margin * pos.lev * dir * (ASSETS[pos.asset].price / pos.entry - 1);
+}
+function renderFutures() {
+  const list = document.querySelector("#fut-positions");
+  if (!list) return;
+  const pair = document.querySelector("#fut-pair").value;
+  const lev = Number(document.querySelector("#fut-lev").value);
+  const margin = Number(document.querySelector("#fut-margin").value);
+  document.querySelector("#fut-quote").textContent =
+    `${ASSETS[pair].symbol}/USDT harga pasar $${ASSETS[pair].price.toLocaleString("id-ID", {maximumFractionDigits: 4})} · leverage ${lev}x · margin ${Number.isFinite(margin) ? margin : 0} USDT testnet · saldo ${fmt(sim.usdt)} USDT testnet`;
+  if (!sim.futures.length) {
+    const li = document.createElement("li");
+    li.textContent = "Tidak ada posisi futures testnet terbuka.";
+    list.replaceChildren(li);
+    return;
+  }
+  list.replaceChildren(...sim.futures.map((pos, index) => {
+    const li = document.createElement("li");
+    const pnl = futPnl(pos);
+    li.textContent = `${pos.side === "long" ? "Long" : "Short"} ${ASSETS[pos.asset].symbol}/USDT ${pos.lev}x · margin ${fmt(pos.margin)} USDT testnet · entry $${pos.entry.toLocaleString("id-ID", {maximumFractionDigits: 4})} · PnL testnet ${pnl >= 0 ? "+" : ""}${fmt(pnl)} USDT `;
+    const close = document.createElement("button");
+    close.type = "button"; close.className = "secondary small-btn"; close.textContent = "Tutup posisi testnet";
+    close.addEventListener("click", () => {
+      sim.usdt += Math.max(0, pos.margin + pnl);
+      sim.futures.splice(index, 1);
+      addHistory(`Tutup futures testnet ${ASSETS[pos.asset].symbol} PnL ${fmt(pnl)} USDT testnet`);
+    });
+    li.append(close);
+    return li;
+  }));
+}
+function openFutures(side) {
+  const asset = document.querySelector("#fut-pair").value;
+  const lev = Number(document.querySelector("#fut-lev").value);
+  const margin = Number(document.querySelector("#fut-margin").value);
+  if (!Number.isFinite(margin) || margin <= 0 || margin > sim.usdt) {
+    addHistory("Futures testnet gagal: margin USDT testnet tidak cukup");
+    return;
+  }
+  sim.usdt -= margin;
+  sim.futures.push({ asset, side, lev, margin, entry: ASSETS[asset].price });
+  addHistory(`Buka futures testnet ${side} ${ASSETS[asset].symbol}/USDT ${lev}x margin ${fmt(margin)} USDT testnet`);
 }
 
 function swapQuote() {
@@ -279,24 +327,24 @@ function stakeQuote() {
 function updateQuotes() {
   const q = swapQuote();
   document.querySelector("#swap-quote").textContent = q
-    ? `Estimasi terima ${fmtAsset(q.received)} ${ASSETS[q.to].symbol} simulasi (setelah biaya 0,3%).`
-    : "Pilih dua aset simulasi berbeda dan masukkan jumlah.";
+    ? `Estimasi terima ${fmtAsset(q.received)} ${ASSETS[q.to].symbol} testnet (setelah biaya 0,3%).`
+    : "Pilih dua aset testnet berbeda dan masukkan jumlah.";
   const b = buyQuote();
   document.querySelector("#buy-currency-label").textContent = document.querySelector("#buy-currency").value;
   document.querySelector("#buy-quote").textContent = b
-    ? `Kurs contoh simulasi 1 Test Pi = ${BUY_RATES[b.currency].toLocaleString("id-ID")} ${b.currency}. Estimasi terima ${fmt(b.received)} Test Pi simulasi via ${b.method}. Bukan pembayaran asli.`
-    : "Masukkan nominal beli simulasi.";
+    ? `Kurs testnet 1 Test Pi = ${BUY_RATES[b.currency].toLocaleString("id-ID")} ${b.currency}. Estimasi terima ${fmt(b.received)} Test Pi testnet via ${b.method}. Bukan pembayaran asli.`
+    : "Masukkan nominal beli testnet.";
   const t = tradeQuote();
   document.querySelector("#trade-limit").disabled = document.querySelector("#trade-type").value !== "limit";
   document.querySelector("#trade-quote").textContent = t
-    ? `${t.side === "buy" ? "Beli" : "Jual"} ${fmtAsset(t.amount)} ${ASSETS[t.asset].symbol} simulasi, nilai sekitar ${fmt(t.testPiValue)} Test Pi simulasi${t.type === "limit" ? ` pada harga limit $${t.limit.toLocaleString("id-ID")}` : " pada harga contoh simulasi"}. Bukan pasar asli.`
-    : "Masukkan jumlah order simulasi.";
+    ? `${t.side === "buy" ? "Beli" : "Jual"} ${fmtAsset(t.amount)} ${ASSETS[t.asset].symbol} testnet, nilai sekitar ${fmt(t.testPiValue)} Test Pi testnet${t.type === "limit" ? ` pada harga limit $${t.limit.toLocaleString("id-ID")}` : " pada harga pasar nyata"}. Bukan pasar asli.`
+    : "Masukkan jumlah order testnet.";
   const s = stakeQuote();
   document.querySelector("#stake-quote").textContent = s
-    ? `Estimasi ${fmt(s.points)} poin simulasi untuk ${s.days} hari. Poin tidak dijanjikan bisa ditukar Pi.`
-    : "Masukkan jumlah stake simulasi.";
+    ? `Estimasi ${fmt(s.points)} poin testnet untuk ${s.days} hari. Poin tidak dijanjikan bisa ditukar Pi.`
+    : "Masukkan jumlah stake testnet.";
 }
-["#swap-amount", "#swap-from", "#swap-to", "#buy-amount", "#buy-currency", "#buy-method", "#trade-asset", "#trade-side", "#trade-type", "#trade-amount", "#trade-limit", "#stake-amount", "#stake-days"].forEach((sel) => {
+["#fut-pair", "#fut-lev", "#fut-margin", "#swap-amount", "#swap-from", "#swap-to", "#buy-amount", "#buy-currency", "#buy-method", "#trade-asset", "#trade-side", "#trade-type", "#trade-amount", "#trade-limit", "#stake-amount", "#stake-days"].forEach((sel) => {
   document.querySelector(sel).addEventListener("input", updateQuotes);
   document.querySelector(sel).addEventListener("change", updateQuotes);
 });
@@ -305,18 +353,18 @@ document.querySelector("#swap-run").addEventListener("click", () => {
   const q = swapQuote();
   if (!q) return;
   if (q.amount > sim[q.from]) {
-    addHistory(`Swap simulasi gagal: saldo ${ASSETS[q.from].symbol} simulasi tidak cukup`);
+    addHistory(`Swap testnet gagal: saldo ${ASSETS[q.from].symbol} testnet tidak cukup`);
     return;
   }
   sim[q.from] -= q.amount;
   sim[q.to] += q.received;
-  addHistory(`Swap simulasi ${fmtAsset(q.amount)} ${ASSETS[q.from].symbol} → ${fmtAsset(q.received)} ${ASSETS[q.to].symbol}`);
+  addHistory(`Swap testnet ${fmtAsset(q.amount)} ${ASSETS[q.from].symbol} → ${fmtAsset(q.received)} ${ASSETS[q.to].symbol}`);
 });
 document.querySelector("#buy-run").addEventListener("click", () => {
   const b = buyQuote();
   if (!b) return;
   sim.testPi += b.received;
-  addHistory(`Beli simulasi ${fmt(b.received)} Test Pi dengan ${b.amount.toLocaleString("id-ID")} ${b.currency} via ${b.method} (bukan pembayaran asli)`);
+  addHistory(`Beli testnet ${fmt(b.received)} Test Pi dengan ${b.amount.toLocaleString("id-ID")} ${b.currency} via ${b.method} (bukan pembayaran asli)`);
 });
 
 
@@ -328,27 +376,27 @@ document.querySelector("#trade-run").addEventListener("click", () => {
     (t.side === "buy" ? t.limit >= ASSETS[t.asset].price : t.limit <= ASSETS[t.asset].price);
   if (!crosses) {
     sim.orders.push({ asset: t.asset, side: t.side, amount: t.amount, limit: t.limit });
-    addHistory(`Order limit simulasi terbuka: ${t.side === "buy" ? "beli" : "jual"} ${fmtAsset(t.amount)} ${ASSETS[t.asset].symbol} @ $${t.limit.toLocaleString("id-ID")}`);
+    addHistory(`Order limit testnet terbuka: ${t.side === "buy" ? "beli" : "jual"} ${fmtAsset(t.amount)} ${ASSETS[t.asset].symbol} @ $${t.limit.toLocaleString("id-ID")}`);
     return;
   }
   if (t.side === "buy") {
-    if (t.testPiValue > sim.testPi) { addHistory("Order beli simulasi gagal: saldo Test Pi simulasi tidak cukup"); return; }
+    if (t.testPiValue > sim.testPi) { addHistory("Order beli testnet gagal: saldo Test Pi testnet tidak cukup"); return; }
     sim.testPi -= t.testPiValue; sim[t.asset] += t.amount;
   } else {
-    if (t.amount > sim[t.asset]) { addHistory(`Order jual simulasi gagal: saldo ${ASSETS[t.asset].symbol} simulasi tidak cukup`); return; }
+    if (t.amount > sim[t.asset]) { addHistory(`Order jual testnet gagal: saldo ${ASSETS[t.asset].symbol} testnet tidak cukup`); return; }
     sim[t.asset] -= t.amount; sim.testPi += t.testPiValue * (1 - FEE);
   }
-  addHistory(`Order ${t.type} simulasi tereksekusi: ${t.side === "buy" ? "beli" : "jual"} ${fmtAsset(t.amount)} ${ASSETS[t.asset].symbol} sekitar ${fmt(t.testPiValue)} Test Pi simulasi`);
+  addHistory(`Order ${t.type} testnet tereksekusi: ${t.side === "buy" ? "beli" : "jual"} ${fmtAsset(t.amount)} ${ASSETS[t.asset].symbol} sekitar ${fmt(t.testPiValue)} Test Pi testnet`);
 });
 function depositWithdraw(isDeposit) {
   const asset = document.querySelector("#dw-asset").value;
   const amount = Number(document.querySelector("#dw-amount").value);
   const status = document.querySelector("#dw-status");
-  if (!Number.isFinite(amount) || amount <= 0) { status.textContent = "Masukkan jumlah simulasi yang valid."; return; }
-  if (!isDeposit && amount > sim[asset]) { status.textContent = `Withdraw simulasi gagal: saldo ${ASSETS[asset].symbol} simulasi tidak cukup.`; return; }
+  if (!Number.isFinite(amount) || amount <= 0) { status.textContent = "Masukkan jumlah testnet yang valid."; return; }
+  if (!isDeposit && amount > sim[asset]) { status.textContent = `Withdraw testnet gagal: saldo ${ASSETS[asset].symbol} testnet tidak cukup.`; return; }
   sim[asset] += isDeposit ? amount : -amount;
-  status.textContent = `${isDeposit ? "Deposit" : "Withdraw"} simulasi ${fmtAsset(amount)} ${ASSETS[asset].symbol} selesai lokal. Bukan dana asli.`;
-  addHistory(`${isDeposit ? "Deposit" : "Withdraw"} simulasi ${fmtAsset(amount)} ${ASSETS[asset].symbol} (lokal, bukan dana asli)`);
+  status.textContent = `${isDeposit ? "Deposit" : "Withdraw"} testnet ${fmtAsset(amount)} ${ASSETS[asset].symbol} selesai lokal. Bukan dana asli.`;
+  addHistory(`${isDeposit ? "Deposit" : "Withdraw"} testnet ${fmtAsset(amount)} ${ASSETS[asset].symbol} (lokal, bukan dana asli)`);
 }
 document.querySelector("#deposit-run").addEventListener("click", () => depositWithdraw(true));
 document.querySelector("#withdraw-run").addEventListener("click", () => depositWithdraw(false));
@@ -357,22 +405,22 @@ document.querySelector("#stake-run").addEventListener("click", () => {
   const t = tradeQuote();
   document.querySelector("#trade-limit").disabled = document.querySelector("#trade-type").value !== "limit";
   document.querySelector("#trade-quote").textContent = t
-    ? `${t.side === "buy" ? "Beli" : "Jual"} ${fmtAsset(t.amount)} ${ASSETS[t.asset].symbol} simulasi, nilai sekitar ${fmt(t.testPiValue)} Test Pi simulasi${t.type === "limit" ? ` pada harga limit $${t.limit.toLocaleString("id-ID")}` : " pada harga contoh simulasi"}. Bukan pasar asli.`
-    : "Masukkan jumlah order simulasi.";
+    ? `${t.side === "buy" ? "Beli" : "Jual"} ${fmtAsset(t.amount)} ${ASSETS[t.asset].symbol} testnet, nilai sekitar ${fmt(t.testPiValue)} Test Pi testnet${t.type === "limit" ? ` pada harga limit $${t.limit.toLocaleString("id-ID")}` : " pada harga pasar nyata"}. Bukan pasar asli.`
+    : "Masukkan jumlah order testnet.";
   const s = stakeQuote();
   if (!s) return;
-  if (s.amount > sim.testPi) { addHistory("Stake simulasi gagal: saldo Test Pi simulasi tidak cukup"); return; }
+  if (s.amount > sim.testPi) { addHistory("Stake testnet gagal: saldo Test Pi testnet tidak cukup"); return; }
   sim.testPi -= s.amount; sim.staked += s.amount;
-  addHistory(`Stake simulasi ${fmt(s.amount)} Test Pi selama ${s.days} hari (estimasi ${fmt(s.points)} poin simulasi)`);
+  addHistory(`Stake testnet ${fmt(s.amount)} Test Pi selama ${s.days} hari (estimasi ${fmt(s.points)} poin testnet)`);
 });
 document.querySelector("#stake-release").addEventListener("click", () => {
   if (sim.staked <= 0) return;
-  addHistory(`Lepas stake simulasi ${fmt(sim.staked)} Test Pi kembali ke saldo simulasi`);
+  addHistory(`Lepas stake testnet ${fmt(sim.staked)} Test Pi kembali ke saldo testnet`);
   sim.testPi += sim.staked; sim.staked = 0; saveSim(); render();
 });
 document.querySelector("#reset-sim").addEventListener("click", () => {
   sim = defaultSim();
-  sim.history = ["Simulasi direset ke saldo awal"];
+  sim.history = ["Testnet direset ke saldo awal"];
   saveSim(); render();
 });
 
@@ -430,4 +478,28 @@ document.querySelector("#asset-search").addEventListener("input", () => {
   renderAssets();
 });
 
+async function loadRealPrices() {
+  const status = document.querySelector("#price-status");
+  try {
+    const res = await fetch("/api/prices");
+    const data = await res.json();
+    for (const [key, v] of Object.entries(data.prices || {})) {
+      if (ASSETS[key] && Number.isFinite(v.usd) && v.usd > 0) {
+        ASSETS[key].price = v.usd;
+        ASSETS[key].change24h = Number.isFinite(v.change24h) ? v.change24h : 0;
+        ASSETS[key].spark = [...ASSETS[key].spark.slice(-5), v.usd];
+      }
+    }
+    if (status) status.textContent = data.stale
+      ? "Harga pasar terakhir yang diketahui (stale). Saldo testnet, bukan dana asli."
+      : `Harga pasar nyata dari ${data.source || "CoinGecko"}. Saldo testnet, bukan dana asli.`;
+  } catch {
+    if (status) status.textContent = "Harga pasar tidak dapat dimuat, memakai harga terakhir (stale). Saldo testnet.";
+  }
+  render();
+}
+
+document.querySelector("#fut-long").addEventListener("click", () => openFutures("long"));
+document.querySelector("#fut-short").addEventListener("click", () => openFutures("short"));
 render();
+loadRealPrices();

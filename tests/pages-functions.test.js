@@ -136,3 +136,17 @@ test("verify rejects missing token without calling Pi", async () => {
   const res = await verify(ctx("POST", "/api/auth/verify", {}));
   assert.equal(res.status, 400);
 });
+
+import { onRequest as prices } from "../functions/api/prices.js";
+test("prices returns real market shape, fallback stale on upstream fail", async () => {
+  const orig = globalThis.fetch;
+  globalThis.fetch = async () => { throw new Error("down"); };
+  try {
+    const res = await prices(ctx("GET", "/api/prices"));
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.stale, true);
+    for (const k of ["usdt","btc","eth","zec","bnb","sol","xrp"]) assert.ok(body.prices[k].usd > 0, k);
+  } finally { globalThis.fetch = orig; }
+  assert.equal((await prices(ctx("POST", "/api/prices", {}))).status, 405);
+});
