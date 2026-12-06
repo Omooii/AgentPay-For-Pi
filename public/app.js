@@ -329,6 +329,29 @@ function render() {
       chip.textContent = `${asset.symbol} $${asset.price.toLocaleString("id-ID", { maximumFractionDigits: 4 })} ${asset.change24h >= 0 ? "+" : ""}${asset.change24h.toFixed(1)}%`;
       return chip;
     }));
+    const news = document.querySelector("#market-news");
+    if (news) {
+      const byChange = [...movers].sort((a, b) => b.asset.change24h - a.asset.change24h);
+      const gainer = byChange[0], loser = byChange[byChange.length - 1];
+      const fmtCh = (a) => `${a.change24h >= 0 ? "+" : ""}${a.change24h.toFixed(1)}%`;
+      const items = [
+        { title: `${gainer.asset.symbol} naik terbesar, ${fmtCh(gainer.asset)} dalam 24 jam di harga pasar nyata`, asset: gainer.asset },
+        { title: `${loser.asset.symbol} paling lemah, ${fmtCh(loser.asset)} dalam 24 jam di harga pasar nyata`, asset: loser.asset },
+        { title: `BTC $${ASSETS.btc.price.toLocaleString("id-ID", { maximumFractionDigits: 0 })} (${fmtCh(ASSETS.btc)}), ETH $${ASSETS.eth.price.toLocaleString("id-ID", { maximumFractionDigits: 0 })} (${fmtCh(ASSETS.eth)}) memimpin pasar kripto`, asset: ASSETS.btc },
+      ];
+      news.replaceChildren(...items.map(({ title, asset }) => {
+        const card = document.createElement("article"); card.className = "news-card";
+        const h = document.createElement("h3"); h.textContent = title;
+        const meta = document.createElement("p"); meta.className = "news-meta";
+        const chip = document.createElement("span");
+        chip.className = `live-chip ${asset.change24h >= 0 ? "up" : "down"}`;
+        chip.textContent = `${asset.symbol} $${asset.price.toLocaleString("id-ID", { maximumFractionDigits: 4 })} ${fmtCh(asset)}`;
+        const when = document.createElement("small"); when.textContent = "24 jam · data harga nyata · Pasar";
+        meta.append(chip, when);
+        card.append(h, meta);
+        return card;
+      }));
+    }
   }
   const pasarTop = document.querySelector("#pasar-top");
   if (pasarTop) {

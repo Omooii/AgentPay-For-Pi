@@ -141,7 +141,13 @@ section { padding: 14px; margin: 12px 0; }
 .account-name { margin: 2px 0 0; color: #cfc6e8; font-weight: 700; }
 .live-now { padding: 12px 14px; }
 .live-now h2 { font-size: 17px; margin-bottom: 6px; }
+.live-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.live-tag { background: #f5b942; color: #171321; border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 800; }
 .live-headline { margin: 0 0 10px; color: #e8e2f7; line-height: 1.4; }
+.market-news { display: grid; gap: 10px; margin-bottom: 10px; }
+.news-card { background: #1d1730; border: 1px solid #453a63; border-radius: 14px; padding: 12px; }
+.news-card h3 { font-size: 15px; line-height: 1.4; margin: 0 0 8px; }
+.news-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0; color: #cfc6e8; }
 .live-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .live-chip { background: #1d1730; border: 1px solid #453a63; border-radius: 999px; padding: 7px 11px; font-size: 13px; font-weight: 700; }
 .fut-chart { height: 140px; }
