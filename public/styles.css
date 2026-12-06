@@ -53,3 +53,30 @@ footer a { color: #f5b942; }
 .orderbook ul { padding-left: 18px; line-height: 1.55; color: #e8e2f7; font-size: 14px; }
 .small-btn { padding: 5px 10px; font-size: 13px; }
 @media (max-width: 560px) { .sparkline { display: none; } .orderbook, .two-col { grid-template-columns: 1fr; } }
+
+/* Layout ringkas mirip wallet exchange + navigasi bawah */
+body { padding-bottom: 92px; }
+main { padding-top: 14px; }
+.topbar { align-items: center; }
+.logo-circle { width: 46px; height: 46px; flex: none; display: grid; place-items: center; border-radius: 50%; background: #f5b942; color: #171321; }
+.logo-circle .icon-brand { color: #171321; width: 26px; height: 26px; }
+.search-box { flex: 1; display: flex; align-items: center; gap: 8px; margin: 0; background: #241d36; border: 1px solid #453a63; border-radius: 999px; padding: 0 14px; color: #cfc6e8; }
+.search-box input { border: 0; background: transparent; color: #fff; margin: 0; padding: 12px 0; outline: none; }
+#login { flex: none; }
+.badge { margin-top: 12px; }
+.action-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px 8px; margin-top: 20px; }
+.action-btn { background: transparent; color: #fff; padding: 0; display: grid; justify-items: center; gap: 7px; font-size: 13px; font-weight: 600; }
+.action-circle { width: 56px; height: 56px; display: grid; place-items: center; border-radius: 50%; background: #2e2547; color: #f5b942; }
+.action-circle .icon { width: 24px; height: 24px; }
+.promo { display: flex; align-items: center; gap: 14px; }
+.promo h2 { font-size: 18px; line-height: 1.35; }
+.promo p { color: #cfc6e8; margin: 0; }
+.promo-badge { flex: none; background: #bfeef2; color: #14505c; border-radius: 16px; padding: 18px 14px; font-weight: 800; text-align: center; transform: rotate(-4deg); }
+.market-summary { display: grid; gap: 10px; }
+.market-row { background: #1d1730; border: 1px solid #453a63; border-radius: 999px; padding: 10px 16px; font-weight: 700; }
+.bottom-nav { position: fixed; left: 50%; transform: translateX(-50%); bottom: 12px; width: min(620px, calc(100% - 20px)); display: grid; grid-template-columns: repeat(5, 1fr); background: #241d36f2; border: 1px solid #453a63; border-radius: 999px; padding: 8px; z-index: 10; box-shadow: 0 10px 30px #0008; }
+.bottom-nav button { background: transparent; color: #cfc6e8; display: grid; justify-items: center; gap: 3px; padding: 8px 2px; font-size: 12px; border-radius: 999px; }
+.bottom-nav button.active { background: #3a3157; color: #fff; }
+.bottom-nav .icon { width: 22px; height: 22px; }
+.tab-panel[hidden] { display: none; }
+@media (max-width: 480px) { .balance { font-size: 36px; } .action-circle { width: 52px; height: 52px; } }

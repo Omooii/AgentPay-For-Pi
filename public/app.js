@@ -116,7 +116,10 @@ function drawSpark(canvas, data, up) {
 }
 function renderAssets() {
   const onlyFav = document.querySelector("#watchlist-only").checked;
-  const entries = Object.entries(ASSETS).filter(([key]) => !onlyFav || sim.favorites.includes(key));
+  const query = (document.querySelector("#asset-search").value || "").trim().toLowerCase();
+  const entries = Object.entries(ASSETS).filter(([key, asset]) =>
+    (!onlyFav || sim.favorites.includes(key)) &&
+    (!query || asset.name.toLowerCase().includes(query) || asset.symbol.toLowerCase().includes(query)));
   const list = document.querySelector("#asset-list");
   if (!entries.length) {
     const p = document.createElement("p");
@@ -192,6 +195,18 @@ function render() {
   document.querySelector("#balance-testpi").textContent = fmt(sim.testPi);
   document.querySelector("#balance-sim").textContent = `${fmt(sim.sim)} SIM`;
   document.querySelector("#balance-staked").textContent = `${fmt(sim.staked)} Test Pi`;
+  const totalUsd = Object.entries(ASSETS).reduce((sum, [key, asset]) => sum + sim[key] * asset.price, 0)
+    + sim.staked * ASSETS.testPi.price;
+  document.querySelector("#balance-total").textContent = totalUsd.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  document.querySelector("#market-summary").replaceChildren(...["btc", "eth", "testPi"].map((key) => {
+    const asset = ASSETS[key];
+    const row = document.createElement("div");
+    row.className = "market-row";
+    const sign = asset.change24h > 0 ? "+" : "";
+    row.textContent = `${asset.icon} ${asset.symbol} $${asset.price.toLocaleString("id-ID")} ${sign}${asset.change24h.toFixed(1)}% simulasi`;
+    row.classList.add(asset.change24h >= 0 ? "up" : "down");
+    return row;
+  }));
   renderAssets();
   renderOrders();
   const list = document.querySelector("#history");
@@ -370,6 +385,29 @@ document.querySelector("#check").addEventListener("click", async () => {
   } catch {
     checkStatus.textContent = "Pemeriksaan gagal: server tidak dapat dihubungi.";
   }
+});
+
+
+// ---- Navigasi bawah (tab switching) ----
+function showTab(name) {
+  document.querySelectorAll("[data-panel]").forEach((panel) => {
+    panel.hidden = panel.dataset.panel !== name;
+  });
+  document.querySelectorAll("[data-tab]").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.tab === name);
+    btn.setAttribute("aria-current", btn.dataset.tab === name ? "page" : "false");
+  });
+  window.scrollTo({ top: 0 });
+}
+document.querySelectorAll("[data-tab]").forEach((btn) => {
+  btn.addEventListener("click", () => showTab(btn.dataset.tab));
+});
+document.querySelectorAll("[data-goto]").forEach((btn) => {
+  btn.addEventListener("click", () => showTab(btn.dataset.goto));
+});
+document.querySelector("#asset-search").addEventListener("input", () => {
+  showTab("pasar");
+  renderAssets();
 });
 
 render();
