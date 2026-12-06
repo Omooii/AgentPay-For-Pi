@@ -64,6 +64,15 @@
     <div class="tab-panel" data-panel="pasar" hidden><section id="aset">
       <h2 class="h-icon"><svg class="icon icon-h" aria-hidden="true" focusable="false"><use href="#icon-wallet"></use></svg>Pasar, aset &amp; produk testnet</h2>
       <p>Harga pasar nyata sebagai referensi. Saldo testnet bukan aset asli dan hanya tersimpan lokal di perangkat ini.</p>
+      <div id="pasar-top" class="pasar-top"></div>
+      <nav class="category-chips" aria-label="Kategori pasar">
+        <button type="button" class="cat-chip active" data-cat="kripto">Kripto</button>
+        <button type="button" class="cat-chip" data-cat="saham">Saham</button>
+        <button type="button" class="cat-chip" data-cat="perpetual">Perpetual</button>
+        <button type="button" class="cat-chip" data-cat="prediksi">Prediksi</button>
+      </nav>
+      <p id="pasar-cat-note" class="warn" hidden></p>
+      <h3>Kripto Populer</h3>
       <label class="check-row"><input id="watchlist-only" type="checkbox"> Hanya watchlist/favorit testnet</label>
       <div class="asset-list" id="asset-list"></div>
     </section></div>
@@ -220,7 +229,19 @@
         <button type="button" data-dapp-merchant="Minimarket Testnet" data-amount="1.5">Minimarket (testnet)</button>
       </div>
     </section></div>
-    <div class="tab-panel" data-panel="pay" hidden><section id="bayar">
+    <div class="tab-panel" data-panel="pay" hidden><section id="pay-top">
+      <h2>Pay testnet</h2>
+      <div class="category-chips">
+        <button type="button" class="cat-chip" data-merchant="eSIM Testnet" data-amount="0.5">eSIM</button>
+        <button type="button" class="cat-chip" data-merchant="Top Up Seluler Testnet" data-amount="0.5">Top up seluler</button>
+        <button type="button" class="cat-chip" data-merchant="Transfer Bank Testnet" data-amount="1">Transfer bank</button>
+        <button type="button" class="cat-chip" data-merchant="Hotel Global Testnet" data-amount="2">Belanja Hotel global</button>
+        <button type="button" class="cat-chip" data-merchant="Belanja Online Testnet" data-amount="1.5">Belanja online</button>
+      </div>
+      <div class="promo"><div><h2>Belanja lancar dengan kripto testnet</h2><p>Contoh layanan testnet, bukan integrasi asli dan tanpa logo merek asli.</p></div><span class="promo-badge">Testnet</span></div>
+      <h3>Cara kerja</h3>
+      <ol class="history"><li>Pilih layanan testnet.</li><li>Agent memeriksa invoice, batas, dan replay.</li><li>Pembayaran Pi belum diaktifkan; tidak ada dana asli bergerak.</li></ol>
+    </section><section id="bayar">
       <h2 class="h-icon"><svg class="icon icon-h" aria-hidden="true" focusable="false"><use href="#icon-store"></use></svg>Bayar merchant testnet</h2>
       <p>Agent memeriksa merchant, jumlah, batas belanja, kedaluwarsa, dan replay sebelum pembayaran. Semua layanan testnet testnet, bukan pemenuhan asli; pembayaran Pi belum diaktifkan.</p>
       <div class="catalog">
@@ -260,7 +281,19 @@
       <h2 class="h-icon"><svg class="icon icon-h" aria-hidden="true" focusable="false"><use href="#icon-wallet"></use></svg>Aset kepemilikan testnet</h2>
       <p class="label">Total nilai aset dimiliki (harga pasar nyata)</p>
       <p class="balance">$<span id="owned-total">0.00</span> <small>USD testnet</small></p>
+      <p class="sub" id="owned-change"></p>
+      <nav class="action-grid dompet-menu" id="dompet-menu" aria-label="Menu dompet testnet">
+        <button type="button" class="action-btn" data-goto="pay"><span class="action-circle">+</span>Tambah dana</button>
+        <button type="button" class="action-btn" data-goto="pay"><span class="action-circle">↑</span>Kirim</button>
+        <button type="button" class="action-btn" id="dompet-history"><span class="action-circle">≡</span>Riwayat</button>
+        <button type="button" class="action-btn" data-goto="pasar"><span class="action-circle">…</span>Lainnya</button>
+      </nav>
+      <h3>Kripto · nilai total testnet</h3>
       <div id="owned-assets" class="owned-assets"></div>
+      <div class="two-col">
+        <button type="button" id="owned-more" class="secondary">Lihat selengkapnya</button>
+        <button type="button" data-goto="pasar">Jelajah</button>
+      </div>
       <p class="warn">Saldo testnet lokal, bukan dana asli. Nilai USD memakai harga pasar nyata sebagai referensi.</p>
     </section><section id="stake">
       <h2 class="h-icon"><svg class="icon icon-h" aria-hidden="true" focusable="false"><use href="#icon-stake"></use></svg>Earn — Stake testnet</h2>

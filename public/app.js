@@ -178,7 +178,7 @@ function renderAssets() {
     title.textContent = asset.name;
     const price = document.createElement("small");
     const sign = asset.change24h > 0 ? "+" : "";
-    price.textContent = `Harga pasar $${asset.price.toLocaleString("id-ID", {maximumFractionDigits: 4})} · 24 jam ${sign}${asset.change24h.toFixed(1)}% · saldo testnet`;
+    price.textContent = `Harga pasar $${asset.price.toLocaleString("id-ID", {maximumFractionDigits: 4})} · 24 jam ${sign}${asset.change24h.toFixed(1)}%${asset.volume24h ? ` · volume 24j ${asset.volume24h.toLocaleString("id-ID", {maximumFractionDigits: 0})} ${asset.symbol}` : ""} · saldo testnet`;
     price.className = asset.change24h >= 0 ? "up" : "down";
     main.append(title, price);
     const spark = document.createElement("canvas");
@@ -230,6 +230,7 @@ function renderOrders() {
   document.querySelector("#orderbook-bids").replaceChildren(mk(0.999, "1.20"), mk(0.998, "0.80"), mk(0.997, "2.50"));
   document.querySelector("#orderbook-asks").replaceChildren(mk(1.001, "1.10"), mk(1.002, "0.90"), mk(1.003, "2.20"));
 }
+let ownedExpanded = false;
 function renderOwned() {
   const box = document.querySelector("#owned-assets");
   if (!box) return;
@@ -237,7 +238,11 @@ function renderOwned() {
     .sort((a, b) => b.usd - a.usd);
   const total = rows.reduce((sum, r) => sum + r.usd, 0) + sim.staked * ASSETS.testPi.price;
   document.querySelector("#owned-total").textContent = total.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  box.replaceChildren(...rows.map(({ key, asset, amount, usd }) => {
+  const weighted = total > 0 ? rows.reduce((sum, r) => sum + r.usd * r.asset.change24h, 0) / total : 0;
+  const changeEl = document.querySelector("#owned-change");
+  if (changeEl) changeEl.textContent = `Perubahan 24 jam (harga pasar nyata): ${weighted >= 0 ? "+" : ""}${weighted.toFixed(1)}% · saldo testnet`;
+  const visible = ownedExpanded ? rows : rows.slice(0, 5);
+  box.replaceChildren(...visible.map(({ key, asset, amount, usd }) => {
     const row = document.createElement("div");
     row.className = "owned-row";
     const icon = document.createElement("span");
@@ -245,7 +250,7 @@ function renderOwned() {
     const main = document.createElement("div");
     const title = document.createElement("strong"); title.textContent = asset.symbol;
     const price = document.createElement("small");
-    price.textContent = `Harga pasar $${asset.price.toLocaleString("id-ID", { maximumFractionDigits: 4 })} · saldo testnet`;
+    price.textContent = `Harga pasar $${asset.price.toLocaleString("id-ID", { maximumFractionDigits: 4 })} · ${asset.change24h >= 0 ? "+" : ""}${asset.change24h.toFixed(1)}% · saldo testnet`;
     main.append(title, price);
     const bal = document.createElement("div"); bal.className = "owned-balance";
     const amt = document.createElement("strong"); amt.textContent = `${fmtAsset(amount)} ${asset.symbol}`;
@@ -311,6 +316,20 @@ function render() {
       chip.className = `live-chip ${asset.change24h >= 0 ? "up" : "down"}`;
       chip.textContent = `${asset.symbol} $${asset.price.toLocaleString("id-ID", { maximumFractionDigits: 4 })} ${asset.change24h >= 0 ? "+" : ""}${asset.change24h.toFixed(1)}%`;
       return chip;
+    }));
+  }
+  const pasarTop = document.querySelector("#pasar-top");
+  if (pasarTop) {
+    pasarTop.replaceChildren(...["btc", "eth"].map((key) => {
+      const asset = ASSETS[key];
+      const card = document.createElement("div"); card.className = "pasar-card";
+      const title = document.createElement("strong"); title.textContent = `Kripto · ${asset.symbol}`;
+      const price = document.createElement("p"); price.className = "pasar-price";
+      price.textContent = `$${asset.price.toLocaleString("id-ID", { maximumFractionDigits: 2 })}`;
+      const ch = document.createElement("small");
+      ch.className = asset.change24h >= 0 ? "up" : "down";
+      ch.textContent = `${asset.change24h >= 0 ? "+" : ""}${asset.change24h.toFixed(1)}% 24 jam · harga pasar nyata${asset.volume24h ? ` · volume ${asset.volume24h.toLocaleString("id-ID", { maximumFractionDigits: 0 })} ${asset.symbol}` : ""}`;
+      card.append(title, price, ch); return card;
     }));
   }
   renderAssets();
@@ -637,6 +656,7 @@ async function loadRealPrices() {
       if (ASSETS[key] && Number.isFinite(v.usd) && v.usd > 0) {
         ASSETS[key].price = v.usd;
         ASSETS[key].change24h = Number.isFinite(v.change24h) ? v.change24h : 0;
+        ASSETS[key].volume24h = Number.isFinite(v.volume24h) ? v.volume24h : null;
       }
     }
     if (status) status.textContent = data.stale
@@ -716,6 +736,28 @@ document.querySelector("#trading-tab-swap")?.addEventListener("click", () => sho
 document.querySelector("#trading-tab-futures")?.addEventListener("click", () => showTradingMode("futures"));
 document.querySelectorAll("[data-trading-mode]").forEach((btn) => {
   btn.addEventListener("click", () => showTradingMode(btn.dataset.tradingMode));
+});
+
+document.querySelectorAll("[data-cat]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("[data-cat]").forEach((b) => b.classList.toggle("active", b === btn));
+    const note = document.querySelector("#pasar-cat-note");
+    const cat = btn.dataset.cat;
+    if (cat === "perpetual") { showTab("trading"); showTradingMode("futures"); return; }
+    if (cat === "kripto") { note.hidden = true; return; }
+    note.hidden = false;
+    note.textContent = cat === "saham"
+      ? "Data saham (Dow/NASDAQ/S&P) belum tersedia dari sumber real gratis di sini, jadi tidak ditampilkan agar tidak memalsukan angka."
+      : "Pasar prediksi belum tersedia di testnet ini.";
+  });
+});
+document.querySelector("#owned-more")?.addEventListener("click", (e) => {
+  ownedExpanded = !ownedExpanded;
+  e.currentTarget.textContent = ownedExpanded ? "Lihat lebih sedikit" : "Lihat selengkapnya";
+  renderOwned();
+});
+document.querySelector("#dompet-history")?.addEventListener("click", () => {
+  document.querySelector("#history")?.scrollIntoView({ behavior: "smooth" });
 });
 
 render();

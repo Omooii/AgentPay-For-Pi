@@ -48,7 +48,7 @@ def get_prices() -> dict:
     try:
         ids = ",".join(PRICE_IDS.values())
         req = urllib.request.Request(
-            f"https://api.coingecko.com/api/v3/simple/price?ids={ids}&vs_currencies=usd&include_24hr_change=true",
+            f"https://api.coingecko.com/api/v3/simple/price?ids={ids}&vs_currencies=usd&include_24hr_change=true&include_24hr_vol=true",
             headers={"Accept": "application/json", "User-Agent": "AgentPayWallet/0.1"},
         )
         with urllib.request.urlopen(req, timeout=8) as resp:
@@ -58,7 +58,7 @@ def get_prices() -> dict:
             usd = data[pid]["usd"]; ch = data[pid].get("usd_24h_change", 0)
             if not isinstance(usd, (int, float)) or usd <= 0:
                 raise ValueError("bad price")
-            prices[key] = {"usd": usd, "change24h": ch if isinstance(ch, (int, float)) else 0}
+            vol = data[pid].get("usd_24h_vol"); prices[key] = {"usd": usd, "change24h": ch if isinstance(ch, (int, float)) else 0, "volume24h": vol if isinstance(vol, (int, float)) else None}
         payload = {"ok": True, "source": "coingecko", "stale": False, "prices": prices}
         _price_cache.update(at=time.time(), payload=payload)
         return payload

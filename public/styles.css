@@ -142,3 +142,12 @@ section { padding: 14px; margin: 12px 0; }
 .fut-chart { height: 140px; }
 .fut-orderbook { margin: 8px 0; }
 input[type="range"] { accent-color: #f5b942; padding: 0; }
+
+/* Pasar/Dompet/Pay ala contoh (7 Des 2026) */
+.pasar-top { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0; }
+.pasar-card { background: #1d1730; border: 1px solid #453a63; border-radius: 16px; padding: 14px; }
+.pasar-price { font-size: 24px; font-weight: 800; margin: 6px 0 2px; }
+.category-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.cat-chip { background: #241d36; color: #cfc6e8; border: 1px solid #453a63; padding: 9px 14px; }
+.cat-chip.active { background: #f5b942; color: #171321; }
+.dompet-menu { margin: 14px 0; }

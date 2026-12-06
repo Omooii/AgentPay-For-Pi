@@ -229,7 +229,7 @@ export async function getPrices() {
         const d = await res.json();
         const usd = Number(d.last), open = Number(d.open);
         if (!Number.isFinite(usd) || usd <= 0) throw new Error("bad price");
-        return [key, { usd, change24h: open > 0 ? (usd / open - 1) * 100 : 0 }];
+        return [key, { usd, change24h: open > 0 ? (usd / open - 1) * 100 : 0, volume24h: Number.isFinite(Number(d.volume)) ? Number(d.volume) : null }];
       } catch { anyStale = true; return [key, PRICE_FALLBACK[key]]; }
     }));
     const prices = Object.fromEntries(entries);
