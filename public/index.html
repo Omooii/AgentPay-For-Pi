@@ -46,6 +46,20 @@
         <p class="drawer-uid">UID Pi: <span id="drawer-uid">—</span>
           <button id="profile-copy-uid" type="button" class="small-btn secondary" disabled>Salin UID</button></p>
         <p id="drawer-detail" class="warn" role="status">Login Pi untuk melihat nama akun dan UID terverifikasi. Token tidak ditampilkan.</p>
+        <section id="drawer-social" aria-label="Hubungan sosial media">
+          <h3>Hubungan sosial media</h3>
+          <p id="social-display" class="warn">X: belum diisi · Discord: belum diisi. Belum terhubung resmi.</p>
+          <label>Username X <input id="social-x" type="text" placeholder="@username" autocomplete="off"></label>
+          <label>Username Discord <input id="social-discord" type="text" placeholder="username Discord" autocomplete="off"></label>
+          <button id="social-save" type="button" class="small-btn">Simpan sosial media</button>
+          <p id="social-status" class="warn" role="status">Tersimpan lokal di perangkat ini, belum terhubung resmi ke X/Discord.</p>
+        </section>
+        <section id="drawer-notif" aria-label="Notifikasi harga" hidden>
+          <h3>Notifikasi harga hari ini</h3>
+          <label class="check-row"><input id="notif-toggle" type="checkbox" checked> Notifikasi dalam aplikasi menyala</label>
+          <ul id="notif-list" class="history"></ul>
+          <p class="warn">Alert dari harga pasar nyata 24 jam (/api/prices). Hanya notifikasi dalam aplikasi, bukan push asli.</p>
+        </section>
         <nav class="drawer-menu" aria-label="Menu profil">
           <button type="button" data-drawer-menu="kelola">Kelola <span>›</span></button>
           <button type="button" data-drawer-menu="profil">Profil saya <span>›</span></button>
@@ -451,8 +465,9 @@
           <ul id="addr-list" class="history"></ul>
         </details>
         <details class="set-item"><summary>Notifikasi <span>›</span></summary>
-          <label class="check-row"><input id="set-notif" type="checkbox"> Notifikasi testnet di perangkat ini</label>
-          <p class="warn">Hanya preferensi lokal, belum ada layanan notifikasi asli.</p>
+          <label class="check-row"><input id="set-notif" type="checkbox" checked> Notifikasi harga dalam aplikasi menyala</label>
+          <ul id="set-notif-list" class="history"></ul>
+          <p class="warn">Alert BTC/ETH dan koin bergerak terbesar dari harga nyata hari ini. Hanya notifikasi dalam aplikasi, bukan push asli.</p>
         </details>
         <details class="set-item"><summary>Preferensi <span>›</span></summary>
           <label>Bahasa <select id="set-lang"><option value="id">Indonesia</option><option value="en">English</option><option value="zh">中文</option><option value="ja">日本語</option></select></label>

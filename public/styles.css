@@ -195,3 +195,5 @@ button.logo-circle { padding: 0; font-size: 22px; font-weight: 800; }
 .set-item summary{display:flex;justify-content:space-between;cursor:pointer;font-size:17px;font-weight:700;padding:6px 0}
 .node-row{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid #342b4d;flex-wrap:wrap}
 .node-state{color:#cfc6e8;font-size:13px}
+
+#drawer-social,#drawer-notif{margin-top:14px;border-top:1px solid #342a52;padding-top:10px}#drawer-social h3,#drawer-notif h3{margin:4px 0 8px;font-size:16px}#drawer-social label{display:block;margin:8px 0}#drawer-social input{width:100%;box-sizing:border-box;margin-top:4px}

@@ -44,8 +44,44 @@ function renderProfile() {
     loginButton.textContent = name;
   }
 }
+const SOCIAL_KEY = "agentpay-social-v1";
+function loadSocial() { try { return JSON.parse(localStorage.getItem(SOCIAL_KEY)) || {}; } catch { return {}; } }
+function renderSocial() {
+  const social = loadSocial();
+  const x = document.querySelector("#social-x"), d = document.querySelector("#social-discord");
+  if (x && document.activeElement !== x) x.value = social.x || "";
+  if (d && document.activeElement !== d) d.value = social.discord || "";
+  const disp = document.querySelector("#social-display");
+  if (disp) disp.textContent = `X: ${social.x || "belum diisi"} · Discord: ${social.discord || "belum diisi"}. Belum terhubung resmi.`;
+}
+function notifEnabled() {
+  try { const st = JSON.parse(localStorage.getItem("agentpay-settings-v1")) || {}; return st.notif !== false; } catch { return true; }
+}
+function setNotifEnabled(on) {
+  try { const st = JSON.parse(localStorage.getItem("agentpay-settings-v1")) || {}; st.notif = on; localStorage.setItem("agentpay-settings-v1", JSON.stringify(st)); } catch {}
+  if (typeof settings !== "undefined") settings.notif = on;
+}
+function renderNotifications() {
+  const on = notifEnabled();
+  const tog = document.querySelector("#notif-toggle"); if (tog) tog.checked = on;
+  const setTog = document.querySelector("#set-notif"); if (setTog) setTog.checked = on;
+  let items;
+  if (!on) items = ["Notifikasi dalam aplikasi mati. Nyalakan untuk alert harga hari ini."];
+  else {
+    const fmt = (a) => `${a.symbol} ${a.change24h >= 0 ? "naik" : "turun"} hari ini ${a.change24h >= 0 ? "+" : ""}${a.change24h.toFixed(1)}% · $${a.price.toLocaleString("id-ID", { maximumFractionDigits: 4 })}`;
+    const coins = Object.values(ASSETS).filter((a) => ["BTC","ETH","ZEC","BNB","SOL","XRP"].includes(a.symbol));
+    const byChange = [...coins].sort((a, b) => b.change24h - a.change24h);
+    items = [fmt(ASSETS.btc), fmt(ASSETS.eth),
+      `Naik terbesar hari ini: ${fmt(byChange[0])}`,
+      `Turun/terlemah hari ini: ${fmt(byChange[byChange.length - 1])}`];
+  }
+  for (const id of ["#notif-list", "#set-notif-list"]) {
+    const list = document.querySelector(id); if (!list) continue;
+    list.replaceChildren(...items.map((t) => { const li = document.createElement("li"); li.textContent = t; return li; }));
+  }
+}
 const profileDrawer = document.querySelector("#profile-drawer");
-document.querySelector("#profile-open").addEventListener("click", () => { renderProfile(); profileDrawer.hidden = false; });
+document.querySelector("#profile-open").addEventListener("click", () => { renderProfile(); renderSocial(); renderNotifications(); profileDrawer.hidden = false; });
 document.querySelector("#profile-close").addEventListener("click", () => { profileDrawer.hidden = true; });
 profileDrawer.addEventListener("click", (e) => { if (e.target === profileDrawer) profileDrawer.hidden = true; });
 document.querySelector("#profile-switch").addEventListener("click", () => {
@@ -59,13 +95,21 @@ document.querySelector("#profile-copy-uid").addEventListener("click", async () =
   try { await navigator.clipboard.writeText(piProfile.uid); detail.textContent = "UID Pi tersalin."; }
   catch { detail.textContent = `Salin manual UID Pi: ${piProfile.uid}`; }
 });
+document.querySelector("#social-save")?.addEventListener("click", () => {
+  const x = document.querySelector("#social-x").value.trim().replace(/^@+/, "");
+  const discord = document.querySelector("#social-discord").value.trim();
+  localStorage.setItem(SOCIAL_KEY, JSON.stringify({ x: x ? "@" + x : "", discord }));
+  renderSocial();
+  document.querySelector("#social-status").textContent = "Username X/Discord tersimpan lokal dan tampil di profil. Belum terhubung resmi.";
+});
+document.querySelector("#notif-toggle")?.addEventListener("change", (e) => { setNotifEnabled(e.target.checked); renderNotifications(); });
 document.querySelectorAll("[data-drawer-menu]").forEach((btn) => {
   btn.addEventListener("click", () => {
     const detail = document.querySelector("#drawer-detail");
     const menu = btn.dataset.drawerMenu;
     if (menu === "kelola") { profileDrawer.hidden = true; showTab("dompet"); }
-    else if (menu === "profil") detail.textContent = piProfile ? `Profil terverifikasi: ${piProfile.username || "Akun Pi"} · UID Pi ${piProfile.uid}. Testnet, token tidak ditampilkan.` : "Belum login. Tekan Login Pi di Pi Browser.";
-    else if (menu === "notifikasi") detail.textContent = "Belum ada notifikasi testnet.";
+    else if (menu === "profil") { renderSocial(); detail.textContent = piProfile ? `Profil terverifikasi: ${piProfile.username || "Akun Pi"} · UID Pi ${piProfile.uid}. Hubungan X/Discord di bawah, belum terhubung resmi.` : "Belum login Pi. Hubungan X/Discord tetap bisa diisi lokal di bawah, belum terhubung resmi."; document.querySelector("#drawer-social").scrollIntoView({ block: "nearest" }); }
+    else if (menu === "notifikasi") { const panel = document.querySelector("#drawer-notif"); panel.hidden = false; renderNotifications(); detail.textContent = "Notifikasi harga dalam aplikasi dari data nyata hari ini, bukan push asli."; panel.scrollIntoView({ block: "nearest" }); }
     else if (menu === "referral") detail.textContent = "Referral belum tersedia di testnet ini, tidak ada imbalan yang dijanjikan.";
     else if (menu === "favorit") { profileDrawer.hidden = true; document.querySelector("#watchlist-only").checked = true; showTab("pasar"); render(); }
     else if (menu === "terakhir") { profileDrawer.hidden = true; showTab("lainnya"); showLainnyaMode("riwayat"); }
@@ -875,6 +919,7 @@ async function loadRealPrices() {
     if (status) status.textContent = "Harga pasar tidak dapat dimuat, memakai harga terakhir (stale). Saldo testnet.";
   }
   render();
+  renderNotifications();
 }
 
 document.querySelector("#fut-long").addEventListener("click", () => openFutures("long"));
@@ -1006,7 +1051,7 @@ function saveSettings(){localStorage.setItem(SET_KEY,JSON.stringify(settings))}
 function renderSettings(){
   const list=document.querySelector("#addr-list"); if(!list)return;
   list.replaceChildren(...settings.addresses.map((a,i)=>{const li=document.createElement("li");li.textContent=`${a.name} · ${a.network} · ${a.address} `;const b=document.createElement("button");b.type="button";b.className="small-btn secondary";b.textContent="Hapus";b.addEventListener("click",()=>{settings.addresses.splice(i,1);saveSettings();renderSettings()});li.append(b);return li}));
-  document.querySelector("#set-notif").checked=!!settings.notif;
+  document.querySelector("#set-notif").checked=settings.notif!==false;
   document.querySelector("#set-lang").value=settings.lang||localStorage.getItem("agentpay-lang")||"id";
   document.querySelector("#set-currency").value=settings.currency||"USD";
   document.querySelector("#set-route").value=settings.route||"Pi Testnet";
@@ -1019,8 +1064,10 @@ document.querySelector("#addr-add")?.addEventListener("click",()=>{
   if(!name||!address){st.textContent="Isi nama dan alamat testnet dulu.";return}
   settings.addresses.push({name,address,network});saveSettings();renderSettings();st.textContent="Tersimpan lokal di buku alamat testnet.";
 });
-document.querySelector("#set-notif")?.addEventListener("change",e=>{settings.notif=e.target.checked;saveSettings()});
+document.querySelector("#set-notif")?.addEventListener("change",e=>{settings.notif=e.target.checked;saveSettings();renderNotifications()});
 document.querySelector("#set-lang")?.addEventListener("change",e=>{settings.lang=e.target.value;saveSettings();localStorage.setItem("agentpay-lang",e.target.value);const sel=document.querySelector("#lang-select");if(sel){sel.value=e.target.value;sel.dispatchEvent(new Event("change"))}document.querySelector("#set-pref-status").textContent="Bahasa tersimpan lokal."});
 document.querySelector("#set-currency")?.addEventListener("change",e=>{settings.currency=e.target.value;saveSettings();document.querySelector("#set-pref-status").textContent=`Mata uang tampilan: ${e.target.value} (preferensi lokal).`});
 document.querySelector("#set-route")?.addEventListener("change",e=>{settings.route=e.target.value;saveSettings();document.querySelector("#node-status").textContent=`Rute jaringan pilihan: ${e.target.value} testnet.`});
 renderSettings();
+renderSocial();
+renderNotifications();
