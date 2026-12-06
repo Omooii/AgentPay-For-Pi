@@ -24,6 +24,12 @@ button:disabled { opacity: .55; cursor: wait; }
 .history { padding-left: 20px; line-height: 1.6; color: #e8e2f7; }
 footer { max-width: 640px; margin: auto; padding: 8px 16px 32px; color: #cfc6e8; }
 footer a { color: #f5b942; }
+.sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+.icon { width: 20px; height: 20px; flex: none; vertical-align: -4px; }
+.icon-brand { width: 32px; height: 32px; color: #f5b942; }
+.icon-h { width: 24px; height: 24px; color: #f5b942; }
+.brand, .h-icon, .label-icon { display: flex; align-items: center; gap: 10px; }
+.quick-actions a, .quick-actions button, .catalog button { display: flex; align-items: center; justify-content: center; gap: 8px; }
 @media (max-width: 480px) {
   .quick-actions { grid-template-columns: repeat(2, 1fr); }
   .balance { font-size: 34px; }
