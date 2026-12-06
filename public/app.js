@@ -46,13 +46,18 @@ function renderProfile() {
 }
 const SOCIAL_KEY = "agentpay-social-v1";
 function loadSocial() { try { return JSON.parse(localStorage.getItem(SOCIAL_KEY)) || {}; } catch { return {}; } }
+let socialEditing = !(loadSocial().x || loadSocial().discord);
 function renderSocial() {
   const social = loadSocial();
   const x = document.querySelector("#social-x"), d = document.querySelector("#social-discord");
   if (x && document.activeElement !== x) x.value = social.x || "";
   if (d && document.activeElement !== d) d.value = social.discord || "";
   const disp = document.querySelector("#social-display");
-  if (disp) disp.textContent = `X: ${social.x || "belum diisi"} · Discord: ${social.discord || "belum diisi"}. Belum terhubung resmi.`;
+  if (disp) disp.textContent = `X: ${social.x || "belum diisi"} · Discord: ${social.discord || "belum diisi"}`;
+  const form = document.querySelector("#social-form");
+  if (form) form.hidden = !socialEditing;
+  const edit = document.querySelector("#social-edit");
+  if (edit) edit.hidden = socialEditing;
 }
 function notifEnabled() {
   try { const st = JSON.parse(localStorage.getItem("agentpay-settings-v1")) || {}; return st.notif !== false; } catch { return true; }
@@ -104,8 +109,13 @@ document.querySelector("#social-save")?.addEventListener("click", () => {
   const x = document.querySelector("#social-x").value.trim().replace(/^@+/, "");
   const discord = document.querySelector("#social-discord").value.trim();
   localStorage.setItem(SOCIAL_KEY, JSON.stringify({ x: x ? "@" + x : "", discord }));
+  socialEditing = false;
   renderSocial();
-  document.querySelector("#social-status").textContent = "Username X/Discord tersimpan lokal dan tampil di profil. Belum terhubung resmi.";
+});
+document.querySelector("#social-edit")?.addEventListener("click", () => {
+  socialEditing = true;
+  renderSocial();
+  document.querySelector("#social-x")?.focus();
 });
 document.querySelector("#notif-toggle")?.addEventListener("change", (e) => { setNotifEnabled(e.target.checked); renderNotifications(); });
 document.querySelectorAll("[data-drawer-menu]").forEach((btn) => {
@@ -123,6 +133,7 @@ document.querySelectorAll("[data-drawer-menu]").forEach((btn) => {
   });
 });
 renderProfile();
+renderSocial();
 
 loginButton.addEventListener("click", async () => {
   if (!window.Pi) {
