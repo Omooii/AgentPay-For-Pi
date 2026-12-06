@@ -220,17 +220,20 @@ export async function getPrices() {
   try {
     // Coinbase Exchange public stats (no key); CoinGecko as backup.
     const symbols = { usdt: "USDT", btc: "BTC", eth: "ETH", zec: "ZEC", bnb: "BNB", sol: "SOL", xrp: "XRP" };
+    let anyStale = false;
     const entries = await Promise.all(Object.entries(symbols).map(async ([key, sym]) => {
-      const res = await fetch(`https://api.exchange.coinbase.com/products/${sym}-USD/stats`,
-        { headers: { Accept: "application/json", "User-Agent": "AgentPayWallet/0.1" }, signal: AbortSignal.timeout(8000) });
-      if (!res.ok) throw new Error("upstream");
-      const d = await res.json();
-      const usd = Number(d.last), open = Number(d.open);
-      if (!Number.isFinite(usd) || usd <= 0) throw new Error("bad price");
-      return [key, { usd, change24h: open > 0 ? (usd / open - 1) * 100 : 0 }];
+      try {
+        const res = await fetch(`https://api.exchange.coinbase.com/products/${sym}-USD/stats`,
+          { headers: { Accept: "application/json", "User-Agent": "AgentPayWallet/0.1" }, signal: AbortSignal.timeout(8000) });
+        if (!res.ok) throw new Error("upstream");
+        const d = await res.json();
+        const usd = Number(d.last), open = Number(d.open);
+        if (!Number.isFinite(usd) || usd <= 0) throw new Error("bad price");
+        return [key, { usd, change24h: open > 0 ? (usd / open - 1) * 100 : 0 }];
+      } catch { anyStale = true; return [key, PRICE_FALLBACK[key]]; }
     }));
     const prices = Object.fromEntries(entries);
-    const payload = { ok: true, source: "coinbase", stale: false, updated_at: new Date().toISOString(), prices };
+    const payload = { ok: true, source: "coinbase", stale: anyStale, updated_at: new Date().toISOString(), prices };
     priceCache = { at: Date.now(), payload };
     return payload;
   } catch {

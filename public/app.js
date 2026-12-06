@@ -530,5 +530,14 @@ document.querySelector("#scan-open")?.addEventListener("click", () => { showTab(
 document.querySelector("#scan-start")?.addEventListener("click", startScan);
 document.querySelector("#scan-stop")?.addEventListener("click", stopScan);
 
+document.querySelectorAll("[data-dapp-merchant]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelector("#merchant").value = btn.dataset.dappMerchant;
+    document.querySelector("#amount").value = btn.dataset.amount;
+    showTab("pay");
+    addHistory(`Buka DApp testnet ${btn.dataset.dappMerchant} (bukan integrasi asli)`);
+  });
+});
+
 render();
 loadRealPrices();
