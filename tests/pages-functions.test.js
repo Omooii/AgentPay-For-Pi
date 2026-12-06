@@ -1,0 +1,138 @@
+// Tests for the Cloudflare Pages Functions port (mock fetch, no network).
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { onRequest as health } from "../functions/health.js";
+import { onRequest as verify } from "../functions/api/auth/verify.js";
+import { onRequest as check } from "../functions/api/invoice/check.js";
+import { __resetSeenNonces } from "../functions/_lib.js";
+
+function ctx(method, path, body) {
+  return {
+    request: new Request(`https://agentpay-for-pi.pages.dev${path}`, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    }),
+  };
+}
+
+const future = () => Math.floor(Date.now() / 1000) + 3600;
+
+test("health returns testnet, payments disabled, security headers", async () => {
+  const res = health(ctx("GET", "/health"));
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), {
+    ok: true,
+    network: "testnet",
+    payments_enabled: false,
+  });
+  assert.match(res.headers.get("Content-Security-Policy"), /object-src 'none'/);
+  assert.match(
+    res.headers.get("Content-Security-Policy"),
+    /frame-ancestors 'self' https:\/\/\*\.pinet\.com https:\/\/\*\.minepi\.com/,
+  );
+  assert.equal(res.headers.get("Referrer-Policy"), "no-referrer");
+  assert.equal(res.headers.get("X-Content-Type-Options"), "nosniff");
+});
+
+test("health rejects POST with 405", async () => {
+  assert.equal(health(ctx("POST", "/health", {})).status, 405);
+});
+
+test("invoice valid approves, replay rejected", async () => {
+  __resetSeenNonces();
+  const payload = {
+    merchant: "Toko Uji",
+    amount: "0.5",
+    limit: "1",
+    expires_at: future(),
+    nonce: "pages-nonce-1",
+  };
+  const first = await check(ctx("POST", "/api/invoice/check", payload));
+  assert.equal(first.status, 200);
+  assert.equal((await first.json()).approved, true);
+  const replay = await check(ctx("POST", "/api/invoice/check", payload));
+  assert.equal((await replay.json()).approved, false);
+});
+
+test("invoice over limit, expired, infinite expiry rejected", async () => {
+  __resetSeenNonces();
+  const base = { merchant: "Toko Uji", limit: "1", nonce: "pages-nonce-2" };
+  let res = await check(
+    ctx("POST", "/api/invoice/check", {
+      ...base,
+      amount: "2",
+      expires_at: future(),
+    }),
+  );
+  assert.equal((await res.json()).approved, false);
+  res = await check(
+    ctx("POST", "/api/invoice/check", {
+      ...base,
+      amount: "0.5",
+      expires_at: Math.floor(Date.now() / 1000) - 10,
+    }),
+  );
+  assert.equal((await res.json()).approved, false);
+  // 1e999 parses to Infinity in JSON; send raw body.
+  const raw = await check({
+    request: new Request(
+      "https://agentpay-for-pi.pages.dev/api/invoice/check",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: `{"merchant":"Toko Uji","amount":"0.5","limit":"1","expires_at":1e999,"nonce":"pages-nonce-3"}`,
+      },
+    ),
+  });
+  assert.equal((await raw.json()).approved, false);
+});
+
+test("invoice GET rejected with 405", async () => {
+  assert.equal((await check(ctx("GET", "/api/invoice/check"))).status, 405);
+});
+
+test("verify rejects invalid token via mocked Pi /me 401", async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    assert.equal(url, "https://api.minepi.com/v2/me");
+    assert.equal(init.headers.Authorization, "Bearer bad-token");
+    return new Response("{}", { status: 401 });
+  };
+  try {
+    const res = await verify(
+      ctx("POST", "/api/auth/verify", { access_token: "bad-token" }),
+    );
+    assert.equal(res.status, 401);
+    assert.equal((await res.json()).authenticated, false);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test("verify accepts valid token via mocked Pi /me", async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = async () =>
+    new Response(JSON.stringify({ uid: "uid-123", username: "tester" }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+  try {
+    const res = await verify(
+      ctx("POST", "/api/auth/verify", { access_token: "good-token" }),
+    );
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.authenticated, true);
+    assert.equal(body.uid, "uid-123");
+    assert.equal(body.username, "tester");
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test("verify rejects missing token without calling Pi", async () => {
+  const res = await verify(ctx("POST", "/api/auth/verify", {}));
+  assert.equal(res.status, 400);
+});
