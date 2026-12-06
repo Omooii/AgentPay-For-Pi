@@ -436,6 +436,41 @@
       <button id="reset-sim" type="button" class="secondary">Reset testnet</button>
     </section></div>
     </div>
+    <div class="tab-panel" data-panel="pengaturan" hidden>
+      <section aria-label="Pengaturan testnet">
+        <h2>Pengaturan</h2>
+        <details class="set-item" open><summary>Keamanan dan izin <span>›</span></summary>
+          <p class="warn">Testnet saja: saldo lokal, bukan dana asli. Token login tidak ditampilkan/disimpan. Kamera hanya atas klik Pindai. Jangan kirim aset asli ke alamat testnet, jangan bagikan seed phrase/private key.</p>
+        </details>
+        <details class="set-item"><summary>Buku alamat <span>›</span></summary>
+          <label>Nama <input id="addr-name" type="text" placeholder="Nama kontak testnet"></label>
+          <label>Alamat testnet <input id="addr-value" type="text" placeholder="Alamat testnet"></label>
+          <label>Jaringan <select id="addr-network"><option>Pi Testnet</option><option>Ethereum Sepolia</option><option>BNB Testnet</option><option>Solana Devnet</option><option>Bitcoin Testnet</option><option>XRP Testnet</option><option>Zcash Testnet</option></select></label>
+          <button id="addr-add" type="button">Tambah ke buku alamat</button>
+          <p id="addr-status" class="status" role="status"></p>
+          <ul id="addr-list" class="history"></ul>
+        </details>
+        <details class="set-item"><summary>Notifikasi <span>›</span></summary>
+          <label class="check-row"><input id="set-notif" type="checkbox"> Notifikasi testnet di perangkat ini</label>
+          <p class="warn">Hanya preferensi lokal, belum ada layanan notifikasi asli.</p>
+        </details>
+        <details class="set-item"><summary>Preferensi <span>›</span></summary>
+          <label>Bahasa <select id="set-lang"><option value="id">Indonesia</option><option value="en">English</option><option value="zh">中文</option><option value="ja">日本語</option></select></label>
+          <label>Mata uang tampilan <select id="set-currency"><option>USD</option><option>IDR</option><option>CNY</option><option>JPY</option></select></label>
+          <p id="set-pref-status" class="status" role="status"></p>
+        </details>
+        <details class="set-item" open><summary>Node &amp; rute jaringan <span>›</span></summary>
+          <p class="warn">Node testnet contoh lokal. Uji koneksi hanya memeriksa status contoh di perangkat ini, bukan koneksi node asli.</p>
+          <div id="node-list"></div>
+          <label>Rute jaringan pilihan <select id="set-route"><option>Pi Testnet</option><option>Ethereum Sepolia</option><option>BNB Testnet</option><option>Solana Devnet</option><option>Bitcoin Testnet</option><option>XRP Testnet</option><option>Zcash Testnet</option></select></label>
+          <p id="node-status" class="status" role="status"></p>
+        </details>
+        <details class="set-item"><summary>Tentang <span>›</span></summary>
+          <p>AgentPay Wallet Edisi Pi — Staging/Testnet. Harga pasar nyata sebagai referensi, saldo testnet bukan dana asli, pembayaran Pi belum aktif.</p>
+          <p><a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms of Service</a></p>
+        </details>
+      </section>
+    </div>
   </main>
   <footer>
     <p>AgentPay Wallet (Edisi Pi) — Staging/Testnet, testnet dan hiburan.</p>

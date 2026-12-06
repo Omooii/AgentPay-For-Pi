@@ -189,3 +189,9 @@ button.logo-circle { padding: 0; font-size: 22px; font-weight: 800; }
 .drawer-menu { display: grid; margin-top: 14px; }
 .drawer-menu button { display: flex; justify-content: space-between; align-items: center; background: transparent; color: #fff; border-radius: 0; padding: 15px 2px; font-size: 17px; text-align: left; }
 .drawer-menu button span { color: #cfc6e8; }
+
+/* Pengaturan */
+.set-item{border-top:1px solid #453a63;padding:10px 0}
+.set-item summary{display:flex;justify-content:space-between;cursor:pointer;font-size:17px;font-weight:700;padding:6px 0}
+.node-row{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid #342b4d;flex-wrap:wrap}
+.node-state{color:#cfc6e8;font-size:13px}

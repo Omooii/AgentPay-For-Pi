@@ -69,7 +69,7 @@ document.querySelectorAll("[data-drawer-menu]").forEach((btn) => {
     else if (menu === "referral") detail.textContent = "Referral belum tersedia di testnet ini, tidak ada imbalan yang dijanjikan.";
     else if (menu === "favorit") { profileDrawer.hidden = true; document.querySelector("#watchlist-only").checked = true; showTab("pasar"); render(); }
     else if (menu === "terakhir") { profileDrawer.hidden = true; showTab("lainnya"); showLainnyaMode("riwayat"); }
-    else if (menu === "pengaturan") detail.textContent = "Pengaturan testnet: saldo dan riwayat tersimpan lokal di perangkat ini. Reset ada di Lainnya · Riwayat.";
+    else if (menu === "pengaturan") { profileDrawer.hidden = true; showTab("pengaturan"); }
     else if (menu === "dukungan") detail.textContent = "Dukungan testnet: baca Privacy dan Terms di bagian bawah halaman. Jangan kirim aset asli ke alamat testnet.";
   });
 });
@@ -996,3 +996,31 @@ render();
 loadRealPrices();
 loadCandles();
 setInterval(() => { loadRealPrices(); loadCandles(); }, 60000);
+
+// ---- Pengaturan testnet ----
+const SET_KEY="agentpay-settings-v1";
+const NODES=["Pi Testnet","Ethereum Sepolia","BNB Testnet","Solana Devnet","Bitcoin Testnet","XRP Testnet","Zcash Testnet"];
+let settings; try{settings=JSON.parse(localStorage.getItem(SET_KEY))||{}}catch{settings={}}
+settings.addresses=Array.isArray(settings.addresses)?settings.addresses:[];
+function saveSettings(){localStorage.setItem(SET_KEY,JSON.stringify(settings))}
+function renderSettings(){
+  const list=document.querySelector("#addr-list"); if(!list)return;
+  list.replaceChildren(...settings.addresses.map((a,i)=>{const li=document.createElement("li");li.textContent=`${a.name} · ${a.network} · ${a.address} `;const b=document.createElement("button");b.type="button";b.className="small-btn secondary";b.textContent="Hapus";b.addEventListener("click",()=>{settings.addresses.splice(i,1);saveSettings();renderSettings()});li.append(b);return li}));
+  document.querySelector("#set-notif").checked=!!settings.notif;
+  document.querySelector("#set-lang").value=settings.lang||localStorage.getItem("agentpay-lang")||"id";
+  document.querySelector("#set-currency").value=settings.currency||"USD";
+  document.querySelector("#set-route").value=settings.route||"Pi Testnet";
+  const nl=document.querySelector("#node-list");
+  nl.replaceChildren(...NODES.map(n=>{const row=document.createElement("div");row.className="node-row";const t=document.createElement("span");t.textContent=`${n} · node testnet`;const st=document.createElement("span");st.className="node-state";st.textContent=settings.nodeStatus?.[n]||"Belum diuji";const b=document.createElement("button");b.type="button";b.className="small-btn secondary";b.textContent="Uji koneksi";b.addEventListener("click",()=>{st.textContent="Testing…";setTimeout(()=>{settings.nodeStatus=settings.nodeStatus||{};settings.nodeStatus[n]="Testing OK (contoh lokal)";saveSettings();st.textContent=settings.nodeStatus[n];document.querySelector("#node-status").textContent=`${n}: testing OK contoh lokal, bukan node asli.`},300)});row.append(t,st,b);return row}));
+}
+document.querySelector("#addr-add")?.addEventListener("click",()=>{
+  const name=document.querySelector("#addr-name").value.trim(),address=document.querySelector("#addr-value").value.trim(),network=document.querySelector("#addr-network").value;
+  const st=document.querySelector("#addr-status");
+  if(!name||!address){st.textContent="Isi nama dan alamat testnet dulu.";return}
+  settings.addresses.push({name,address,network});saveSettings();renderSettings();st.textContent="Tersimpan lokal di buku alamat testnet.";
+});
+document.querySelector("#set-notif")?.addEventListener("change",e=>{settings.notif=e.target.checked;saveSettings()});
+document.querySelector("#set-lang")?.addEventListener("change",e=>{settings.lang=e.target.value;saveSettings();localStorage.setItem("agentpay-lang",e.target.value);const sel=document.querySelector("#lang-select");if(sel){sel.value=e.target.value;sel.dispatchEvent(new Event("change"))}document.querySelector("#set-pref-status").textContent="Bahasa tersimpan lokal."});
+document.querySelector("#set-currency")?.addEventListener("change",e=>{settings.currency=e.target.value;saveSettings();document.querySelector("#set-pref-status").textContent=`Mata uang tampilan: ${e.target.value} (preferensi lokal).`});
+document.querySelector("#set-route")?.addEventListener("change",e=>{settings.route=e.target.value;saveSettings();document.querySelector("#node-status").textContent=`Rute jaringan pilihan: ${e.target.value} testnet.`});
+renderSettings();
