@@ -52,7 +52,7 @@ footer a { color: #f5b942; }
 .orderbook { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .orderbook ul { padding-left: 18px; line-height: 1.55; color: #e8e2f7; font-size: 14px; }
 .small-btn { padding: 5px 10px; font-size: 13px; }
-@media (max-width: 560px) { .sparkline { display: none; } .orderbook, .two-col { grid-template-columns: 1fr; } }
+@media (max-width: 560px) { .orderbook, .two-col { grid-template-columns: 1fr; } }
 
 /* Layout ringkas mirip wallet exchange + navigasi bawah */
 body { padding-bottom: 92px; }
@@ -81,3 +81,21 @@ main { padding-top: 14px; }
 .tab-panel[hidden] { display: none; }
 @media (max-width: 480px) { .balance { font-size: 36px; } .action-circle { width: 52px; height: 52px; } }
 #lang-select { flex: none; width: auto; margin: 0; padding: 10px 8px; border-radius: 999px; background: #241d36; color: #fff; border: 1px solid #453a63; font-size: 14px; font-weight: 700; }
+
+/* Menu menonjol + daftar koin bergrafik, tanpa scroll panjang (7 Des 2026) */
+section { padding: 14px; margin: 12px 0; }
+.action-grid { gap: 18px 6px; margin-top: 18px; }
+.action-btn { font-size: 14px; font-weight: 700; }
+.action-circle { width: 64px; height: 64px; border: 1px solid #665a86; }
+.action-circle .icon { width: 28px; height: 28px; }
+.promo { padding: 12px 14px; }
+.promo h2 { font-size: 16px; }
+.price-chart { width: 100%; height: 110px; display: block; background: #1d1730; border: 1px solid #453a63; border-radius: 14px; margin: 10px 0; }
+.market-summary { gap: 8px; }
+.coin-row { display: flex; align-items: center; gap: 12px; border-radius: 14px; padding: 10px 14px; }
+.coin-row > div { flex: 1; min-width: 0; }
+.coin-row small { display: block; margin-top: 2px; }
+.coin-row .asset-icon { width: 40px; height: 40px; }
+.asset-zec { color: #f4b728; } .asset-bnb { color: #f0b90b; } .asset-sol { color: #9945ff; } .asset-xrp { color: #cfd8e3; }
+.sparkline { display: block; }
+@media (max-width: 480px) { .action-circle { width: 60px; height: 60px; } .price-chart-mini { width: 72px; } }

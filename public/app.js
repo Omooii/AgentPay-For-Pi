@@ -68,6 +68,10 @@ const ASSETS = {
   usdt: { name: "USDT (simulasi)", symbol: "USDT", icon: "₮", price: 1, change24h: 0.0, spark: [1,1,0.999,1.001,1,1], initial: 50 },
   btc: { name: "Bitcoin BTC (simulasi)", symbol: "BTC", icon: "₿", price: 90000, change24h: -1.8, spark: [92500,91800,92100,90500,89800,90000], initial: 0.001 },
   eth: { name: "Ethereum ETH (simulasi)", symbol: "ETH", icon: "Ξ", price: 3000, change24h: 3.1, spark: [2880,2920,2905,2960,2985,3000], initial: 0.02 },
+  zec: { name: "Zcash ZEC (simulasi)", symbol: "ZEC", icon: "Z", price: 420, change24h: 4.2, spark: [398,405,402,412,416,420], initial: 0 },
+  bnb: { name: "BNB (simulasi)", symbol: "BNB", icon: "B", price: 850, change24h: -2.1, spark: [875,868,872,858,852,850], initial: 0 },
+  sol: { name: "Solana SOL (simulasi)", symbol: "SOL", icon: "◎", price: 180, change24h: 1.7, spark: [174,176,175,178,179,180], initial: 0 },
+  xrp: { name: "XRP (simulasi)", symbol: "XRP", icon: "X", price: 2.2, change24h: -0.9, spark: [2.26,2.24,2.25,2.22,2.21,2.2], initial: 0 },
   sim: { name: "SIM (token simulasi)", symbol: "SIM", icon: "S", price: 0.05, change24h: 5.6, spark: [0.045,0.047,0.046,0.049,0.048,0.05], initial: 0 },
 };
 // Kurs contoh simulasi: 1 Test Pi = nominal mata uang berikut. Bukan kurs pasar.
@@ -76,7 +80,7 @@ let sim = loadSim();
 
 function defaultSim() {
   return {
-    testPi: 100, usdt: 50, btc: 0.001, eth: 0.02, sim: 0, staked: 0,
+    testPi: 100, usdt: 50, btc: 0.001, eth: 0.02, zec: 0, bnb: 0, sol: 0, xrp: 0, sim: 0, staked: 0,
     favorites: [], orders: [], history: ["Saldo awal simulasi 100 Test Pi"],
   };
 }
@@ -198,13 +202,29 @@ function render() {
   const totalUsd = Object.entries(ASSETS).reduce((sum, [key, asset]) => sum + sim[key] * asset.price, 0)
     + sim.staked * ASSETS.testPi.price;
   document.querySelector("#balance-total").textContent = totalUsd.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  document.querySelector("#market-summary").replaceChildren(...["btc", "eth", "testPi"].map((key) => {
+  const chart = document.querySelector("#price-chart");
+  if (chart) drawSpark(chart, ASSETS.btc.spark, ASSETS.btc.change24h >= 0);
+  document.querySelector("#market-summary").replaceChildren(...["usdt", "btc", "eth", "zec", "bnb", "sol", "xrp"].map((key) => {
     const asset = ASSETS[key];
     const row = document.createElement("div");
-    row.className = "market-row";
+    row.className = "market-row coin-row";
+    const icon = document.createElement("span");
+    icon.className = `asset-icon asset-${key}`;
+    icon.textContent = asset.icon;
+    icon.setAttribute("aria-hidden", "true");
+    const main = document.createElement("div");
+    const title = document.createElement("strong");
+    title.textContent = asset.symbol;
+    const price = document.createElement("small");
     const sign = asset.change24h > 0 ? "+" : "";
-    row.textContent = `${asset.icon} ${asset.symbol} $${asset.price.toLocaleString("id-ID")} ${sign}${asset.change24h.toFixed(1)}% simulasi`;
-    row.classList.add(asset.change24h >= 0 ? "up" : "down");
+    price.textContent = `$${asset.price.toLocaleString("id-ID")} ${sign}${asset.change24h.toFixed(1)}% simulasi`;
+    price.className = asset.change24h >= 0 ? "up" : "down";
+    main.append(title, price);
+    const spark = document.createElement("canvas");
+    spark.width = 96; spark.height = 32; spark.className = "sparkline price-chart-mini";
+    spark.setAttribute("aria-label", `Grafik harga simulasi ${asset.symbol}`);
+    drawSpark(spark, asset.spark, asset.change24h >= 0);
+    row.append(icon, main, spark);
     return row;
   }));
   renderAssets();
