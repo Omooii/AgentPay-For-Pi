@@ -82,7 +82,7 @@ let sim = loadSim();
 function defaultSim() {
   return {
     testPi: 100, usdc: 50, usdt: 50, btc: 0.001, eth: 0.02, zec: 0, bnb: 0, sol: 0, xrp: 0, sim: 0, staked: 0,
-    favorites: [], orders: [], futures: [], swapLimits: [], history: ["Saldo awal testnet 100 Test Pi"],
+    favorites: [], orders: [], futures: [], swapLimits: [], nfts: [], history: ["Saldo awal testnet 100 Test Pi"],
   };
 }
 function loadSim() {
@@ -99,6 +99,7 @@ function loadSim() {
       if (Array.isArray(raw.futures)) base.futures = raw.futures.filter((o) => o && o.asset in ASSETS && Number.isFinite(o.margin) && Number.isFinite(o.entry) && Number.isFinite(o.lev));
       if (Array.isArray(raw.orders)) base.orders = raw.orders.filter((o) => o && o.asset in ASSETS && Number.isFinite(o.amount) && Number.isFinite(o.limit));
       if (Array.isArray(raw.swapLimits)) base.swapLimits = raw.swapLimits.filter((o) => o && o.from in ASSETS && o.to in ASSETS && Number.isFinite(o.amount) && Number.isFinite(o.limitPrice));
+      if (Array.isArray(raw.nfts)) base.nfts = raw.nfts.filter((n) => n && typeof n.name === "string" && Number.isFinite(n.id));
       return base;
     }
   } catch { /* abaikan */ }
@@ -336,6 +337,14 @@ function render() {
   renderOwned();
   renderOrders();
   renderFutures();
+  const nftOwned = document.querySelector("#nft-owned");
+  if (nftOwned) {
+    nftOwned.replaceChildren(...(sim.nfts.length ? sim.nfts.slice().reverse().map((n) => {
+      const li = document.createElement("li");
+      li.textContent = `${n.name} #${n.id} · testnet lokal, bukan NFT asli/bernilai`;
+      return li;
+    }) : [Object.assign(document.createElement("li"), { textContent: "Belum ada NFT testnet. Mint dari koleksi contoh di atas." })]));
+  }
   const list = document.querySelector("#history");
   list.replaceChildren(...sim.history.slice(-12).reverse().map((entry) => {
     const li = document.createElement("li");
@@ -640,7 +649,29 @@ document.querySelectorAll("[data-tab]").forEach((btn) => {
   btn.addEventListener("click", () => showTab(btn.dataset.tab));
 });
 document.querySelectorAll("[data-goto]").forEach((btn) => {
-  btn.addEventListener("click", () => showTab(btn.dataset.goto));
+  btn.addEventListener("click", () => {
+    showTab(btn.dataset.goto);
+    if (btn.dataset.goto === "lainnya" && btn.dataset.lainnyaMode) showLainnyaMode(btn.dataset.lainnyaMode);
+  });
+});
+function showLainnyaMode(mode) {
+  for (const name of ["earn", "deposit", "nft", "riwayat"]) {
+    document.querySelector(`#lainnya-${name}-panel`).hidden = name !== mode;
+    const tab = document.querySelector(`#lainnya-tab-${name}`);
+    tab.classList.toggle("active", name === mode);
+    tab.setAttribute("aria-selected", String(name === mode));
+  }
+}
+for (const name of ["earn", "deposit", "nft", "riwayat"]) {
+  document.querySelector(`#lainnya-tab-${name}`)?.addEventListener("click", () => showLainnyaMode(name));
+}
+document.querySelectorAll("[data-nft-mint]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const item = { name: btn.dataset.nftMint, id: sim.nfts.length + 1 };
+    sim.nfts.push(item);
+    document.querySelector("#nft-status").textContent = `Mint testnet lokal berhasil: ${item.name} #${item.id}. Bukan NFT asli dan tidak bernilai.`;
+    addHistory(`Mint NFT testnet lokal ${item.name} #${item.id} (bukan NFT asli)`);
+  });
 });
 document.querySelector("#asset-search").addEventListener("input", () => {
   showTab("pasar");
@@ -756,9 +787,7 @@ document.querySelector("#owned-more")?.addEventListener("click", (e) => {
   e.currentTarget.textContent = ownedExpanded ? "Lihat lebih sedikit" : "Lihat selengkapnya";
   renderOwned();
 });
-document.querySelector("#dompet-history")?.addEventListener("click", () => {
-  document.querySelector("#history")?.scrollIntoView({ behavior: "smooth" });
-});
+
 
 render();
 loadRealPrices();

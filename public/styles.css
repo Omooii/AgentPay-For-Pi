@@ -123,6 +123,8 @@ section { padding: 14px; margin: 12px 0; }
 .trading-subtabs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
 .trading-subtab { padding: 16px; border-radius: 16px; background: #241d36; color: #9a8fc0; font-size: 19px; font-weight: 800; border: 1px solid #453a63; }
 .trading-subtab.active { background: #f5b942; color: #171321; border-color: #f5b942; }
+.lainnya-subtabs { grid-template-columns: 1fr 1fr 1fr 1fr; }
+.lainnya-subtabs .trading-subtab { padding: 12px 2px; font-size: 14px; }
 .owned-assets { display: grid; gap: 8px; margin-top: 10px; }
 .owned-row { display: flex; align-items: center; gap: 12px; background: #1d1730; border: 1px solid #453a63; border-radius: 14px; padding: 10px 14px; }
 .owned-row > div:first-of-type { flex: 1; min-width: 0; }

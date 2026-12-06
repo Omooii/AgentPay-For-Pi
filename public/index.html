@@ -42,7 +42,7 @@
         <p class="balance">$<span id="balance-total">0.00</span> <small>USD testnet</small></p>
         <p class="sub"><strong id="balance-testpi">100.00</strong> Test Pi · <strong id="balance-sim">0.00 SIM</strong> · Stake: <strong id="balance-staked">0.00 Test Pi</strong></p>
         <p class="warn">Saldo testnet, bukan dana asli/mainnet. Harga koin adalah harga pasar nyata sebagai referensi; poin tidak dijanjikan bisa ditukar Pi.</p>
-        <nav class="action-grid" aria-label="Menu utama testnet"><button type="button" class="action-btn" data-goto="pay"><span class="action-circle"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-pay"></use></svg></span>Tambah dana</button><button type="button" class="action-btn" data-goto="dompet"><span class="action-circle"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-send"></use></svg></span>Kirim</button><button type="button" class="action-btn" id="scan-open"><span class="action-circle"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-scan"></use></svg></span>Pindai</button><button type="button" class="action-btn" data-goto="kartu"><span class="action-circle"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-pay"></use></svg></span>Kartu</button><button type="button" class="action-btn" data-goto="dompet"><span class="action-circle"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-stake"></use></svg></span>Earn</button><button type="button" class="action-btn" data-goto="trading" data-trading-mode="futures"><span class="action-circle"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-chart"></use></svg></span>Futures</button><button type="button" class="action-btn" data-goto="dapp"><span class="action-circle"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-store"></use></svg></span>DApp</button><button type="button" class="action-btn" data-goto="pasar"><span class="action-circle"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-more"></use></svg></span>Lainnya</button></nav>
+        <nav class="action-grid" aria-label="Menu utama testnet"><button type="button" class="action-btn" data-goto="pay"><span class="action-circle"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-pay"></use></svg></span>Tambah dana</button><button type="button" class="action-btn" data-goto="dompet"><span class="action-circle"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-send"></use></svg></span>Kirim</button><button type="button" class="action-btn" id="scan-open"><span class="action-circle"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-scan"></use></svg></span>Pindai</button><button type="button" class="action-btn" data-goto="kartu"><span class="action-circle"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-pay"></use></svg></span>Kartu</button><button type="button" class="action-btn" data-goto="lainnya" data-lainnya-mode="earn"><span class="action-circle"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-stake"></use></svg></span>Earn</button><button type="button" class="action-btn" data-goto="trading" data-trading-mode="futures"><span class="action-circle"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-chart"></use></svg></span>Futures</button><button type="button" class="action-btn" data-goto="dapp"><span class="action-circle"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-store"></use></svg></span>DApp</button><button type="button" class="action-btn" data-goto="lainnya"><span class="action-circle"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-more"></use></svg></span>Lainnya</button></nav>
       </section>
       <section class="promo" aria-label="Promo testnet">
         <div><h2>3 pembelian Test Pi pertama bebas biaya testnet</h2><p>Promo contoh testnet testnet, bukan penawaran asli.</p></div>
@@ -283,10 +283,10 @@
       <p class="balance">$<span id="owned-total">0.00</span> <small>USD testnet</small></p>
       <p class="sub" id="owned-change"></p>
       <nav class="action-grid dompet-menu" id="dompet-menu" aria-label="Menu dompet testnet">
-        <button type="button" class="action-btn" data-goto="pay"><span class="action-circle">+</span>Tambah dana</button>
+        <button type="button" class="action-btn" data-goto="lainnya" data-lainnya-mode="deposit"><span class="action-circle">+</span>Tambah dana</button>
         <button type="button" class="action-btn" data-goto="pay"><span class="action-circle">↑</span>Kirim</button>
-        <button type="button" class="action-btn" id="dompet-history"><span class="action-circle">≡</span>Riwayat</button>
-        <button type="button" class="action-btn" data-goto="pasar"><span class="action-circle">…</span>Lainnya</button>
+        <button type="button" class="action-btn" data-goto="lainnya" data-lainnya-mode="riwayat"><span class="action-circle">≡</span>Riwayat</button>
+        <button type="button" class="action-btn" data-goto="lainnya"><span class="action-circle">…</span>Lainnya</button>
       </nav>
       <h3>Kripto · nilai total testnet</h3>
       <div id="owned-assets" class="owned-assets"></div>
@@ -295,7 +295,19 @@
         <button type="button" data-goto="pasar">Jelajah</button>
       </div>
       <p class="warn">Saldo testnet lokal, bukan dana asli. Nilai USD memakai harga pasar nyata sebagai referensi.</p>
-    </section><section id="stake">
+    </section></div>
+    <div class="tab-panel" data-panel="lainnya" hidden>
+      <section>
+        <h2 class="h-icon"><svg class="icon icon-h" aria-hidden="true" focusable="false"><use href="#icon-more"></use></svg>Lainnya testnet</h2>
+        <p class="warn">Earn dan Deposit ada di sini, terpisah dari Dompet. Dompet khusus koin dan aset kepemilikan.</p>
+        <nav class="trading-subtabs lainnya-subtabs" role="tablist" aria-label="Pilih Earn, Deposit, NFT, atau Riwayat testnet">
+          <button type="button" id="lainnya-tab-earn" class="trading-subtab active" role="tab" aria-selected="true">Earn</button>
+          <button type="button" id="lainnya-tab-deposit" class="trading-subtab" role="tab" aria-selected="false">Deposit</button>
+          <button type="button" id="lainnya-tab-nft" class="trading-subtab" role="tab" aria-selected="false">NFT</button>
+          <button type="button" id="lainnya-tab-riwayat" class="trading-subtab" role="tab" aria-selected="false">Riwayat</button>
+        </nav>
+      </section>
+      <div id="lainnya-earn-panel"><section id="stake">
       <h2 class="h-icon"><svg class="icon icon-h" aria-hidden="true" focusable="false"><use href="#icon-stake"></use></svg>Earn — Stake testnet</h2>
       <p>Earn testnet: stake Test Pi, dapat estimasi reward poin testnet, unstake kapan saja. Bukan janji hasil asli; poin tidak punya nilai uang dan tidak dijanjikan bisa ditukar Pi.</p>
       <label>Jumlah Test Pi testnet <input id="stake-amount" type="number" min="0" step="any" value="5"></label>
@@ -309,7 +321,8 @@
       <p id="stake-quote" class="status" role="status"></p>
       <button id="stake-run" type="button">Stake testnet</button>
       <button id="stake-release" type="button" class="secondary">Lepas stake testnet</button>
-    </section><section id="deposit-withdraw">
+    </section></div>
+      <div id="lainnya-deposit-panel" hidden><section id="deposit-withdraw">
       <h2 class="h-icon"><svg class="icon icon-h" aria-hidden="true" focusable="false"><use href="#icon-wallet"></use></svg>Deposit &amp; withdraw testnet</h2>
       <p class="warn">Hanya testnet lokal — tidak ada alamat deposit asli, jangan kirim aset atau uang ke mana pun dari panel ini.</p>
       <label>Aset testnet
@@ -329,11 +342,25 @@
       <button id="deposit-run" type="button">Deposit testnet</button>
       <button id="withdraw-run" type="button" class="secondary">Withdraw testnet</button>
       <p id="dw-status" class="status" role="status"></p>
-    </section><section>
+    </section></div>
+      <div id="lainnya-nft-panel" hidden><section id="nft">
+      <h2 class="h-icon"><svg class="icon icon-h" aria-hidden="true" focusable="false"><use href="#icon-grid"></use></svg>NFT testnet</h2>
+      <p class="warn">Koleksi contoh testnet saja — bukan NFT asli, tidak bernilai, tidak bisa dijual, dan mint hanya tersimpan lokal di perangkat ini.</p>
+      <div class="catalog">
+        <button type="button" data-nft-mint="AgentPay Badge Testnet">Mint AgentPay Badge (testnet)</button>
+        <button type="button" data-nft-mint="Pi Merchant Testnet">Mint Pi Merchant (testnet)</button>
+        <button type="button" data-nft-mint="Bond Promise Testnet">Mint Bond Promise (testnet)</button>
+      </div>
+      <p id="nft-status" class="status" role="status"></p>
+      <h3>NFT dimiliki (testnet lokal)</h3>
+      <ul id="nft-owned" class="history"></ul>
+    </section></div>
+      <div id="lainnya-riwayat-panel" hidden><section>
       <h2>Riwayat transaksi &amp; aktivitas testnet lokal</h2>
       <ul id="history" class="history"></ul>
       <button id="reset-sim" type="button" class="secondary">Reset testnet</button>
     </section></div>
+    </div>
   </main>
   <footer>
     <p>AgentPay Wallet (Edisi Pi) — Staging/Testnet, testnet dan hiburan.</p>
