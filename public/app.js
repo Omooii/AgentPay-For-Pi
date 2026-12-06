@@ -129,6 +129,30 @@ function drawSpark(canvas, data, up) {
   ctx.lineWidth = 2;
   ctx.stroke();
 }
+function drawCandles(canvas, candles) {
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (!Array.isArray(candles) || candles.length < 2) { drawSpark(canvas, [], true); return; }
+  const data = candles.slice(-32);
+  const min = Math.min(...data.map((c) => c.l)), max = Math.max(...data.map((c) => c.h));
+  const range = max - min || 1;
+  const step = canvas.width / data.length;
+  const y = (v) => canvas.height - 6 - (v - min) / range * (canvas.height - 12);
+  data.forEach((c, i) => {
+    const x = i * step + step / 2;
+    const up = c.c >= c.o;
+    ctx.strokeStyle = up ? "#5ee0b8" : "#ff8a8a";
+    ctx.fillStyle = up ? "#5ee0b8" : "#ff8a8a";
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x, y(c.h)); ctx.lineTo(x, y(c.l)); ctx.stroke();
+    const top = y(Math.max(c.o, c.c)), bottom = y(Math.min(c.o, c.c));
+    ctx.fillRect(x - step * 0.32, top, step * 0.64, Math.max(2, bottom - top));
+  });
+}
+function liquidationPrice(side, entry, lev) {
+  // Estimasi sederhana testnet (maintenance margin diabaikan sebagian).
+  return side === "long" ? entry * (1 - 0.9 / lev) : entry * (1 + 0.9 / lev);
+}
 function renderAssets() {
   const onlyFav = document.querySelector("#watchlist-only").checked;
   const query = (document.querySelector("#asset-search").value || "").trim().toLowerCase();
@@ -274,6 +298,21 @@ function render() {
     row.append(icon, main, spark);
     return row;
   }));
+  const liveChips = document.querySelector("#live-chips");
+  if (liveChips) {
+    const movers = ["btc", "eth", "zec", "bnb", "sol", "xrp", "usdt", "usdc"]
+      .map((key) => ({ key, asset: ASSETS[key] }))
+      .sort((a, b) => Math.abs(b.asset.change24h) - Math.abs(a.asset.change24h));
+    const top = movers[0];
+    document.querySelector("#live-headline").textContent =
+      `${top.asset.symbol} bergerak ${top.asset.change24h >= 0 ? "+" : ""}${top.asset.change24h.toFixed(1)}% dalam 24 jam pada harga pasar nyata. Saldo tetap testnet.`;
+    liveChips.replaceChildren(...movers.slice(0, 6).map(({ asset }) => {
+      const chip = document.createElement("span");
+      chip.className = `live-chip ${asset.change24h >= 0 ? "up" : "down"}`;
+      chip.textContent = `${asset.symbol} $${asset.price.toLocaleString("id-ID", { maximumFractionDigits: 4 })} ${asset.change24h >= 0 ? "+" : ""}${asset.change24h.toFixed(1)}%`;
+      return chip;
+    }));
+  }
   renderAssets();
   renderOwned();
   renderOrders();
@@ -302,8 +341,22 @@ function renderFutures() {
   const pair = document.querySelector("#fut-pair").value;
   const lev = Number(document.querySelector("#fut-lev").value);
   const margin = Number(document.querySelector("#fut-margin").value);
+  const levLabel = document.querySelector("#fut-lev-label");
+  if (levLabel) levLabel.textContent = `${lev}x`;
+  const futChart = document.querySelector("#fut-chart");
+  if (futChart) drawCandles(futChart, ASSETS[pair].candles);
+  const mkBook = (factor, qty) => {
+    const li = document.createElement("li");
+    li.textContent = `$${(ASSETS[pair].price * factor).toLocaleString("id-ID", { maximumFractionDigits: 4 })} · ${qty}`;
+    return li;
+  };
+  const bids = document.querySelector("#fut-bids"), asks = document.querySelector("#fut-asks");
+  if (bids && asks) {
+    bids.replaceChildren(mkBook(0.9995, "1.20"), mkBook(0.999, "0.80"), mkBook(0.9985, "2.50"), mkBook(0.998, "1.60"));
+    asks.replaceChildren(mkBook(1.0005, "1.10"), mkBook(1.001, "0.90"), mkBook(1.0015, "2.20"), mkBook(1.002, "1.40"));
+  }
   document.querySelector("#fut-quote").textContent =
-    `${ASSETS[pair].symbol}/USDT harga pasar $${ASSETS[pair].price.toLocaleString("id-ID", {maximumFractionDigits: 4})} · leverage ${lev}x · margin ${Number.isFinite(margin) ? margin : 0} USDT testnet · saldo ${fmt(sim.usdt)} USDT testnet`;
+    `${ASSETS[pair].symbol}/USDT harga pasar nyata $${ASSETS[pair].price.toLocaleString("id-ID", {maximumFractionDigits: 4})} · leverage ${lev}x · margin ${Number.isFinite(margin) ? margin : 0} USDT testnet · saldo ${fmt(sim.usdt)} USDT testnet · estimasi likuidasi long $${liquidationPrice("long", ASSETS[pair].price, lev).toLocaleString("id-ID", {maximumFractionDigits: 4})} / short $${liquidationPrice("short", ASSETS[pair].price, lev).toLocaleString("id-ID", {maximumFractionDigits: 4})} (testnet)`;
   if (!sim.futures.length) {
     const li = document.createElement("li");
     li.textContent = "Tidak ada posisi futures testnet terbuka.";
@@ -313,7 +366,7 @@ function renderFutures() {
   list.replaceChildren(...sim.futures.map((pos, index) => {
     const li = document.createElement("li");
     const pnl = futPnl(pos);
-    li.textContent = `${pos.side === "long" ? "Long" : "Short"} ${ASSETS[pos.asset].symbol}/USDT ${pos.lev}x · margin ${fmt(pos.margin)} USDT testnet · entry $${pos.entry.toLocaleString("id-ID", {maximumFractionDigits: 4})} · PnL testnet ${pnl >= 0 ? "+" : ""}${fmt(pnl)} USDT `;
+    li.textContent = `${pos.side === "long" ? "Long" : "Short"} ${ASSETS[pos.asset].symbol}/USDT ${pos.lev}x · margin ${fmt(pos.margin)} USDT testnet · entry $${pos.entry.toLocaleString("id-ID", {maximumFractionDigits: 4})} · PnL testnet ${pnl >= 0 ? "+" : ""}${fmt(pnl)} USDT · likuidasi ≈ $${liquidationPrice(pos.side, pos.entry, pos.lev).toLocaleString("id-ID", {maximumFractionDigits: 4})} `;
     const close = document.createElement("button");
     close.type = "button"; close.className = "secondary small-btn"; close.textContent = "Tutup posisi testnet";
     close.addEventListener("click", () => {
@@ -642,7 +695,7 @@ async function loadCandles() {
       const res = await fetch(`/api/candles?symbol=${ASSETS[key].symbol}`);
       const data = await res.json();
       const closes = (data.candles || []).map((c) => c.c).filter((n) => Number.isFinite(n) && n > 0);
-      if (closes.length >= 2) ASSETS[key].spark = closes;
+      if (closes.length >= 2) { ASSETS[key].spark = closes; ASSETS[key].candles = data.candles; }
       if (data.stale) anyStale = true;
     } catch { anyStale = true; }
   }));
@@ -668,3 +721,4 @@ document.querySelectorAll("[data-trading-mode]").forEach((btn) => {
 render();
 loadRealPrices();
 loadCandles();
+setInterval(() => { loadRealPrices(); loadCandles(); }, 60000);

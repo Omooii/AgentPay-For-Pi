@@ -37,7 +37,8 @@
 
     <div class="tab-panel" data-panel="beranda">
       <section class="balance-card" aria-label="Saldo testnet">
-        <p class="label label-icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-wallet"></use></svg>Dompet testnet (testnet)</p>
+        <p class="label label-icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-wallet"></use></svg>Rekening AgentPay testnet</p>
+        <p class="account-name" id="account-name">AgentPay Wallet · Testnet</p>
         <p class="balance">$<span id="balance-total">0.00</span> <small>USD testnet</small></p>
         <p class="sub"><strong id="balance-testpi">100.00</strong> Test Pi · <strong id="balance-sim">0.00 SIM</strong> · Stake: <strong id="balance-staked">0.00 Test Pi</strong></p>
         <p class="warn">Saldo testnet, bukan dana asli/mainnet. Harga koin adalah harga pasar nyata sebagai referensi; poin tidak dijanjikan bisa ditukar Pi.</p>
@@ -46,6 +47,11 @@
       <section class="promo" aria-label="Promo testnet">
         <div><h2>3 pembelian Test Pi pertama bebas biaya testnet</h2><p>Promo contoh testnet testnet, bukan penawaran asli.</p></div>
         <span class="promo-badge">0 fees<br><small>testnet</small></span>
+      </section>
+      <section aria-label="Sedang berlangsung" class="live-now">
+        <h2>Sedang berlangsung</h2>
+        <p id="live-headline" class="live-headline">Memuat pergerakan pasar nyata…</p>
+        <div id="live-chips" class="live-chips"></div>
       </section>
       <section aria-label="Ringkasan pasar testnet">
         <h2 class="h-icon"><svg class="icon icon-h" aria-hidden="true" focusable="false"><use href="#icon-chart"></use></svg>Pergerakan pasar nyata</h2>
@@ -165,11 +171,16 @@
             <option value="sol">SOL/USDT</option><option value="xrp">XRP/USDT</option>
           </select>
         </label>
-        <label>Leverage testnet
-          <select id="fut-lev"><option>2</option><option>5</option><option selected>10</option><option>20</option></select>
+        <label>Leverage testnet: <strong id="fut-lev-label">10x</strong>
+          <input id="fut-lev" type="range" min="1" max="20" step="1" value="10">
         </label>
       </div>
       <label>Margin (USDT testnet) <input id="fut-margin" type="number" min="0" step="any" value="10"></label>
+      <canvas id="fut-chart" class="price-chart fut-chart" width="560" height="160" role="img" aria-label="Grafik candle nyata pair futures testnet"></canvas>
+      <div class="orderbook fut-orderbook">
+        <div><h4>Bid (contoh dari harga real)</h4><ul id="fut-bids"></ul></div>
+        <div><h4>Ask (contoh dari harga real)</h4><ul id="fut-asks"></ul></div>
+      </div>
       <p id="fut-quote" class="status" role="status"></p>
       <div class="two-col">
         <button id="fut-long" type="button">Long testnet</button>
