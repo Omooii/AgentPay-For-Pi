@@ -202,13 +202,6 @@ button.logo-circle { padding: 0; font-size: 22px; font-weight: 800; }
 #scan-video{width:100%;max-height:320px;background:#000;border-radius:12px}
 
 /* Asisten AI pemandu lokal (7 Des 2026) */
-.assistant-cta{display:flex;align-items:center;gap:12px;width:100%;margin:12px 0 4px;padding:14px 16px;border-radius:18px;background:linear-gradient(135deg,#7c3aed,#0e7490);color:#fff;text-align:left;border:1px solid #a78bfa;box-shadow:0 8px 24px #0007}
-.assistant-cta-icon{width:48px;height:48px;flex:none;display:grid;place-items:center;border-radius:50%;background:#f5b942;color:#171321}
-.assistant-cta-icon .icon{width:28px;height:28px}
-.assistant-cta-text{flex:1;display:grid;gap:2px}
-.assistant-cta-text strong{font-size:17px}
-.assistant-cta-text small{color:#ede9fe;font-size:13px;font-weight:600;line-height:1.35}
-.assistant-cta-arrow{font-size:28px;font-weight:800}
 .assistant-fab{position:fixed;right:16px;bottom:100px;z-index:25;display:flex;align-items:center;gap:8px;padding:13px 18px;border-radius:999px;background:linear-gradient(135deg,#7c3aed,#0e7490);color:#fff;border:1px solid #a78bfa;box-shadow:0 10px 28px #000a;font-size:15px}
 .assistant-backdrop{position:fixed;inset:0;background:#000a;z-index:40;display:flex;align-items:flex-end;justify-content:center}
 .assistant-backdrop[hidden]{display:none}
@@ -236,3 +229,24 @@ button.logo-circle { padding: 0; font-size: 22px; font-weight: 800; }
 @media (max-width:480px){.assistant-fab{bottom:96px;right:12px;padding:12px 15px}.assistant-sheet{max-height:92dvh}}
 
 .earn-options{display:grid;gap:8px;margin:12px 0}.earn-option{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:#1d1730;border:1px solid #453a63;border-radius:14px;padding:10px 14px;color:inherit;font:inherit;cursor:pointer}.earn-option.active{border-color:#f5c542}.earn-option>div{flex:1;min-width:0}.earn-option small{display:block;color:#cfc6e8;margin-top:2px}.earn-apy{color:#f5c542;font-weight:700;white-space:nowrap}
+
+/* Perbaikan overlap mobile dari screenshot Tatang (7 Des 2026):
+   banner Asisten AI atas dihapus (sisakan tombol melayang), konten bawah
+   tidak tertutup bottom-nav/FAB, teks saldo tidak terpotong kanan. */
+html, body { overflow-x: hidden; }
+body { padding-bottom: calc(220px + env(safe-area-inset-bottom)); }
+main { padding-bottom: 28px; }
+footer { padding-bottom: 28px; }
+.topbar { min-width: 0; }
+.search-box { min-width: 0; }
+.search-box input { min-width: 0; width: 100%; }
+.balance-card .warn, .balance-card .sub { max-width: 100%; overflow-wrap: break-word; }
+.action-grid { padding-bottom: 10px; }
+.two-col { margin-top: 12px; }
+.two-col button { width: 100%; margin-left: 0; }
+.bottom-nav { left: 0; right: 0; margin-inline: auto; transform: none; bottom: calc(24px + env(safe-area-inset-bottom)); z-index: 28; display: grid; visibility: visible; opacity: 1; pointer-events: auto; }
+.assistant-fab { bottom: calc(112px + env(safe-area-inset-bottom)); right: 12px; padding: 10px 14px; font-size: 14px; z-index: 25; }
+@media (max-width: 480px) {
+  body { padding-bottom: calc(216px + env(safe-area-inset-bottom)); }
+  .assistant-fab { bottom: calc(112px + env(safe-area-inset-bottom)); right: 12px; padding: 10px 13px; font-size: 13px; }
+}

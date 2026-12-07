@@ -6,6 +6,6 @@
   "description": "AgentPay Wallet Pi edition \u2014 Staging/Testnet prototype: Pi login, real market prices/candles, Swap/Futures/Pay/Dompet testnet. Payments not enabled, not real funds.",
   "license": "MIT",
   "scripts": {
-    "test": "node --test tests/pages-functions.test.js tests/assistant.test.js tests/earn.test.js worker/test/worker.test.js"
+    "test": "node --test tests/pages-functions.test.js tests/assistant.test.js tests/earn.test.js tests/layout.test.js worker/test/worker.test.js"
   }
 }
