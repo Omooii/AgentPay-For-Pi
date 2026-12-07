@@ -2,6 +2,7 @@
 // Run from ~/workspace/hackathons/pi-next:
 //   node --test worker/test/worker.test.js
 import { test, beforeEach } from "node:test";
+import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 
 import worker, { __resetSeenNonces } from "../src/index.js";
@@ -45,7 +46,7 @@ function invoice(overrides = {}) {
     amount: "1.5",
     limit: "2",
     expires_at: Math.floor(Date.now() / 1000) + 300,
-    nonce: crypto.randomUUID(),
+    nonce: randomUUID(),
     ...overrides,
   };
 }

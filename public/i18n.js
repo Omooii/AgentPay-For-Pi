@@ -7,7 +7,7 @@
   const ROWS = [
     ["Cari aset testnet", "Search simulated assets", "搜索模拟资产", "シミュレーション資産を検索"],
     ["Login Pi", "Pi Login", "Pi 登录", "Pi ログイン"],
-    ["AgentPay Wallet · Edisi Pi · Staging · Testnet · Testnet", "AgentPay Wallet · Pi Edition · Staging · Testnet · Simulation", "AgentPay Wallet · Pi 版 · Staging · 测试网 · 模拟", "AgentPay Wallet · Pi版 · Staging · テストネット · シミュレーション"],
+    ["AgentPay Wallet · Edisi Pi · Staging · Testnet", "AgentPay Wallet · Pi Edition · Staging · Testnet · Simulation", "AgentPay Wallet · Pi 版 · Staging · 测试网 · 模拟", "AgentPay Wallet · Pi版 · Staging · テストネット · シミュレーション"],
     ["Belum login. Buka di Pi Browser lalu tekan Login Pi.", "Not logged in. Open in Pi Browser and tap Pi Login.", "尚未登录。在 Pi Browser 中打开并点击 Pi 登录。", "未ログインです。Pi Browserで開いてPiログインを押してください。"],
     ["Dompet testnet (testnet)", "Simulated wallet (testnet)", "模拟钱包（测试网）", "シミュレーションウォレット（テストネット）"],
     ["USD testnet", "simulated USD", "模拟 USD", "シミュレーションUSD"],
