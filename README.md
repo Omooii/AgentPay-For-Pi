@@ -79,6 +79,15 @@ Edisi ini adalah **Edisi Pi — Staging/Testnet** untuk Pi Network.
 - **Alamat deposit hanya testnet** — keterangan ini tampil di panel
   Deposit, Terima koin, dan Kartu/Virtual Account Pi: jangan kirim
   aset asli.
+- **Asisten AI pemandu** — tombol menonjol + tombol melayang membuka
+  panel chat pemandu **lokal berbasis aturan** (`public/assistant.js`)
+  dalam bahasa Indonesia sederhana untuk pemula: menjelaskan
+  Beranda/Pasar/Trading (Swap–Futures)/Pay/Dompet/Earn/Deposit/NFT,
+  cara login Pi, saldo testnet, dan harga koin dari data harga yang
+  sudah dimuat aplikasi, lengkap dengan pertanyaan cepat dan tombol
+  buka menu terkait. **Bukan AI eksternal/live**: tanpa API key, tanpa
+  biaya, pertanyaan tidak dikirim ke server mana pun, dan selalu
+  mengingatkan testnet bukan uang asli — jangan kirim aset asli.
 - Bahasa antarmuka: Indonesia (default), English, 中文, 日本語.
 
 ## Status live
@@ -91,7 +100,8 @@ Edisi ini adalah **Edisi Pi — Staging/Testnet** untuk Pi Network.
 
 ## Arsitektur
 
-- `public/` — frontend statis: `index.html`, `app.js`, `i18n.js`,
+- `public/` — frontend statis: `index.html`, `app.js`, `assistant.js`
+  (Asisten AI pemandu lokal rule-based), `i18n.js`,
   `styles.css`, `privacy.html`, `terms.html`, `_headers` (CSP dan
   header keamanan Cloudflare Pages), `validation-key.txt` (verifikasi
   domain Pi Developers).

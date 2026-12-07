@@ -1088,3 +1088,7 @@ document.querySelector("#set-route")?.addEventListener("change",e=>{settings.rou
 renderSettings();
 renderSocial();
 renderNotifications();
+
+// Data untuk Asisten AI pemandu lokal (assistant.js): harga yang sudah
+// dimuat + navigasi menu. Tidak ada data yang dikirim keluar perangkat.
+window.AgentPayData = { assets: ASSETS, getSim: () => sim, showTab, showTradingMode, showLainnyaMode };

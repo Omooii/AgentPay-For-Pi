@@ -25,6 +25,7 @@
     <symbol id="icon-scan" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16"/></symbol>
     <symbol id="icon-grid" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></symbol>
     <symbol id="icon-more" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></symbol>
+    <symbol id="icon-bot" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 8V4M8.5 4h7"/><circle cx="9" cy="13.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="15" cy="13.5" r="1.1" fill="currentColor" stroke="none"/><path d="M9.5 16.5h5"/></symbol>
   </svg>
   <main>
     <header class="topbar">
@@ -34,6 +35,11 @@
     </header>
     <p class="badge">AgentPay Wallet · Edisi Pi · Staging · Testnet</p>
     <p id="auth-status" class="status" role="status">Belum login. Buka di Pi Browser lalu tekan Login Pi.</p>
+    <button id="assistant-open" type="button" class="assistant-cta" data-assistant-open aria-haspopup="dialog" aria-expanded="false">
+      <span class="assistant-cta-icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-bot"></use></svg></span>
+      <span class="assistant-cta-text"><strong>Asisten AI — pemandu belajar</strong><small>Bingung? Tanya dengan bahasa sederhana, dijawab langsung di perangkat ini.</small></span>
+      <span class="assistant-cta-arrow" aria-hidden="true">›</span>
+    </button>
 
     <div id="profile-drawer" class="drawer-backdrop" hidden>
       <aside class="drawer" role="dialog" aria-modal="true" aria-label="Profil AgentPay">
@@ -490,6 +496,30 @@
       </section>
     </div>
   </main>
+  <button id="assistant-fab" type="button" class="assistant-fab" data-assistant-open aria-haspopup="dialog" aria-expanded="false">
+    <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-bot"></use></svg>Asisten AI
+  </button>
+  <div id="assistant-panel" class="assistant-backdrop" hidden>
+    <section class="assistant-sheet" role="dialog" aria-modal="true" aria-label="Asisten AI pemandu AgentPay Wallet">
+      <div class="assistant-head">
+        <span class="assistant-avatar"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-bot"></use></svg></span>
+        <div class="assistant-head-text">
+          <h2>Asisten AI pemandu</h2>
+          <p>Pemandu lokal di perangkat ini — bukan AI eksternal, tanpa biaya. Testnet, bukan uang asli.</p>
+        </div>
+        <button id="assistant-close" type="button" class="assistant-close" aria-label="Tutup Asisten AI">×</button>
+      </div>
+      <div id="assistant-messages" class="assistant-messages" aria-live="polite"></div>
+      <div id="assistant-quick" class="assistant-quick" aria-label="Pertanyaan cepat"></div>
+      <div class="assistant-input-row">
+        <label class="assistant-input-label">Tanya pemandu
+          <input id="assistant-input" type="text" placeholder="Contoh: Swap itu apa?" autocomplete="off" maxlength="300">
+        </label>
+        <button id="assistant-send" type="button">Kirim</button>
+      </div>
+      <p class="warn assistant-note">Jangan bagikan seed phrase, password, atau data kartu asli. Jangan kirim aset asli ke alamat testnet.</p>
+    </section>
+  </div>
   <footer>
     <p>AgentPay Wallet (Edisi Pi) — Staging/Testnet, testnet dan hiburan.</p>
     <p><a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms of Service</a></p>
@@ -502,6 +532,7 @@
     <button type="button" data-tab="dompet"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-wallet"></use></svg>Dompet</button>
   </nav>
   <script src="/app.js"></script>
+  <script src="/assistant.js"></script>
   <script src="/i18n.js"></script>
 </body>
 </html>
