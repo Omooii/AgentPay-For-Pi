@@ -56,7 +56,10 @@ Edisi ini adalah **Edisi Pi — Staging/Testnet** untuk Pi Network.
   SOL → Solana Devnet, XRP → XRP Testnet, ZEC → Zcash Testnet,
   BNB → BNB Testnet). Alamat terima adalah alamat testnet contoh;
   kirim dieksekusi lokal testnet dan tercatat di Riwayat.
-- **Lainnya** — Earn (stake Test Pi testnet, reward poin testnet),
+- **Lainnya** — Earn (stake USDT, Pi/Test Pi, BTC, ETH, Solana/SOL
+  testnet; APY contoh testnet USDT 8,00%, Test Pi 12,00%, BTC 3,00%,
+  ETH 5,00%, SOL 7,00% — bukan janji hasil uang asli; APY tampil di
+  pilihan, hasil stake, dan Riwayat),
   Deposit & withdraw testnet lokal, NFT testnet (mint dan koleksi
   lokal, bukan NFT asli/bernilai), dan Riwayat.
 - **Login Pi** — Pi SDK scope hanya `username`; access token

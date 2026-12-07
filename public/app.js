@@ -182,7 +182,7 @@ const ASSETS = {
   eth: { name: "Ethereum ETH (testnet)", symbol: "ETH", icon: "Ξ", price: 3000, change24h: 3.1, spark: [], initial: 0.02 },
   zec: { name: "Zcash ZEC (testnet)", symbol: "ZEC", icon: "Z", price: 420, change24h: 4.2, spark: [], initial: 0 },
   bnb: { name: "BNB (testnet)", symbol: "BNB", icon: "B", price: 850, change24h: -2.1, spark: [], initial: 0 },
-  sol: { name: "Solana SOL (testnet)", symbol: "SOL", icon: "◎", price: 180, change24h: 1.7, spark: [], initial: 0 },
+  sol: { name: "Solana SOL (testnet)", symbol: "SOL", icon: "◎", price: 180, change24h: 1.7, spark: [], initial: 1 },
   xrp: { name: "XRP (testnet)", symbol: "XRP", icon: "X", price: 2.2, change24h: -0.9, spark: [], initial: 0 },
   sim: { name: "SIM (token testnet)", symbol: "SIM", icon: "S", price: 0.05, change24h: 5.6, spark: [], initial: 0 },
 };
@@ -192,7 +192,7 @@ let sim = loadSim();
 
 function defaultSim() {
   return {
-    testPi: 100, usdc: 50, usdt: 50, btc: 0.001, eth: 0.02, zec: 0, bnb: 0, sol: 0, xrp: 0, sim: 0, staked: 0,
+    testPi: 100, usdc: 50, usdt: 50, btc: 0.001, eth: 0.02, zec: 0, bnb: 0, sol: 1, xrp: 0, sim: 0, staked: 0, stakes: { usdt: 0, testPi: 0, btc: 0, eth: 0, sol: 0 },
     favorites: [], orders: [], futures: [], swapLimits: [], nfts: [], history: ["Saldo awal testnet 100 Test Pi"],
   };
 }
@@ -205,6 +205,12 @@ function loadSim() {
         if (Number.isFinite(raw[key])) base[key] = raw[key];
       }
       if (Number.isFinite(raw.staked)) base.staked = raw.staked;
+      if (raw.stakes && typeof raw.stakes === "object") {
+        for (const key of Object.keys(base.stakes)) if (Number.isFinite(raw.stakes[key]) && raw.stakes[key] >= 0) base.stakes[key] = raw.stakes[key];
+      }
+      // Migrasi stake Test Pi lama ke stakes.testPi; sim.staked tetap cermin untuk ringkasan lama.
+      if (base.stakes.testPi <= 0 && base.staked > 0) base.stakes.testPi = base.staked;
+      base.staked = base.stakes.testPi;
       if (Array.isArray(raw.history)) base.history = raw.history.filter((x) => typeof x === "string");
       if (Array.isArray(raw.favorites)) base.favorites = raw.favorites.filter((x) => x in ASSETS);
       if (Array.isArray(raw.futures)) base.futures = raw.futures.filter((o) => o && o.asset in ASSETS && Number.isFinite(o.margin) && Number.isFinite(o.entry) && Number.isFinite(o.lev));
@@ -219,6 +225,10 @@ function loadSim() {
 function saveSim() { localStorage.setItem(SIM_KEY, JSON.stringify(sim)); }
 function fmt(n) { return n.toFixed(2); }
 function fmtAsset(n) { return n >= 1 ? n.toFixed(2) : n.toFixed(6).replace(/0+$/, "").replace(/\.$/, ".0"); }
+function earnOptions() { return (window.AgentPayEarn && window.AgentPayEarn.EARN_OPTIONS) || []; }
+function stakedAmount(key) { return (sim.stakes && Number.isFinite(sim.stakes[key])) ? sim.stakes[key] : (key === "testPi" ? sim.staked || 0 : 0); }
+function stakedUsd() { return earnOptions().reduce((sum, o) => sum + stakedAmount(o.asset) * ASSETS[o.asset].price, 0); }
+function syncStaked() { if (!sim.stakes) sim.stakes = { usdt: 0, testPi: sim.staked || 0, btc: 0, eth: 0, sol: 0 }; sim.staked = sim.stakes.testPi || 0; }
 function drawSpark(canvas, data, up) {
   const ctx = canvas.getContext("2d");
   if (!Array.isArray(data) || data.length < 2) {
@@ -410,7 +420,7 @@ function renderOwned() {
   if (!box) return;
   const rows = Object.entries(ASSETS).map(([key, asset]) => ({ key, asset, amount: sim[key] || 0, usd: (sim[key] || 0) * asset.price }))
     .sort((a, b) => b.usd - a.usd);
-  const total = rows.reduce((sum, r) => sum + r.usd, 0) + sim.staked * ASSETS.testPi.price;
+  const total = rows.reduce((sum, r) => sum + r.usd, 0) + stakedUsd();
   document.querySelector("#owned-total").textContent = total.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const weighted = total > 0 ? rows.reduce((sum, r) => sum + r.usd * r.asset.change24h, 0) / total : 0;
   const changeEl = document.querySelector("#owned-change");
@@ -435,25 +445,25 @@ function renderOwned() {
     bal.append(amt, val);
     row.append(icon, main, bal);
     return row;
-  }), (() => {
+  }), ...earnOptions().filter((o) => stakedAmount(o.asset) > 0).map((o) => {
     const row = document.createElement("div"); row.className = "owned-row";
     const main = document.createElement("div");
-    const title = document.createElement("strong"); title.textContent = "Stake Test Pi";
-    const price = document.createElement("small"); price.textContent = "Terkunci di Earn testnet";
+    const title = document.createElement("strong"); title.textContent = `Stake ${o.symbol}`;
+    const price = document.createElement("small");
+    price.textContent = `Terkunci di Earn testnet · APY contoh testnet ${window.AgentPayEarn.formatApy(o.apy)}`;
     main.append(title, price);
     const bal = document.createElement("div"); bal.className = "owned-balance";
-    const amt = document.createElement("strong"); amt.textContent = `${fmtAsset(sim.staked)} Test Pi`;
-    const val = document.createElement("small"); val.textContent = `≈ $${(sim.staked * ASSETS.testPi.price).toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    const amt = document.createElement("strong"); amt.textContent = `${fmtAsset(stakedAmount(o.asset))} ${o.symbol}`;
+    const val = document.createElement("small"); val.textContent = `≈ $${(stakedAmount(o.asset) * ASSETS[o.asset].price).toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     bal.append(amt, val); row.append(main, bal); return row;
-  })());
+  }));
 }
 function render() {
   document.querySelector("#balance-testpi").textContent = fmt(sim.testPi);
   const va = document.querySelector("#va-balance"); if (va) va.textContent = fmt(sim.testPi);
   document.querySelector("#balance-sim").textContent = `${fmt(sim.sim)} SIM`;
-  document.querySelector("#balance-staked").textContent = `${fmt(sim.staked)} Test Pi`;
-  const totalUsd = Object.entries(ASSETS).reduce((sum, [key, asset]) => sum + sim[key] * asset.price, 0)
-    + sim.staked * ASSETS.testPi.price;
+  document.querySelector("#balance-staked").textContent = earnOptions().filter((o) => stakedAmount(o.asset) > 0).map((o) => `${fmtAsset(stakedAmount(o.asset))} ${o.symbol}`).join(" + ") || "0";
+  const totalUsd = Object.entries(ASSETS).reduce((sum, [key, asset]) => sum + sim[key] * asset.price, 0) + stakedUsd();
   document.querySelector("#balance-total").textContent = totalUsd.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const chart = document.querySelector("#price-chart");
   if (chart) drawSpark(chart, ASSETS.btc.spark, ASSETS.btc.change24h >= 0);
@@ -685,11 +695,38 @@ function tradeQuote() {
   return { asset, side, type, amount, limit, price, testPiValue: amount * price / ASSETS.testPi.price };
 }
 function stakeQuote() {
+  const asset = document.querySelector("#stake-asset").value;
   const amount = Number(document.querySelector("#stake-amount").value);
   const days = Number(document.querySelector("#stake-days").value);
-  if (!Number.isFinite(amount) || amount <= 0) return null;
-  const perDay = days === 7 ? 1 : days === 30 ? 1.5 : 2;
-  return { amount, days, points: amount * days * perDay };
+  return window.AgentPayEarn ? window.AgentPayEarn.stakeQuote(asset, amount, days) : null;
+}
+function renderEarnOptions() {
+  const box = document.querySelector("#earn-options");
+  if (!box || !window.AgentPayEarn) return;
+  const selected = document.querySelector("#stake-asset").value;
+  box.replaceChildren(...earnOptions().map((o) => {
+    const btn = document.createElement("button");
+    btn.type = "button"; btn.className = "earn-option" + (o.asset === selected ? " active" : "");
+    btn.setAttribute("aria-pressed", String(o.asset === selected));
+    const icon = document.createElement("span");
+    icon.className = `asset-icon asset-${o.asset}`; icon.textContent = ASSETS[o.asset].icon; icon.setAttribute("aria-hidden", "true");
+    const main = document.createElement("div");
+    const title = document.createElement("strong"); title.textContent = o.label;
+    const detail = document.createElement("small");
+    detail.textContent = `Saldo ${fmtAsset(sim[o.asset] || 0)} ${o.symbol} · ter-stake ${fmtAsset(stakedAmount(o.asset))} ${o.symbol} testnet`;
+    main.append(title, detail);
+    const apy = document.createElement("span"); apy.className = "earn-apy";
+    apy.textContent = `APY contoh testnet ${window.AgentPayEarn.formatApy(o.apy)}`;
+    btn.append(icon, main, apy);
+    btn.addEventListener("click", () => { document.querySelector("#stake-asset").value = o.asset; updateQuotes(); });
+    return btn;
+  }));
+  const option = window.AgentPayEarn.optionFor(selected);
+  if (option) {
+    document.querySelector("#stake-amount-label").textContent = `Jumlah ${option.symbol} testnet`;
+    document.querySelector("#stake-balance").textContent =
+      `${option.label}: saldo ${fmtAsset(sim[selected] || 0)} ${option.symbol} · ter-stake ${fmtAsset(stakedAmount(selected))} ${option.symbol} · APY contoh testnet ${window.AgentPayEarn.formatApy(option.apy)} (bukan janji hasil uang asli).`;
+  }
 }
 let swapMode = "swap";
 function updateSwapUi() {
@@ -737,12 +774,13 @@ function updateQuotes() {
   document.querySelector("#trade-quote").textContent = t
     ? `${t.side === "buy" ? "Beli" : "Jual"} ${fmtAsset(t.amount)} ${ASSETS[t.asset].symbol} testnet, nilai sekitar ${fmt(t.testPiValue)} Test Pi testnet${t.type === "limit" ? ` pada harga limit $${t.limit.toLocaleString("id-ID")}` : " pada harga pasar nyata"}. Bukan pasar asli.`
     : "Masukkan jumlah order testnet.";
+  renderEarnOptions();
   const s = stakeQuote();
   document.querySelector("#stake-quote").textContent = s
-    ? `Estimasi ${fmt(s.points)} poin testnet untuk ${s.days} hari. Poin tidak dijanjikan bisa ditukar Pi.`
+    ? `Stake ${fmtAsset(s.amount)} ${s.symbol} testnet selama ${s.days} hari · APY contoh testnet ${window.AgentPayEarn.formatApy(s.apy)} · estimasi reward ${fmtAsset(s.reward)} ${s.symbol} testnet. APY contoh testnet, bukan janji hasil uang asli.`
     : "Masukkan jumlah stake testnet.";
 }
-["#fut-pair", "#fut-lev", "#fut-margin", "#swap-amount", "#swap-from", "#swap-to", "#swap-limit-price", "#buy-amount", "#buy-currency", "#buy-method", "#trade-asset", "#trade-side", "#trade-type", "#trade-amount", "#trade-limit", "#stake-amount", "#stake-days"].forEach((sel) => {
+["#fut-pair", "#fut-lev", "#fut-margin", "#swap-amount", "#swap-from", "#swap-to", "#swap-limit-price", "#buy-amount", "#buy-currency", "#buy-method", "#trade-asset", "#trade-side", "#trade-type", "#trade-amount", "#trade-limit", "#stake-asset", "#stake-amount", "#stake-days"].forEach((sel) => {
   document.querySelector(sel).addEventListener("input", updateQuotes);
   document.querySelector(sel).addEventListener("change", updateQuotes);
 });
@@ -826,14 +864,28 @@ document.querySelector("#stake-run").addEventListener("click", () => {
     : "Masukkan jumlah order testnet.";
   const s = stakeQuote();
   if (!s) return;
-  if (s.amount > sim.testPi) { addHistory("Stake testnet gagal: saldo Test Pi testnet tidak cukup"); return; }
-  sim.testPi -= s.amount; sim.staked += s.amount;
-  addHistory(`Stake testnet ${fmt(s.amount)} Test Pi selama ${s.days} hari (estimasi ${fmt(s.points)} poin testnet)`);
+  const result = document.querySelector("#stake-result");
+  if (s.amount > (sim[s.asset] || 0)) {
+    result.textContent = `Stake gagal: saldo ${s.symbol} testnet tidak cukup. APY contoh testnet ${window.AgentPayEarn.formatApy(s.apy)}.`;
+    addHistory(`Stake testnet gagal: saldo ${s.symbol} testnet tidak cukup (APY contoh testnet ${window.AgentPayEarn.formatApy(s.apy)})`);
+    return;
+  }
+  syncStaked();
+  sim[s.asset] -= s.amount; sim.stakes[s.asset] += s.amount; syncStaked();
+  result.textContent = `Stake berhasil: ${fmtAsset(s.amount)} ${s.symbol} testnet selama ${s.days} hari · APY contoh testnet ${window.AgentPayEarn.formatApy(s.apy)} · estimasi reward ${fmtAsset(s.reward)} ${s.symbol} testnet. Bukan janji hasil uang asli.`;
+  addHistory(`Stake berhasil ${fmtAsset(s.amount)} ${s.symbol} testnet selama ${s.days} hari · APY contoh testnet ${window.AgentPayEarn.formatApy(s.apy)} · estimasi reward ${fmtAsset(s.reward)} ${s.symbol} testnet`);
 });
 document.querySelector("#stake-release").addEventListener("click", () => {
-  if (sim.staked <= 0) return;
-  addHistory(`Lepas stake testnet ${fmt(sim.staked)} Test Pi kembali ke saldo testnet`);
-  sim.testPi += sim.staked; sim.staked = 0; saveSim(); render();
+  const asset = document.querySelector("#stake-asset").value;
+  const option = window.AgentPayEarn.optionFor(asset);
+  const amount = stakedAmount(asset);
+  if (!option || amount <= 0) return;
+  syncStaked();
+  sim[asset] += amount; sim.stakes[asset] = 0; syncStaked();
+  document.querySelector("#stake-result").textContent =
+    `Stake dilepas: ${fmtAsset(amount)} ${option.symbol} testnet kembali ke saldo · APY contoh testnet ${window.AgentPayEarn.formatApy(option.apy)}.`;
+  addHistory(`Lepas stake testnet ${fmtAsset(amount)} ${option.symbol} kembali ke saldo testnet · APY contoh testnet ${window.AgentPayEarn.formatApy(option.apy)}`);
+  saveSim(); render(); updateQuotes();
 });
 document.querySelector("#reset-sim").addEventListener("click", () => {
   sim = defaultSim();

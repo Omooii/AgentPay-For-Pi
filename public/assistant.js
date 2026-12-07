@@ -225,14 +225,14 @@
         action: { tab: "pay", label: "Buka Pay" } };
     }
     if ([has(q, ["earn"]), has(q, ["deposit"]), has(q, ["nft"])].filter(Boolean).length >= 2) {
-      return { text: "Ketiganya ada di menu Lainnya. Earn: kunci Test Pi (stake) untuk estimasi poin testnet, poin tidak bernilai uang. " +
+      return { text: "Ketiganya ada di menu Lainnya. Earn: stake USDT, Pi/Test Pi, BTC, ETH, atau Solana/SOL testnet dengan APY contoh testnet (USDT 8,00%, Test Pi 12,00%, BTC 3,00%, ETH 5,00%, SOL 7,00%), bukan janji hasil uang asli. " +
         "Deposit: tambah/kurang saldo testnet lokal untuk latihan — jangan kirim aset asli. " +
         "NFT: koleksi badge contoh testnet lokal, bukan NFT asli dan tidak bisa dijual.",
         action: { tab: "lainnya", lainnyaMode: "earn", label: "Buka Lainnya" } };
     }
     if (has(q, ["earn", "stake", "staking", "reward", "bunga"])) {
-      return { text: "Earn (di menu Lainnya) artinya mengunci Test Pi untuk sementara (stake) dan melihat estimasi reward poin testnet. " +
-        "Poinnya tidak punya nilai uang dan tidak dijanjikan bisa ditukar Pi. Stake bisa dilepas kapan saja di panel yang sama.",
+      return { text: "Earn (di menu Lainnya) artinya mengunci saldo testnet untuk sementara (stake): USDT APY contoh testnet 8,00%, Pi/Test Pi 12,00%, BTC 3,00%, ETH 5,00%, Solana/SOL 7,00%. " +
+        "APY itu hanya contoh testnet untuk belajar, bukan janji hasil uang asli, dan reward testnet tidak dijanjikan bisa ditukar Pi atau uang. Setiap stake berhasil, APY-nya muncul di hasil dan Riwayat. Stake bisa dilepas kapan saja di panel yang sama.",
         action: { tab: "lainnya", lainnyaMode: "earn", label: "Buka Earn" } };
     }
     if (has(q, ["deposit", "withdraw", "tambah dana", "isi saldo"])) {

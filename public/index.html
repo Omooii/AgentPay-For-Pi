@@ -407,16 +407,28 @@
       </section>
       <div id="lainnya-earn-panel"><section id="stake">
       <h2 class="h-icon"><svg class="icon icon-h" aria-hidden="true" focusable="false"><use href="#icon-stake"></use></svg>Earn — Stake testnet</h2>
-      <p>Earn testnet: stake Test Pi, dapat estimasi reward poin testnet, unstake kapan saja. Bukan janji hasil asli; poin tidak punya nilai uang dan tidak dijanjikan bisa ditukar Pi.</p>
-      <label>Jumlah Test Pi testnet <input id="stake-amount" type="number" min="0" step="any" value="5"></label>
+      <p>Earn testnet: pilih USDT, Pi/Test Pi, BTC, ETH, atau Solana/SOL untuk stake saldo testnet lokal. APY yang tampil adalah <strong>APY contoh testnet</strong> untuk belajar, <strong>bukan janji hasil uang asli</strong>. Reward hanya estimasi testnet dan tidak dijanjikan bisa ditukar Pi atau uang.</p>
+      <div id="earn-options" class="earn-options" aria-label="Pilihan stake Earn testnet dan APY contoh"></div>
+      <label>Koin stake testnet
+        <select id="stake-asset">
+          <option value="usdt">USDT (testnet) · APY contoh testnet 8,00%</option>
+          <option value="testPi" selected>Pi / Test Pi (testnet) · APY contoh testnet 12,00%</option>
+          <option value="btc">BTC (testnet) · APY contoh testnet 3,00%</option>
+          <option value="eth">ETH (testnet) · APY contoh testnet 5,00%</option>
+          <option value="sol">Solana / SOL (testnet) · APY contoh testnet 7,00%</option>
+        </select>
+      </label>
+      <p id="stake-balance" class="status" role="status"></p>
+      <label><span id="stake-amount-label">Jumlah Test Pi testnet</span> <input id="stake-amount" type="number" min="0" step="any" value="5"></label>
       <label>Durasi
         <select id="stake-days">
-          <option value="7">7 hari · estimasi 1 poin/hari per Test Pi</option>
-          <option value="30" selected>30 hari · estimasi 1,5 poin/hari per Test Pi</option>
-          <option value="90">90 hari · estimasi 2 poin/hari per Test Pi</option>
+          <option value="7">7 hari</option>
+          <option value="30" selected>30 hari</option>
+          <option value="90">90 hari</option>
         </select>
       </label>
       <p id="stake-quote" class="status" role="status"></p>
+      <p id="stake-result" class="status" role="status"></p>
       <button id="stake-run" type="button">Stake testnet</button>
       <button id="stake-release" type="button" class="secondary">Lepas stake testnet</button>
     </section></div>
@@ -531,6 +543,7 @@
     <button type="button" data-tab="pay"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-pay"></use></svg>Pay</button>
     <button type="button" data-tab="dompet"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-wallet"></use></svg>Dompet</button>
   </nav>
+  <script src="/earn.js"></script>
   <script src="/app.js"></script>
   <script src="/assistant.js"></script>
   <script src="/i18n.js"></script>
