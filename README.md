@@ -6,6 +6,9 @@ Edisi ini adalah **Edisi Pi — Staging/Testnet** untuk Pi Network.
 
 **Demo live:** https://agentpay-for-pi.pages.dev/
 
+**Video demo:** https://youtube.com/shorts/uzjL_9FPeas
+(AgentPay Wallet + Bond Gold, Pi Testnet)
+
 > **Status jujur (7 Desember 2026):** ini prototipe **testnet**.
 > Pembayaran Pi asli **belum aktif** (`payments_enabled: false`).
 > Saldo, posisi, NFT, dan poin di aplikasi adalah saldo testnet lokal
@@ -60,6 +63,22 @@ Edisi ini adalah **Edisi Pi — Staging/Testnet** untuk Pi Network.
   diverifikasi di server ke `https://api.minepi.com/v2/me`, token
   tidak di-log dan tidak disimpan. Sandbox hanya di Pi
   Sandbox/localhost; di frontend ter-deploy sandbox dimatikan.
+- **Profil** — drawer profil setelah login menampilkan username dan
+  **UID Pi**, tombol Beralih dan Salin UID, menu Kelola / Profil saya /
+  Notifikasi / Referral / Favorit Saya / Terakhir digunakan /
+  Pengaturan / Dukungan, serta hubungan sosial media X dan Discord
+  (username tersimpan lokal; setelah disimpan form hilang dan hanya
+  username tampil, belum terhubung resmi).
+- **Notifikasi** — menyala untuk semua koin dan berita pasar dari data
+  harga nyata hari ini (mis. BTC/ETH naik hari ini). Notifikasi dalam
+  aplikasi, bukan push asli.
+- **Pengaturan** — Keamanan dan izin, Buku alamat lokal, Notifikasi,
+  Preferensi (bahasa dan mata uang tampilan), **Node & rute jaringan**
+  (daftar node testnet tiap jaringan dengan status testing contoh
+  lokal dan pilihan rute), dan Tentang. Tanpa ikat akun exchange.
+- **Alamat deposit hanya testnet** — keterangan ini tampil di panel
+  Deposit, Terima koin, dan Kartu/Virtual Account Pi: jangan kirim
+  aset asli.
 - Bahasa antarmuka: Indonesia (default), English, 中文, 日本語.
 
 ## Status live
