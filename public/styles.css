@@ -250,3 +250,19 @@ footer { padding-bottom: 28px; }
   body { padding-bottom: calc(216px + env(safe-area-inset-bottom)); }
   .assistant-fab { bottom: calc(112px + env(safe-area-inset-bottom)); right: 12px; padding: 10px 13px; font-size: 13px; }
 }
+
+/* Arahan Tatang 7 Des 2026: Asisten AI pindah ke menu Lainnya, tombol
+   kecil di kanan tengah/atas area saldo, tidak menutup menu bawah. */
+.assistant-menu { display: flex; align-items: center; gap: 12px; width: 100%; margin: 12px 0 4px; padding: 14px 16px; border-radius: 18px; background: linear-gradient(135deg, #7c3aed, #0e7490); color: #fff; text-align: left; border: 1px solid #a78bfa; }
+.assistant-menu-icon { width: 48px; height: 48px; flex: none; display: grid; place-items: center; border-radius: 50%; background: #f5b942; color: #171321; }
+.assistant-menu-icon .icon { width: 28px; height: 28px; }
+.assistant-menu-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.assistant-menu-text strong { font-size: 17px; }
+.assistant-menu-text small { color: #ede9fe; font-size: 13px; font-weight: 600; line-height: 1.35; }
+.assistant-fab { top: 36dvh; bottom: auto; right: 12px; width: 54px; height: 54px; padding: 0; flex-direction: column; justify-content: center; gap: 0; border-radius: 50%; font-size: 11px; line-height: 1; z-index: 25; }
+.assistant-fab .icon { width: 24px; height: 24px; }
+body { padding-bottom: calc(168px + env(safe-area-inset-bottom)); }
+@media (max-width: 480px) {
+  body { padding-bottom: calc(164px + env(safe-area-inset-bottom)); }
+  .assistant-fab { top: 36dvh; bottom: auto; right: 10px; width: 52px; height: 52px; padding: 0; font-size: 11px; }
+}

@@ -392,6 +392,11 @@
       <section>
         <h2 class="h-icon"><svg class="icon icon-h" aria-hidden="true" focusable="false"><use href="#icon-more"></use></svg>Lainnya testnet</h2>
         <p class="warn">Earn dan Deposit ada di sini, terpisah dari Dompet. Dompet khusus koin dan aset kepemilikan.</p>
+        <button type="button" class="assistant-menu" data-assistant-open aria-haspopup="dialog" aria-expanded="false">
+          <span class="assistant-menu-icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-bot"></use></svg></span>
+          <span class="assistant-menu-text"><strong>Asisten AI — pemandu belajar</strong><small>Bingung? Tanya dengan bahasa sederhana, dijawab langsung di perangkat ini.</small></span>
+          <span aria-hidden="true">›</span>
+        </button>
         <nav class="trading-subtabs lainnya-subtabs" role="tablist" aria-label="Pilih Earn, Deposit, NFT, atau Riwayat testnet">
           <button type="button" id="lainnya-tab-earn" class="trading-subtab active" role="tab" aria-selected="true">Earn</button>
           <button type="button" id="lainnya-tab-deposit" class="trading-subtab" role="tab" aria-selected="false">Deposit</button>
@@ -502,8 +507,8 @@
       </section>
     </div>
   </main>
-  <button id="assistant-fab" type="button" class="assistant-fab" data-assistant-open aria-haspopup="dialog" aria-expanded="false">
-    <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-bot"></use></svg>Asisten AI
+  <button id="assistant-fab" type="button" class="assistant-fab" data-assistant-open aria-haspopup="dialog" aria-expanded="false" aria-label="Buka Asisten AI pemandu" title="Asisten AI">
+    <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-bot"></use></svg><span>AI</span>
   </button>
   <div id="assistant-panel" class="assistant-backdrop" hidden>
     <section class="assistant-sheet" role="dialog" aria-modal="true" aria-label="Asisten AI pemandu AgentPay Wallet">
