@@ -11,6 +11,9 @@ Edisi ini adalah **Edisi Pi — Staging/Testnet** untuk Pi Network.
 
 **Demo mid-term Pi Next (Facebook Reel):**
 https://facebook.com/reel/4514565745477778/
+
+**Demo mid-term Pi Next (YouTube):**
+https://youtube.com/shorts/SmbR5FDCfWc
 (kandidat Mainnet; belum ada saldo aktif/pembayaran Pi aktif)
 
 > **Status jujur (7 Desember 2026):** ini prototipe **testnet**.
