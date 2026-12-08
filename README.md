@@ -9,6 +9,10 @@ Edisi ini adalah **Edisi Pi — Staging/Testnet** untuk Pi Network.
 **Video demo:** https://youtube.com/shorts/uzjL_9FPeas
 (AgentPay Wallet + Bond Gold, Pi Testnet)
 
+**Demo mid-term Pi Next (Facebook Reel):**
+https://facebook.com/reel/4514565745477778/
+(kandidat Mainnet; belum ada saldo aktif/pembayaran Pi aktif)
+
 > **Status jujur (7 Desember 2026):** ini prototipe **testnet**.
 > Pembayaran Pi asli **belum aktif** (`payments_enabled: false`).
 > Saldo, posisi, NFT, dan poin di aplikasi adalah saldo testnet lokal
