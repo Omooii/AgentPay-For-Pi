@@ -197,3 +197,38 @@ or stored.
 - Remaining NO-GO for real payments: app wallet not activated,
   merchant-signed invoices absent, anti-replay not durable, no dedicated
   rate limiting, and no real-merchant payment test.
+
+## PrivCheck supporting demo inside AgentPay (9 Dec 2026)
+
+- Reason: the standalone PrivCheck Vercel deployment repeatedly failed
+  at GitHub clone ("permanent problem cloning the repo") despite the
+  GitHub App repository selection including `Omooii/privcheck-t3`, so
+  the supporting demo was integrated into this already-deployed
+  AgentPay project instead of requiring more phone/dashboard steps.
+  AgentPay remains the product; PrivCheck is a supporting demo.
+- Surface: Lainnya card "PrivCheck — cek dokumen privat" (inside-only,
+  after Pi login) plus `POST /api/privcheck/analyze`. Logic in
+  `api/_privcheck.js` adapted from the standalone PrivCheck
+  redaction/scoring code: best-effort PII/secret redaction,
+  deterministic document/resume scoring, SHA-256 fingerprint of the
+  redacted text. No extra environment variable or secret; the
+  existing `T3N_API_KEY` Terminal 3 backend session is reused only as
+  aggregate `t3Live`/`t3Mode`/`credits` status in the response.
+- Honest limits: analysis runs in the AgentPay server function, NOT
+  inside a Terminal 3 enclave; submitted text is never sent to
+  Terminal 3, never stored, and never logged by this code. Redaction
+  is pattern-based best-effort, not a guarantee, and the UI warns
+  against pasting passphrases/private keys/seed phrases or sensitive
+  originals. No ledger/traction/unique-DID/credit-consumption claim
+  is made from this demo; `payments_enabled` stays `false` and no Pi
+  payment is created.
+- Guards: JSON content type required, 64 KiB body cap, 8,000-char
+  text cap, best-effort 10/minute/IP rate limit per warm instance,
+  result rendered in the browser with `textContent` only (no
+  `innerHTML` of pasted text), aggregate-only Terminal 3 fields
+  (never DID or raw balance). `/health` reports
+  `privcheck: "supporting-demo"`.
+- Tests: suite extended to 24 tests covering inside-only honest
+  card, redaction/no-leak, deterministic hash, input caps, rate
+  limit, method/content-type rejection, and aggregate-only
+  Terminal 3 fields on the endpoint.

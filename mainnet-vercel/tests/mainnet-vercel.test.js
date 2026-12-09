@@ -14,6 +14,14 @@ import {
   __resetTerminal3Cache,
 } from "../api/_terminal3.js";
 import t3StatusHandler from "../api/terminal3/status.js";
+import {
+  analyzePrivCheck,
+  checkPrivCheckRateLimit,
+  redactPii,
+  __resetPrivCheckRateLimit,
+  PRIVCHECK_MAX_CHARS,
+} from "../api/_privcheck.js";
+import privcheckHandler from "../api/privcheck/analyze.js";
 
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const appJs = readFileSync(new URL("../app.js", import.meta.url), "utf8");
@@ -92,6 +100,7 @@ test("health reports mainnet-candidate with payments disabled", async () => {
   assert.equal(body.network, "mainnet-candidate");
   assert.equal(body.payments_enabled, false);
   assert.equal(typeof body.terminal3_configured, "boolean");
+  assert.equal(body.privcheck, "supporting-demo");
 });
 
 test("invoice check approves within limit, blocks over limit and replay", () => {
@@ -402,4 +411,121 @@ test("docs and legal pages reflect verified live honest status", () => {
   assert.match(privacy, /hosted on Vercel/);
   assert.match(privacy, /yahikoshi9@gmail\.com/);
   assert.match(terms, /Terminal 3.*sandbox/);
+});
+
+test("privcheck card is inside-only, honest, payments stay off", () => {
+  assert.ok(!loginSection.includes("PrivCheck"), "no PrivCheck before login");
+  assert.match(inside, /PrivCheck — cek dokumen privat/);
+  assert.match(inside, /Demo pendukung · Pembayaran belum aktif/);
+  assert.match(inside, /tidak disimpan/);
+  assert.match(inside, /tidak dikirim ke Terminal 3/);
+  assert.match(inside, /id="privcheck-text"[^>]*maxlength="8000"/);
+  assert.match(appJs, /fetch\("\/api\/privcheck\/analyze"/);
+  assert.match(appJs, /resultEl\.textContent = lines\.join/);
+  assert.ok(!/privcheck-result[^;]*innerHTML/.test(appJs), "no innerHTML for pasted text");
+  assert.ok(!appJs.includes("T3N_API_KEY"), "secret never in browser code");
+});
+
+test("privcheck redacts PII/secrets, scores, hashes redacted text only", () => {
+  const secret = "sk-" + "a".repeat(24);
+  const [status, body] = analyzePrivCheck({
+    docType: "document",
+    text:
+      "Agreement between client and vendor. Payment invoice due in 14 days. " +
+      "Confidential liability applies. Contact dummy@example.com or 0812-0000-0000. " +
+      "Key " + secret + " and token=abc123secret.",
+  });
+  assert.equal(status, 200);
+  assert.equal(body.ok, true);
+  assert.equal(body.product, "AgentPay");
+  assert.equal(body.stored, false);
+  assert.equal(body.sent_to_terminal3, false);
+  assert.equal(body.payments_enabled, false);
+  assert.ok(body.totalRedacted >= 3);
+  for (const leaked of ["dummy@example.com", "0812-0000-0000", secret, "abc123secret"]) {
+    assert.ok(!body.redactedText.includes(leaked), `redaction leak: ${leaked}`);
+    assert.ok(!JSON.stringify(body).includes(leaked), `response leak: ${leaked}`);
+  }
+  assert.match(body.auditHash, /^[0-9a-f]{64}$/);
+  assert.ok(body.analysis.score >= 0 && body.analysis.score <= 100);
+  assert.equal(body.analysis.docType, "document");
+  // Deterministic: same input, same hash/score.
+  const [, again] = analyzePrivCheck({
+    docType: "document",
+    text:
+      "Agreement between client and vendor. Payment invoice due in 14 days. " +
+      "Confidential liability applies. Contact dummy@example.com or 0812-0000-0000. " +
+      "Key " + secret + " and token=abc123secret.",
+  });
+  assert.equal(again.auditHash, body.auditHash);
+  assert.equal(redactPii("year 2024 only").totalRedacted, 0);
+});
+
+test("privcheck input caps and rate limit fail closed", async () => {
+  assert.equal(analyzePrivCheck({ text: "   " })[0], 400);
+  assert.equal(analyzePrivCheck({})[0], 400);
+  const [tooLongStatus, tooLong] = analyzePrivCheck({
+    text: "x".repeat(PRIVCHECK_MAX_CHARS + 1),
+  });
+  assert.equal(tooLongStatus, 413);
+  assert.equal(tooLong.max_chars, PRIVCHECK_MAX_CHARS);
+  assert.equal(tooLong.payments_enabled, false);
+
+  __resetPrivCheckRateLimit();
+  const now = 1_700_000_000_000;
+  for (let i = 0; i < 10; i += 1) {
+    assert.equal(checkPrivCheckRateLimit("203.0.113.7", now + i), true);
+  }
+  assert.equal(checkPrivCheckRateLimit("203.0.113.7", now + 11), false);
+  assert.equal(checkPrivCheckRateLimit("203.0.113.8", now + 11), true);
+  assert.equal(checkPrivCheckRateLimit("203.0.113.7", now + 61_000), true);
+  __resetPrivCheckRateLimit();
+
+  const get = await privcheckHandler.fetch(
+    new Request("https://example.test/api/privcheck/analyze")
+  );
+  assert.equal(get.status, 405);
+  const form = await privcheckHandler.fetch(new Request(
+    "https://example.test/api/privcheck/analyze",
+    { method: "POST", headers: { "Content-Type": "text/plain" }, body: "{}" }
+  ));
+  assert.equal(form.status, 400);
+  __resetPrivCheckRateLimit();
+});
+
+test("privcheck endpoint adds aggregate terminal3 only, no DID/balance", async () => {
+  __resetPrivCheckRateLimit();
+  __resetTerminal3Cache();
+  const savedKey = process.env.T3N_API_KEY;
+  delete process.env.T3N_API_KEY; // fail-closed path: no SDK load, t3Live false
+  try {
+    const res = await privcheckHandler.fetch(new Request(
+      "https://example.test/api/privcheck/analyze",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-forwarded-for": "203.0.113.9" },
+        body: JSON.stringify({
+          docType: "resume",
+          text: "Experience: built TypeScript project, reduced latency by 35%, skills sql react. Contact dummy@example.com",
+        }),
+      }
+    ));
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.ok, true);
+    assert.equal(body.payments_enabled, false);
+    assert.equal(body.terminal3.t3Live, false);
+    assert.equal(body.terminal3.t3Mode, "belum-aktif");
+    assert.deepEqual(body.terminal3.credits, {
+      status: "not-measured", consumption: "not-claimed",
+    });
+    assert.ok(!JSON.stringify(body).includes("dummy@example.com"));
+    assert.ok(!("t3Did" in body.terminal3));
+    assert.ok(!JSON.stringify(body).includes("did:t3n:"));
+  } finally {
+    if (savedKey === undefined) delete process.env.T3N_API_KEY;
+    else process.env.T3N_API_KEY = savedKey;
+    __resetTerminal3Cache();
+    __resetPrivCheckRateLimit();
+  }
 });

@@ -67,7 +67,9 @@ a{color:var(--accent)}
 .cat-chip,.subtab{width:auto;flex:0 0 auto;min-height:42px;padding:9px 16px;border-radius:999px;background:var(--card2);color:var(--muted);border:1px solid var(--line);font-weight:700}
 .cat-chip.active,.subtab.active{background:var(--accent);color:var(--accent-text);border-color:var(--accent)}
 label{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:14px;margin:10px 0}
-input,select{font:inherit;padding:13px;border-radius:12px;border:1px solid var(--line);background:#120d20;color:var(--text);min-height:50px;width:100%}
+input,select,textarea{font:inherit;padding:13px;border-radius:12px;border:1px solid var(--line);background:#120d20;color:var(--text);min-height:50px;width:100%}
+textarea{resize:vertical;line-height:1.5}
+.privcheck-result{margin:12px 0 0;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--card2);color:var(--text);font:13px/1.6 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;text-align:left}
 .steps{margin:0;padding-left:22px;line-height:1.6;color:var(--muted);display:flex;flex-direction:column;gap:10px}
 .steps strong{color:var(--text)}
 .row{display:flex;gap:10px}

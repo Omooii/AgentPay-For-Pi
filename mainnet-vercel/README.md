@@ -54,6 +54,18 @@ Terminal 3 backend session is live in **sandbox** mode
   If the snapshot fails, the authenticated session stays live and
   `credits.status` is honestly `"unavailable"`. Terminal 3 is
   identity/privacy only — it never enables Pi payments.
+- PrivCheck supporting demo inside AgentPay (Lainnya card +
+  `POST /api/privcheck/analyze`): best-effort PII/secret redaction,
+  deterministic document/resume scoring, and a SHA-256 fingerprint
+  of the redacted text, adapted from the standalone PrivCheck logic
+  after its separate Vercel deployment repeatedly failed at GitHub
+  clone. Analysis runs in the AgentPay server function — text is
+  **not** sent to Terminal 3, **not** processed in a Terminal 3
+  enclave, and never stored or logged; the existing Terminal 3
+  session is reported only as aggregate live/mode/credits status.
+  Guards: JSON content type, 64 KiB body cap, 8,000-char text cap,
+  best-effort 10/minute/IP rate limit. No extra environment
+  variable or secret is needed, and Pi payments remain inactive.
 - Known limitation: replay nonces live in server memory per warm
   instance. Before real payments: durable nonce store, merchant-signed
   invoices, app-wallet decision, real-merchant test. See `AUDIT.md`
@@ -68,14 +80,16 @@ Terminal 3 backend session is live in **sandbox** mode
 - `api/` — Vercel serverless functions (Web-standard fetch handlers):
   `health.js` (`/health` rewrites here), `prices.js`, `candles.js`,
   `auth/verify.js`, `invoice/check.js`, `terminal3/status.js`,
-  shared `_lib.js` + `_terminal3.js`.
+  `privcheck/analyze.js`, shared `_lib.js` + `_terminal3.js` +
+  `_privcheck.js`.
 - `vercel.json` — security headers (CSP, Referrer-Policy, nosniff,
   Permissions-Policy), `cleanUrls` (`/privacy`, `/terms`), and the
   `/health` rewrite. No build command. The only environment variable
   is `T3N_API_KEY` (Terminal 3, optional/fail-closed; see below).
-- `tests/` — `npm test` (20 tests: per-card Belum aktif labels,
+- `tests/` — `npm test` (24 tests: per-card Belum aktif labels,
   honest-status checks, invoice/auth guards, Vercel config,
-  Terminal 3 fail-closed/live-mock checks).
+  Terminal 3 fail-closed/live-mock checks, PrivCheck
+  redaction/caps/rate-limit/no-leak checks).
 
 ## Vercel import settings
 
@@ -93,9 +107,12 @@ Terminal 3 backend session is live in **sandbox** mode
   the app still runs and Terminal 3 stays Belum aktif.
 
 Live verification: `/` shows loading → Pi Login only before auth,
-`/health` reports `payments_enabled: false`, `/api/terminal3/status`
+`/health` reports `payments_enabled: false` and
+`privcheck: "supporting-demo"`, `/api/terminal3/status`
 reports the sandbox session and aggregate credits verdict without
-exposing the full DID, raw balance, or usage feed, and
+exposing the full DID, raw balance, or usage feed,
+`POST /api/privcheck/analyze` redacts/scores dummy text without
+storing it or sending it to Terminal 3, and
 `/privacy` + `/terms` return 200 with security headers. The deployed
 URL is registered in the Pi portal, domain ownership is verified,
 and Pi Browser login has succeeded. Payments stay inactive;

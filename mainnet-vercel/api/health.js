@@ -14,6 +14,9 @@ export default {
       // Cheap config flag only (no session init on health). Live status is
       // verified separately at /api/terminal3/status (t3Live).
       terminal3_configured: Boolean(process.env.T3N_API_KEY),
+      // PrivCheck supporting demo runs in this same deployment
+      // (POST /api/privcheck/analyze); no extra env/secret needed.
+      privcheck: "supporting-demo",
     });
   },
 };

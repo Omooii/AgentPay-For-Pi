@@ -246,6 +246,32 @@
           Ini <strong>bukan</strong> pembayaran: pembayaran Pi tetap
           <strong>belum aktif</strong>, tidak ada saldo atau dana yang bergerak.</p>
       </section>
+      <section class="card" aria-label="PrivCheck demo pendukung"><span class="tag">Demo pendukung · Pembayaran belum aktif</span>
+        <h2>PrivCheck — cek dokumen privat</h2>
+        <p class="warn">Demo pendukung di dalam AgentPay: teks disamarkan
+          (email, telepon, ID, secret) lalu dinilai di server AgentPay dan
+          diberi sidik jari SHA-256. Teks <strong>tidak disimpan</strong>,
+          <strong>tidak dikirim ke Terminal 3</strong>, dan penyamaran hanya
+          best-effort, bukan jaminan. Jangan tempel passphrase, private key,
+          seed phrase, atau dokumen asli yang sensitif — pakai contoh dummy.
+          Pembayaran Pi tetap <strong>belum aktif</strong>.</p>
+        <label>Jenis teks
+          <select id="privcheck-type">
+            <option value="document">Dokumen</option>
+            <option value="resume">Resume / CV</option>
+          </select>
+        </label>
+        <label>Teks contoh (maks 8.000 karakter)
+          <textarea id="privcheck-text" rows="7" maxlength="8000"
+            placeholder="Tempel teks contoh dummy di sini…"></textarea>
+        </label>
+        <div class="row">
+          <button type="button" class="secondary" id="privcheck-sample">Isi contoh dummy</button>
+          <button type="button" class="primary" id="privcheck-run">Cek dengan PrivCheck</button>
+        </div>
+        <p class="status" id="privcheck-status" role="status" aria-live="polite"></p>
+        <pre class="privcheck-result" id="privcheck-result" hidden></pre>
+      </section>
       <section class="contact-panel" aria-labelledby="contact-title">
         <h2 id="contact-title">Info &amp; kontak</h2>
         <p class="warn">Hubungi untuk pertanyaan tentang aplikasi. Jangan pernah

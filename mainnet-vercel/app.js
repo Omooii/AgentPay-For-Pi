@@ -274,6 +274,76 @@ async function loadTerminal3Status() {
   }
 }
 
+// ---------- PrivCheck supporting demo (inside AgentPay) ----------
+// Text goes only to this app's /api/privcheck/analyze for best-effort
+// redaction + scoring; it is not stored and not sent to Terminal 3.
+// Result is rendered with textContent only (never innerHTML), so pasted
+// text cannot inject markup. Pi payments remain belum aktif.
+const PRIVCHECK_SAMPLE =
+  "Perjanjian layanan antara pihak klien dan vendor. Pembayaran invoice " +
+  "dilakukan dalam 14 days setelah pekerjaan selesai. Ketentuan " +
+  "confidential dan liability berlaku untuk kedua pihak. " +
+  "Kontak contoh: dummy@example.com, telepon 0812-0000-0000, " +
+  "Jl. Contoh No. 1. Catatan dummy: token=contoh-bukan-secret-asli.";
+document.querySelector("#privcheck-sample").addEventListener("click", () => {
+  document.querySelector("#privcheck-text").value = PRIVCHECK_SAMPLE;
+  document.querySelector("#privcheck-status").textContent =
+    "Contoh dummy terisi. Klik Cek dengan PrivCheck.";
+});
+document.querySelector("#privcheck-run").addEventListener("click", async () => {
+  const status = document.querySelector("#privcheck-status");
+  const resultEl = document.querySelector("#privcheck-result");
+  const text = document.querySelector("#privcheck-text").value;
+  const docType = document.querySelector("#privcheck-type").value;
+  if (!text.trim()) {
+    status.textContent = "Isi teks contoh dulu, atau klik Isi contoh dummy.";
+    return;
+  }
+  status.textContent = "Memeriksa dengan PrivCheck…";
+  resultEl.hidden = true;
+  try {
+    const res = await fetch("/api/privcheck/analyze", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, docType }),
+    });
+    const data = await res.json();
+    if (!data.ok) {
+      status.textContent =
+        data.error === "rate_limited"
+          ? "Terlalu sering. Tunggu sebentar lalu coba lagi."
+          : data.error === "text_too_long"
+            ? "Teks terlalu panjang (maks 8.000 karakter)."
+            : "Pemeriksaan ditolak: " + (data.error || "tidak diketahui");
+      return;
+    }
+    const a = data.analysis || {};
+    const t3 = data.terminal3 || {};
+    const lines = [
+      "Skor: " + a.score + "/100 (grade " + a.grade + ", " + a.wordCount + " kata)",
+      "Disamarkan: " + data.totalRedacted + " item" +
+        (data.redactions && data.redactions.length
+          ? " (" + data.redactions.map((r) => r.type + " x" + r.count).join(", ") + ")"
+          : ""),
+      "Terminal 3: " + (t3.t3Live ? "sesi sandbox aktif di server" : "belum aktif") +
+        " · teks tidak dikirim ke Terminal 3 · tidak disimpan",
+      "Pembayaran Pi: belum aktif",
+      "SHA-256 teks tersamar: " + data.auditHash,
+      "",
+      "Teks tersamar:",
+      data.redactedText,
+    ];
+    if (a.improvements && a.improvements.length) {
+      lines.push("", "Saran:", ...a.improvements.map((s) => "- " + s));
+    }
+    resultEl.textContent = lines.join("\n");
+    resultEl.hidden = false;
+    status.textContent = "Selesai. Hasil di bawah ini hanya ditampilkan, tidak disimpan.";
+  } catch {
+    status.textContent = "Pemeriksaan gagal dihubungi. Coba lagi.";
+  }
+});
+
 // ---------- Login ----------
 function showHome(username) {
   const name = username || "Pengguna Pi";

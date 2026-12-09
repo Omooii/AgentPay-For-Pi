@@ -182,20 +182,20 @@ export async function verifyPiToken(accessToken) {
   ];
 }
 
-export async function readJson(request) {
+export async function readJson(request, maxBytes = 16384) {
   // Require JSON so cross-origin "simple" form posts cannot trigger
   // auth/invoice handlers without a CORS preflight (which we never grant).
   const type = (request.headers.get("Content-Type") || "").toLowerCase();
   if (!type.startsWith("application/json")) return null;
   const declared = Number(request.headers.get("Content-Length") ?? "0");
-  if (Number.isFinite(declared) && declared > 16384) return null;
+  if (Number.isFinite(declared) && declared > maxBytes) return null;
   let text;
   try {
     text = await request.text();
   } catch {
     return null;
   }
-  if (!text || new TextEncoder().encode(text).length > 16384) return null;
+  if (!text || new TextEncoder().encode(text).length > maxBytes) return null;
   try {
     const payload = JSON.parse(text);
     return payload && typeof payload === "object" && !Array.isArray(payload)
