@@ -80,3 +80,30 @@ Developers tidak membingungkan.
 langsung di Pi Browser/Sandbox apakah Pi SDK membutuhkan domain
 tambahan (mis. `*.minepi.com`/`*.pinet.com`) sebelum melonggarkannya;
 jangan longgarkan membabi buta.
+
+
+## Pembayaran Test Pi (Testnet) — langkah manual Tatang (9 Des 2026)
+
+Kode sudah fail-closed: tanpa secret, `/health` menampilkan
+`payments_enabled:false, fail_closed:true` dan endpoint pembayaran
+menjawab 503 tanpa memanggil Pi. **Jangan kirim API key lewat chat.**
+
+1. Di Pi Developer Portal (Pi Browser), buka app **Testnet** AgentPay,
+   pastikan App Network = Pi Testnet, app wallet Testnet terhubung,
+   lalu generate/copy **Server API Key** app Testnet itu.
+2. Cloudflare Dashboard → Workers & Pages → `agentpay-for-pi` →
+   Settings → Variables and Secrets → Add → type **Secret**,
+   name `PI_API_KEY`, value = key Testnet dari langkah 1, environment
+   **Production**. Save, lalu redeploy (Deployments → Retry/Redeploy
+   deployment terakhir, atau push commit baru).
+3. (Disarankan) KV: Settings → Functions → KV namespace bindings →
+   Add binding → Variable name `AGENTPAY_KV` → buat/pilih namespace
+   (mis. `agentpay-for-pi-testnet`) → Save → redeploy. Tanpa ini
+   replay store fallback in-memory per isolate.
+4. Verifikasi: `GET /health` harus `payments_enabled:true`,
+   `payment_network:"Pi Testnet"`, `kv_bound:true` (bila langkah 3).
+5. Uji kecil di Pi Browser/Sandbox: Login Pi (setujui scope
+   `payments`) → Pay → jumlah 0.1 Test Pi → Periksa invoice →
+   Bayar Test Pi → selesaikan di wallet Testnet. Jangan pakai Pi asli.
+6. Jangan pasang key app Mainnet di project ini; server menolak
+   pembayaran `Pi Network` dan flag network Mainnet.

@@ -158,8 +158,8 @@
         "Anggap ini tempat latihan yang aman sebelum memakai aplikasi asli." };
     }
     if (has(q, ["bayar asli", "pembayaran pi", "payments", "kapan aktif", "sudah aktif"])) {
-      return { text: "Pembayaran Pi asli belum aktif di aplikasi ini. Alur bayar yang ada baru memeriksa invoice dan batas belanja secara testnet, " +
-        "tidak ada dana asli yang bergerak." };
+      return { text: "Yang aktif hanya pembayaran uji Test Pi di Pi Testnet (maks 1 Test Pi, setelah login scope payments dan cek invoice). " +
+        "Pi asli/Mainnet tidak aktif dan tidak ada dana asli yang bergerak. Bila server belum dikonfigurasi, pembayaran gagal tertutup (fail-closed)." };
     }
 
     // Harga koin dari data yang sudah dimuat aplikasi.

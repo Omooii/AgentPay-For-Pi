@@ -1,5 +1,17 @@
 # AgentPay for Pi (Pi Next, Staging/Testnet) — Cloudflare Workers, free tier.
-# No secrets are configured here; none are needed yet (payments disabled).
+# Testnet payments are fail-closed until Tatang sets the PI_API_KEY secret
+# himself (Cloudflare dashboard / `wrangler secret put PI_API_KEY`).
+# Never put the key value in this file or in chat.
+#
+# KV replay/invoice store (optional but recommended): create a namespace
+# in Tatang's Cloudflare account, then uncomment with the returned id:
+#   wrangler kv namespace create AGENTPAY_KV
+# [[kv_namespaces]]
+# binding = "AGENTPAY_KV"
+# id = "<namespace-id-from-cloudflare>"
+# For Pages (live path): Dashboard -> Workers & Pages -> agentpay-for-pi
+# -> Settings -> Functions -> KV namespace bindings -> Add binding,
+# Variable name AGENTPAY_KV, select/create namespace, then redeploy.
 name = "agentpay-for-pi"
 main = "worker/src/index.js"
 compatibility_date = "2026-12-01"

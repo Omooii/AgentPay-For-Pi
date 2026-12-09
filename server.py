@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
-"""AgentPay for Pi staging server.
+"""AgentPay for Pi LOCAL DEV-ONLY server (127.0.0.1).
 
+Not the deployed server: live Testnet payments/invoice binding run on
+Cloudflare Pages Functions (functions/_lib.js), fail-closed without a
+server-side PI_API_KEY secret. This file never creates a Pi payment,
+never reads PI_API_KEY, and its invoice check is a local prototype only
+(server cap 1 Test Pi, in-memory nonce) — do not expose it publicly.
 Pi Login is verified server-side against Pi Platform API /me.
-No Pi payment is created by this prototype yet.
 """
 
 from __future__ import annotations
@@ -37,35 +41,42 @@ CSP = (
 )
 
 
-PRICE_IDS = {"usdc": "usd-coin", "usdt": "tether", "btc": "bitcoin", "eth": "ethereum", "zec": "zcash", "bnb": "binancecoin", "sol": "solana", "xrp": "ripple"}
-PRICE_FALLBACK = {"usdc": {"usd": 1.0, "change24h": 0.0}, "usdt": {"usd": 0.9993, "change24h": 0.02}, "btc": {"usd": 46671, "change24h": 6.54}, "eth": {"usd": 1444.65, "change24h": 7.65}, "zec": {"usd": 823.39, "change24h": -3.93}, "bnb": {"usd": 462.11, "change24h": 7.5}, "sol": {"usd": 61.91, "change24h": 8.43}, "xrp": {"usd": 0.7758, "change24h": 4.55}}
+# Aligned with functions/_lib.js: Coinbase Exchange public stats (no key).
+# No fabricated/stale numeric fallback: upstream failure => usd None,
+# stale True (USDC $1 peg reference only), UI keeps last known values.
+PRICE_SYMBOLS = {"usdt": "USDT", "btc": "BTC", "eth": "ETH", "zec": "ZEC", "bnb": "BNB", "sol": "SOL", "xrp": "XRP"}
+PRICE_FALLBACK = {"usdc": {"usd": 1.0, "change24h": 0.0}, **{k: {"usd": None, "change24h": None} for k in PRICE_SYMBOLS}}
 _price_cache: dict = {}
 
 def get_prices() -> dict:
-    """Real market reference prices; balances stay testnet."""
+    """Real market reference prices (Coinbase); balances stay testnet."""
     if _price_cache and time.time() - _price_cache["at"] < 60:
         return _price_cache["payload"]
-    try:
-        ids = ",".join(PRICE_IDS.values())
-        req = urllib.request.Request(
-            f"https://api.coingecko.com/api/v3/simple/price?ids={ids}&vs_currencies=usd&include_24hr_change=true&include_24hr_vol=true",
-            headers={"Accept": "application/json", "User-Agent": "AgentPayWallet/0.1"},
-        )
-        with urllib.request.urlopen(req, timeout=8) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-        prices = {}
-        for key, pid in PRICE_IDS.items():
-            usd = data[pid]["usd"]; ch = data[pid].get("usd_24h_change", 0)
-            if not isinstance(usd, (int, float)) or usd <= 0:
+    prices = {"usdc": {"usd": 1.0, "change24h": 0.0}}
+    stale = False
+    for key, sym in PRICE_SYMBOLS.items():
+        try:
+            req = urllib.request.Request(
+                f"https://api.exchange.coinbase.com/products/{sym}-USD/stats",
+                headers={"Accept": "application/json", "User-Agent": "AgentPayWallet/0.1"},
+            )
+            with urllib.request.urlopen(req, timeout=8) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            usd, open_ = float(data["last"]), float(data["open"])
+            if usd <= 0:
                 raise ValueError("bad price")
-            vol = data[pid].get("usd_24h_vol"); prices[key] = {"usd": usd, "change24h": ch if isinstance(ch, (int, float)) else 0, "volume24h": vol if isinstance(vol, (int, float)) else None}
-        payload = {"ok": True, "source": "coingecko", "stale": False, "prices": prices}
+            vol = data.get("volume")
+            prices[key] = {"usd": usd, "change24h": (usd / open_ - 1) * 100 if open_ > 0 else 0,
+                           "volume24h": float(vol) if vol is not None else None}
+        except Exception:
+            stale = True
+            prices[key] = dict(PRICE_FALLBACK[key])
+    payload = {"ok": True, "source": "coinbase", "stale": stale, "prices": prices}
+    if not stale:
         _price_cache.update(at=time.time(), payload=payload)
-        return payload
-    except Exception:
-        if _price_cache:
-            return {**_price_cache["payload"], "stale": True}
-        return {"ok": True, "source": "fallback", "stale": True, "prices": PRICE_FALLBACK}
+    elif _price_cache:
+        return {**_price_cache["payload"], "stale": True}
+    return payload
 
 CANDLE_SYMBOLS = {"usdt": "USDT", "btc": "BTC", "eth": "ETH", "zec": "ZEC", "bnb": "BNB", "sol": "SOL", "xrp": "XRP"}
 _candle_cache: dict = {}
@@ -127,8 +138,9 @@ def check_invoice(payload: dict) -> tuple[int, dict]:
         return 400, {"approved": False, "reason": "Jumlah harus lebih dari 0."}
     if limit is None or limit <= 0:
         return 400, {"approved": False, "reason": "Batas belanja harus lebih dari 0."}
-    if amount > limit:
-        return 200, {"approved": False, "reason": "Jumlah melebihi batas belanja."}
+    effective_limit = min(limit, Decimal("1"))  # server cap: 1 Test Pi
+    if amount > effective_limit:
+        return 200, {"approved": False, "reason": "Jumlah melebihi batas belanja server (maks 1 Test Pi).", "server_limit": "1"}
     now = time.time()
     if (
         not isinstance(expires_at, (int, float))
@@ -149,10 +161,10 @@ def check_invoice(payload: dict) -> tuple[int, dict]:
     SEEN_NONCES[nonce] = None
     return 200, {
         "approved": True,
-        "reason": "Invoice lolos pemeriksaan awal. Pembayaran belum dibuat.",
+        "reason": "Invoice lolos pemeriksaan lokal (dev-only). Pembayaran hanya via server Pages Testnet.",
         "merchant": merchant,
         "amount": str(amount),
-        "limit": str(limit),
+        "limit": str(effective_limit),
     }
 
 
@@ -220,6 +232,7 @@ class Handler(BaseHTTPRequestHandler):
         routes = {
             "/": ("index.html", "text/html; charset=utf-8"),
             "/app.js": ("app.js", "text/javascript; charset=utf-8"),
+            "/pi-env.js": ("pi-env.js", "text/javascript; charset=utf-8"),
             "/styles.css": ("styles.css", "text/css; charset=utf-8"),
             "/privacy": ("privacy.html", "text/html; charset=utf-8"),
             "/terms": ("terms.html", "text/html; charset=utf-8"),
@@ -234,7 +247,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(200, get_prices())
             return
         if self.path == "/health":
-            self.send_json(200, {"ok": True, "network": "testnet", "payments_enabled": False})
+            self.send_json(200, {"ok": True, "network": "testnet", "payment_network": "Pi Testnet", "payments_enabled": False, "max_test_pi_amount": "1", "kv_bound": False, "fail_closed": True, "dev_only": True})
             return
         route = routes.get(self.path)
         if route is None:

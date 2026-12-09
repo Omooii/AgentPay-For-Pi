@@ -7,14 +7,27 @@ import { onRequest as verify } from "../functions/api/auth/verify.js";
 import { onRequest as check } from "../functions/api/invoice/check.js";
 import { __resetSeenNonces } from "../functions/_lib.js";
 
-function ctx(method, path, body) {
+function ctx(method, path, body, env = {}) {
   return {
+    env,
     request: new Request(`https://agentpay-for-pi.pages.dev${path}`, {
       method,
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", Authorization: "Bearer good-token" },
       body: body === undefined ? undefined : JSON.stringify(body),
     }),
   };
+}
+// Mock Pi /me with payments scope for invoice checks.
+function mockMe() {
+  const original = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    assert.equal(url, "https://api.minepi.com/v2/me");
+    return new Response(JSON.stringify({
+      uid: "uid-123", username: "tester",
+      credentials: { scopes: ["username", "payments"] },
+    }), { status: 200, headers: { "Content-Type": "application/json" } });
+  };
+  return () => { globalThis.fetch = original; };
 }
 
 const future = () => Math.floor(Date.now() / 1000) + 3600;
@@ -25,7 +38,11 @@ test("health returns testnet, payments disabled, security headers", async () => 
   assert.deepEqual(await res.json(), {
     ok: true,
     network: "testnet",
+    payment_network: "Pi Testnet",
     payments_enabled: false,
+    max_test_pi_amount: "1",
+    kv_bound: false,
+    fail_closed: true,
   });
   assert.match(res.headers.get("Content-Security-Policy"), /object-src 'none'/);
   assert.match(
@@ -41,6 +58,8 @@ test("health rejects POST with 405", async () => {
 });
 
 test("invoice valid approves, replay rejected", async () => {
+  const restore = mockMe();
+  try {
   __resetSeenNonces();
   const payload = {
     merchant: "Toko Uji",
@@ -54,9 +73,12 @@ test("invoice valid approves, replay rejected", async () => {
   assert.equal((await first.json()).approved, true);
   const replay = await check(ctx("POST", "/api/invoice/check", payload));
   assert.equal((await replay.json()).approved, false);
+  } finally { restore(); }
 });
 
 test("invoice over limit, expired, infinite expiry rejected", async () => {
+  const restore = mockMe();
+  try {
   __resetSeenNonces();
   const base = { merchant: "Toko Uji", limit: "1", nonce: "pages-nonce-2" };
   let res = await check(
@@ -77,16 +99,18 @@ test("invoice over limit, expired, infinite expiry rejected", async () => {
   assert.equal((await res.json()).approved, false);
   // 1e999 parses to Infinity in JSON; send raw body.
   const raw = await check({
+    env: {},
     request: new Request(
       "https://agentpay-for-pi.pages.dev/api/invoice/check",
       {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Authorization: "Bearer good-token" },
         body: `{"merchant":"Toko Uji","amount":"0.5","limit":"1","expires_at":1e999,"nonce":"pages-nonce-3"}`,
       },
     ),
   });
   assert.equal((await raw.json()).approved, false);
+  } finally { restore(); }
 });
 
 test("invoice GET rejected with 405", async () => {
@@ -146,7 +170,8 @@ test("prices returns real market shape, fallback stale on upstream fail", async 
     assert.equal(res.status, 200);
     const body = await res.json();
     assert.equal(body.stale, true);
-    for (const k of ["usdt","btc","eth","zec","bnb","sol","xrp"]) assert.ok(body.prices[k].usd > 0, k);
+    for (const k of ["usdt","btc","eth","zec","bnb","sol","xrp"]) assert.equal(body.prices[k].usd, null, k); // no fabricated stale fallback
+    assert.equal(body.prices.usdc.usd, 1);
   } finally { globalThis.fetch = orig; }
   assert.equal((await prices(ctx("POST", "/api/prices", {}))).status, 405);
 });

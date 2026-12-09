@@ -35,23 +35,31 @@ function req(path, init) {
 function postJson(path, payload) {
   return req(path, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", Authorization: "Bearer good-token" },
     body: JSON.stringify(payload),
   });
+}
+// Default mock: Pi /me with payments scope (invoice checks require it).
+// Tests that stub fetch themselves override this.
+function mockMe() {
+  globalThis.fetch = async () => new Response(JSON.stringify({
+    uid: "uid-123", username: "tester",
+    credentials: { scopes: ["username", "payments"] },
+  }), { status: 200, headers: { "Content-Type": "application/json" } });
 }
 
 function invoice(overrides = {}) {
   return {
     merchant: "Minimarket Simulasi",
-    amount: "1.5",
-    limit: "2",
+    amount: "0.5",
+    limit: "1",
     expires_at: Math.floor(Date.now() / 1000) + 300,
     nonce: randomUUID(),
     ...overrides,
   };
 }
 
-beforeEach(() => __resetSeenNonces());
+beforeEach(() => { __resetSeenNonces(); mockMe(); });
 
 test("GET /health reports testnet with payments disabled", async () => {
   const res = await worker.fetch(req("/health"), env);
@@ -59,7 +67,11 @@ test("GET /health reports testnet with payments disabled", async () => {
   assert.deepEqual(await res.json(), {
     ok: true,
     network: "testnet",
+    payment_network: "Pi Testnet",
     payments_enabled: false,
+    max_test_pi_amount: "1",
+    kv_bound: false,
+    fail_closed: true,
   });
   assert.match(res.headers.get("Content-Security-Policy"), /frame-ancestors 'self' https:\/\/\*\.pinet\.com https:\/\/\*\.minepi\.com/);
   assert.equal(res.headers.get("Cache-Control"), "no-store");
@@ -86,8 +98,8 @@ test("valid invoice is approved", async () => {
   const body = await res.json();
   assert.equal(body.approved, true);
   assert.equal(body.merchant, "Minimarket Simulasi");
-  assert.equal(body.amount, "1.5");
-  assert.equal(body.limit, "2");
+  assert.equal(body.amount, "0.5");
+  assert.equal(body.limit, "1");
 });
 
 test("invoice over the spending limit is blocked", async () => {
@@ -168,6 +180,7 @@ test("valid Pi access token returns uid/username (mock /me 200)", async () => {
       authenticated: true,
       uid: "uid-123",
       username: "Tatang1124",
+      scopes: null,
     });
   } finally {
     globalThis.fetch = originalFetch;
@@ -200,8 +213,8 @@ test("amount infinitesimally over limit is blocked (exact decimal)", async () =>
 test("infinite and far-future expiry are blocked", async () => {
   const raw = req("/api/invoice/check", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: `{"merchant":"M","amount":"1","limit":"2","expires_at":1e999,"nonce":"n-inf"}`,
+    headers: { "Content-Type": "application/json", Authorization: "Bearer good-token" },
+    body: `{"merchant":"M","amount":"1","limit":"1","expires_at":1e999,"nonce":"n-inf"}`,
   });
   const resInf = await worker.fetch(raw, env);
   assert.equal((await resInf.json()).approved, false);

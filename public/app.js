@@ -5,15 +5,20 @@ const checkStatus = document.querySelector("#check-status");
 const loginButton = document.querySelector("#login");
 
 // Pi docs: sandbox:true only inside the Pi Sandbox (development URL).
-// On the deployed frontend_url in Pi Browser it must be off, otherwise
-// authenticate waits forever for a sandbox that is not there.
-const inSandbox =
-  location.hostname === "localhost" ||
-  location.hostname === "127.0.0.1" ||
-  location.hostname.endsWith(".minepi.com");
+// On the deployed frontend_url in Pi Browser it must be off. Detection
+// (public/pi-env.js) also handles the Sandbox embedding this .pages.dev
+// development URL, where hostname alone is *.pages.dev, not *.minepi.com.
+const inSandbox = window.AgentPayPiEnv.detectPiSandbox({
+  hostname: location.hostname,
+  referrer: document.referrer,
+  ancestorOrigins: [...(location.ancestorOrigins || [])],
+  search: location.search,
+});
 
+let pendingIncompletePayment = null;
 function onIncompletePaymentFound(payment) {
-  checkStatus.textContent = `Pembayaran belum selesai ditemukan: ${payment.identifier}. Jangan membayar ulang.`;
+  pendingIncompletePayment = payment;
+  checkStatus.textContent = `Pembayaran Test Pi belum selesai ditemukan: ${payment.identifier}. Jangan membayar ulang; server akan mencoba menyelesaikannya setelah login.`;
 }
 
 if (window.Pi) {
@@ -30,6 +35,8 @@ function withTimeout(promise, ms, message) {
 }
 
 let piProfile = null;
+let piAccessToken = null; // memory only, never stored/logged
+let approvedInvoice = null;
 function renderProfile() {
   const name = piProfile?.username || (piProfile?.uid ? "Akun Pi" : "Belum login");
   const uid = piProfile?.uid || "—";
@@ -144,7 +151,7 @@ loginButton.addEventListener("click", async () => {
   authStatus.textContent = "Meminta persetujuan Pi…";
   try {
     const auth = await withTimeout(
-      window.Pi.authenticate(["username"], onIncompletePaymentFound),
+      window.Pi.authenticate(["username", "payments"], onIncompletePaymentFound),
       30000,
       "Login Pi tidak merespons dalam 30 detik. Pastikan frontend URL aplikasi sudah terdaftar di Pi Developers, lalu coba lagi di Pi Browser."
     );
@@ -158,10 +165,23 @@ loginButton.addEventListener("click", async () => {
       ? `Login terverifikasi sebagai ${result.username || result.uid}.`
       : `Login gagal diverifikasi: ${result.reason}`;
     if (result.authenticated) {
+      piAccessToken = auth.accessToken;
       piProfile = { username: result.username || null, uid: result.uid || null };
       renderProfile();
       document.querySelector("#drawer-detail").textContent = `Login terverifikasi. UID Pi: ${piProfile.uid || "—"}`;
       addHistory(`Login Pi terverifikasi (${result.username || result.uid})`);
+      if (pendingIncompletePayment?.transaction?.txid) {
+        try {
+          await postPaymentStep("/api/payments/complete", {
+            paymentId: pendingIncompletePayment.identifier,
+            txid: pendingIncompletePayment.transaction.txid,
+          });
+          checkStatus.textContent = "Pembayaran Test Pi yang belum selesai kini diselesaikan server (Testnet).";
+          pendingIncompletePayment = null;
+        } catch (error) {
+          checkStatus.textContent = `Pembayaran belum selesai belum bisa diselesaikan: ${error.message}. Jangan membayar ulang.`;
+        }
+      }
     }
   } catch (error) {
     authStatus.textContent = `Login dibatalkan atau gagal: ${error.message || error}`;
@@ -903,25 +923,104 @@ document.querySelectorAll("[data-merchant]").forEach((button) => {
 });
 
 document.querySelector("#check").addEventListener("click", async () => {
+  if (!piAccessToken) {
+    checkStatus.textContent = "Login Pi dulu (scope payments, Testnet) sebelum memeriksa invoice.";
+    return;
+  }
   const payload = {
-    merchant: document.querySelector("#merchant").value,
+    merchant: document.querySelector("#merchant").value.trim(),
     amount: document.querySelector("#amount").value,
     limit: document.querySelector("#limit").value,
     expires_at: Math.floor(Date.now() / 1000) + 300,
     nonce: crypto.randomUUID(),
   };
+  approvedInvoice = null;
+  document.querySelector("#pay-test-pi").disabled = true;
   try {
     const response = await fetch("/api/invoice/check", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${piAccessToken}` },
       body: JSON.stringify(payload),
     });
     const result = await response.json();
     checkStatus.textContent = result.reason || "Pemeriksaan gagal.";
+    if (result.approved) {
+      approvedInvoice = payload;
+      document.querySelector("#pay-test-pi").disabled = false;
+    }
     addHistory(`Periksa invoice ${payload.merchant} ${payload.amount} Test Pi: ${result.reason || "gagal"}`);
   } catch {
     checkStatus.textContent = "Pemeriksaan gagal: server tidak dapat dihubungi.";
   }
+});
+
+async function postPaymentStep(path, body) {
+  const response = await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${piAccessToken}` },
+    body: JSON.stringify(body),
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || result.ok !== true) {
+    throw new Error(result.reason || result.error || `Server menolak (${response.status}).`);
+  }
+  return result;
+}
+
+// Small Test Pi payment only (Pi Testnet, server cap 1 Test Pi). The server
+// re-validates network/amount/memo/metadata/invoice before approve/complete;
+// if PI_API_KEY is not configured server-side this fails closed.
+document.querySelector("#pay-test-pi").addEventListener("click", () => {
+  if (!window.Pi || !piAccessToken || !approvedInvoice) {
+    checkStatus.textContent = "Login Pi dan periksa invoice dulu sebelum bayar Test Pi.";
+    return;
+  }
+  const invoice = approvedInvoice;
+  const payButton = document.querySelector("#pay-test-pi");
+  payButton.disabled = true;
+  checkStatus.textContent = `Membuat pembayaran uji ${invoice.amount} Test Pi (Testnet, bukan Pi asli)…`;
+  window.Pi.createPayment(
+    {
+      amount: Number(invoice.amount),
+      memo: `AgentPay Test Pi: ${invoice.merchant}`,
+      metadata: {
+        app: "agentpay-for-pi",
+        network: "testnet",
+        kind: "test_payment",
+        merchant: invoice.merchant,
+        invoice_nonce: invoice.nonce,
+      },
+    },
+    {
+      onReadyForServerApproval: async (paymentId) => {
+        try {
+          await postPaymentStep("/api/payments/approve", { paymentId });
+          checkStatus.textContent = "Server menyetujui pembayaran Test Pi. Selesaikan di Pi Wallet Testnet.";
+        } catch (error) {
+          checkStatus.textContent = `Persetujuan server gagal: ${error.message}`;
+        }
+      },
+      onReadyForServerCompletion: async (paymentId, txid) => {
+        try {
+          await postPaymentStep("/api/payments/complete", { paymentId, txid });
+          checkStatus.textContent = `Pembayaran ${invoice.amount} Test Pi selesai di Testnet. Bukan Pi asli.`;
+          addHistory(`Bayar ${invoice.amount} Test Pi ke ${invoice.merchant} selesai (Testnet)`);
+          approvedInvoice = null;
+        } catch (error) {
+          checkStatus.textContent = `Penyelesaian server gagal: ${error.message}. Jangan membayar ulang.`;
+          payButton.disabled = false;
+        }
+      },
+      onCancel: () => {
+        checkStatus.textContent = "Pembayaran Test Pi dibatalkan. Periksa invoice baru bila ingin mencoba lagi.";
+        approvedInvoice = null;
+      },
+      onError: (error) => {
+        checkStatus.textContent = `Pembayaran Test Pi gagal: ${error?.message || error}. Jangan membayar ulang sebelum memeriksa status.`;
+        payButton.disabled = false;
+      },
+    },
+  );
 });
 
 
@@ -983,7 +1082,7 @@ async function loadRealPrices() {
     }
     if (status) status.textContent = data.stale
       ? "Harga pasar terakhir yang diketahui (stale). Saldo testnet, bukan dana asli."
-      : `Harga pasar nyata dari ${data.source || "CoinGecko"}. Saldo testnet, bukan dana asli.`;
+      : `Harga pasar nyata dari ${data.source || "Coinbase"}. Saldo testnet, bukan dana asli.`;
   } catch {
     if (status) status.textContent = "Harga pasar tidak dapat dimuat, memakai harga terakhir (stale). Saldo testnet.";
   }

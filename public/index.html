@@ -310,21 +310,22 @@
         <div><h2>Belanja lancar dengan Pi testnet</h2><p>Contoh layanan testnet, bukan integrasi asli dan tanpa logo merek asli.</p></div><span class="promo-badge">Testnet</span>
       </div>
       <h3>Cara kerja</h3>
-      <ol class="history"><li>Pilih layanan testnet.</li><li>Agent memeriksa invoice, batas, dan replay.</li><li>Pembayaran Pi belum diaktifkan; tidak ada dana asli bergerak.</li></ol>
+      <ol class="history"><li>Pilih layanan testnet.</li><li>Agent memeriksa invoice, batas, dan replay.</li><li>Bayar hanya Test Pi di Pi Testnet (maks 1 Test Pi); bukan Pi asli, tidak ada dana asli bergerak.</li></ol>
     </section><section id="bayar">
       <h2 class="h-icon"><svg class="icon icon-h" aria-hidden="true" focusable="false"><use href="#icon-store"></use></svg>Bayar merchant testnet</h2>
-      <p>Agent memeriksa merchant, jumlah, batas belanja, kedaluwarsa, dan replay sebelum pembayaran. Semua layanan testnet testnet, bukan pemenuhan asli; pembayaran Pi belum diaktifkan.</p>
+      <p class="warn">TEST PI SAJA — Pi Testnet, bukan Pi asli/Mainnet. Agent memeriksa merchant, jumlah, batas belanja server (maks 1 Test Pi), kedaluwarsa, dan replay sebelum pembayaran uji. Layanan contoh, bukan pemenuhan asli.</p>
       <div class="catalog">
         <button type="button" data-merchant="Listrik Testnet" data-amount="1"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-bolt"></use></svg>Bayar listrik</button>
         <button type="button" data-merchant="Pulsa Testnet" data-amount="0.5"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-phone"></use></svg>Beli pulsa/data</button>
-        <button type="button" data-merchant="Minimarket Testnet" data-amount="1.5"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-barcode"></use></svg>Barcode minimarket</button>
+        <button type="button" data-merchant="Minimarket Testnet" data-amount="0.5"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-barcode"></use></svg>Barcode minimarket</button>
         <button type="button" data-merchant="Top Up Testnet" data-amount="0.25"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-topup"></use></svg>Top up</button>
       </div>
       <label>Merchant <input id="merchant" value="Warung Contoh" maxlength="80"></label>
-      <label>Jumlah Test Pi <input id="amount" type="number" min="0.0000001" step="any" value="1"></label>
-      <label>Batas belanja Test Pi <input id="limit" type="number" min="0.0000001" step="any" value="2"></label>
-      <button id="check" type="button">Periksa invoice</button>
-      <p id="check-status" class="status" role="status">Pembayaran belum diaktifkan pada tahap ini.</p>
+      <label>Jumlah Test Pi (maks 1) <input id="amount" type="number" min="0.0000001" max="1" step="any" value="0.1"></label>
+      <label>Batas belanja Test Pi (server maks 1) <input id="limit" type="number" min="0.0000001" max="1" step="any" value="1"></label>
+      <button id="check" type="button">1. Periksa invoice</button>
+      <button id="pay-test-pi" type="button" disabled>2. Bayar Test Pi (Testnet)</button>
+      <p id="check-status" class="status" role="status">Login Pi dulu, periksa invoice, lalu bayar Test Pi kecil di Testnet. Bukan Pi asli.</p>
     </section><section id="beli-pi">
       <h2 class="h-icon"><svg class="icon icon-h" aria-hidden="true" focusable="false"><use href="#icon-topup"></use></svg>Beli Test Pi testnet</h2>
       <p class="warn">Testnet testnet saja — bukan pembayaran asli, tidak ada gateway pembayaran, dan jangan masukkan data kartu atau rekening.</p>
@@ -542,6 +543,7 @@
     <button type="button" data-tab="pay"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-pay"></use></svg>Pay</button>
     <button type="button" data-tab="dompet"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-wallet"></use></svg>Dompet</button>
   </nav>
+  <script src="/pi-env.js"></script>
   <script src="/earn.js"></script>
   <script src="/app.js"></script>
   <script src="/assistant.js"></script>

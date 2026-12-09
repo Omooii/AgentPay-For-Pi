@@ -3,9 +3,9 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Privacy Policy — AgentPay Wallet (Pi edition)</title><link rel="stylesheet" href="/styles.css"></head>
 <body><main>
 <h1>Privacy Policy</h1>
-<p>Last updated: 5 December 2026.</p>
+<p>Last updated: 9 December 2026.</p>
 <p>AgentPay Wallet (Pi edition) is currently a Staging/Testnet prototype. It uses Pi Login to verify the user's Pi identity. The access token is sent to the app server only for verification against Pi Platform API and is not stored or logged by the prototype.</p>
-<p>Invoice checks use merchant name, amount, spending limit, expiry, and a random nonce. The prototype keeps used nonces in server memory to detect replay and does not sell personal data.</p>
+<p>Invoice checks and Test Pi payments (Pi Testnet only, max 1 Test Pi) use merchant name, amount, spending limit, expiry, a random nonce, payment ID and transaction ID, bound to the verified Pi user ID. Invoice records are kept in Cloudflare KV when that binding is configured, otherwise in server memory, to detect replay. The app does not sell personal data. Real Pi/Mainnet payments are not enabled.</p>
 <p>The agent never asks for or stores a Pi passphrase, private key, or wallet seed. Payments, when enabled, require the user's approval in Pi Browser.</p>
 <p>This policy will be updated before any production release or material change in data processing.</p>
 </main></body></html>

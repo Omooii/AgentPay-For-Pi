@@ -16,8 +16,12 @@ https://facebook.com/reel/4514565745477778/
 https://youtube.com/shorts/SmbR5FDCfWc
 (kandidat Mainnet; belum ada saldo aktif/pembayaran Pi aktif)
 
-> **Status jujur (7 Desember 2026):** ini prototipe **testnet**.
-> Pembayaran Pi asli **belum aktif** (`payments_enabled: false`).
+> **Status jujur (9 Desember 2026):** ini prototipe **Testnet**.
+> Pembayaran uji **Test Pi** (maks 1 Test Pi) terimplementasi dan
+> **fail-closed**: `payments_enabled:false` sampai Tatang sendiri
+> memasang secret `PI_API_KEY` (app Testnet) di Cloudflare. Pi
+> asli/Mainnet **tidak aktif** dan ditolak server (`network` harus
+> persis `Pi Testnet`).
 > Saldo, posisi, NFT, dan poin di aplikasi adalah saldo testnet lokal
 > di browser — **bukan dana asli**, tidak punya nilai uang, dan tidak
 > dijamin bisa ditukar menjadi Pi atau aset apa pun. Harga pasar yang
@@ -69,10 +73,11 @@ https://youtube.com/shorts/SmbR5FDCfWc
   pilihan, hasil stake, dan Riwayat),
   Deposit & withdraw testnet lokal, NFT testnet (mint dan koleksi
   lokal, bukan NFT asli/bernilai), dan Riwayat.
-- **Login Pi** — Pi SDK scope hanya `username`; access token
+- **Login Pi** — Pi SDK scope `username` + `payments`; access token
   diverifikasi di server ke `https://api.minepi.com/v2/me`, token
-  tidak di-log dan tidak disimpan. Sandbox hanya di Pi
-  Sandbox/localhost; di frontend ter-deploy sandbox dimatikan.
+  tidak di-log dan tidak disimpan. Sandbox terdeteksi dari ancestor/referrer `sandbox.minepi.com`
+  (termasuk saat Sandbox membungkus URL `.pages.dev`), localhost,
+  atau `?sandbox=1`; kunjungan langsung `.pages.dev` bukan sandbox.
 - **Profil** — drawer profil setelah login menampilkan username dan
   **UID Pi**, tombol Beralih dan Salin UID, menu Kelola / Profil saya /
   Notifikasi / Referral / Favorit Saya / Terakhir digunakan /
@@ -103,7 +108,7 @@ https://youtube.com/shorts/SmbR5FDCfWc
 ## Status live
 
 - Homepage: https://agentpay-for-pi.pages.dev/ — live
-- `GET /health` → `{"ok":true,"network":"testnet","payments_enabled":false}`
+- `GET /health` → `{"ok":true,"network":"testnet","payment_network":"Pi Testnet","payments_enabled":false,"max_test_pi_amount":"1","kv_bound":false,"fail_closed":true}` (tanpa secret/KV)
 - `GET /api/prices` dan `GET /api/candles?symbol=BTC` — harga/candle nyata
 - `/privacy` dan `/terms` — live
 - Belum terdaftar di Pi Directory; akses lewat URL langsung.
@@ -118,7 +123,9 @@ https://youtube.com/shorts/SmbR5FDCfWc
 - `functions/` — Cloudflare Pages Functions:
   - `functions/health.js` — `GET /health`
   - `functions/api/auth/verify.js` — verifikasi token Pi di server
-  - `functions/api/invoice/check.js` — validasi invoice: merchant,
+  - `functions/api/payments/approve.js` + `complete.js` — approve/complete
+    Test Pi via Pi Platform API (server key dari env, Testnet-only guard)
+  - `functions/api/invoice/check.js` — validasi invoice terikat sesi Pi: merchant,
     jumlah positif (parsing desimal eksak), batas belanja, masa
     berlaku, nonce anti-replay
   - `functions/api/prices.js` — harga pasar nyata (Coinbase, server-side)
@@ -130,10 +137,18 @@ https://youtube.com/shorts/SmbR5FDCfWc
 
 Batasan yang diketahui (belum untuk dana asli):
 
-- Pembayaran Pi belum aktif; app wallet dan API key Pi belum disiapkan.
-- Nonce anti-replay in-memory per isolate (best-effort); produksi
-  wajib KV/Durable Object. Invoice belum bertanda tangan merchant.
-- Belum ada rate limiting pada endpoint API.
+- Pembayaran Test Pi fail-closed sampai Tatang memasang secret
+  `PI_API_KEY` Testnet sendiri di Cloudflare; jangan kirim key lewat chat.
+- Invoice terikat sesi Pi terverifikasi (scope `payments`) + batas
+  server 1 Test Pi. Record invoice/replay di Cloudflare KV bila binding
+  `AGENTPAY_KV` dipasang Tatang; tanpa binding fallback in-memory per
+  isolate (`kv_bound:false` di `/health`). KV get/put tidak atomik;
+  Durable Object diperlukan untuk compare-and-swap ketat. Invoice
+  belum bertanda tangan merchant.
+- Rate limiting best-effort per isolate pada auth/invoice/payments.
+- `server.py` hanya dev lokal (127.0.0.1), bukan server pembayaran.
+- Saldo wallet testnet tetap lokal di browser (localStorage), tanpa
+  secret/seed; tidak dipindah ke server.
 - Saldo/posisi/NFT testnet tersimpan lokal di browser (localStorage).
 
 ## Menjalankan lokal
