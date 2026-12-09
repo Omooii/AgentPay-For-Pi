@@ -150,7 +150,13 @@ function renderCoins() {
     row.addEventListener("click", () => openCoin(row.dataset.coin));
   });
 }
-document.querySelector("#asset-search").addEventListener("input", renderCoins);
+document.querySelector("#asset-search").addEventListener("input", (event) => {
+  renderCoins();
+  if (event.target.value.trim() &&
+      document.querySelector('[data-panel="pasar"]').hidden) {
+    showTab("pasar");
+  }
+});
 
 async function openCoin(key) {
   const coin = COINS.find((c) => c.key === key);
@@ -254,9 +260,8 @@ async function loadTerminal3Status() {
     if (data && data.t3Live === true) {
       tag.textContent = "Sesi privasi aktif · Pembayaran belum aktif";
       status.textContent =
-        "Sesi privasi Terminal 3 terverifikasi di server" +
-        (data.t3Did ? " (" + data.t3Did + ")" : "") +
-        ". Pembayaran Pi tetap belum aktif.";
+        "Sesi privasi Terminal 3 terverifikasi di server. " +
+        "Pembayaran Pi tetap belum aktif.";
     } else {
       tag.textContent = "Belum aktif";
       status.textContent =
@@ -301,7 +306,7 @@ loginButton.addEventListener("click", async () => {
     const result = await response.json();
     if (result.authenticated) {
       accessToken = auth.accessToken;
-      showHome(result.username || result.uid);
+      showHome(result.username);
     } else {
       authStatus.textContent = "Login gagal diverifikasi: " + (result.reason || "tidak diketahui");
     }

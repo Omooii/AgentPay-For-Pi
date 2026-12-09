@@ -14,6 +14,12 @@ saldo aktif karena aktivasi membutuhkan biaya perawatan, kesiapan operasional,
 dan pemeriksaan keamanan. Demo hanya menunjukkan kegunaan untuk pengguna;
 tidak mengklaim pembayaran Pi, saldo, trading, Earn, atau NFT asli.
 
+Update setelah video dibuat (9 Des 2026): app Mainnet live di
+https://agent-pay-mainnet.vercel.app/, domain terverifikasi, login Pi
+Browser berhasil, dan Terminal 3 sandbox live. Pembayaran Pi tetap belum
+aktif dan app wallet belum diaktifkan. Narasi video di bawah adalah
+naskah historis saat video dibuat.
+
 ## Narasi persis dan caption Inggris
 
 ### 0:00–0:11,6 — Loading dan login
@@ -60,11 +66,11 @@ is claimed.*
 Caption EN: *Support contacts: email, X, and Discord.*
 
 ### 1:17,0–1:26,5 — Sisa pekerjaan dan penutup
-> "Berikutnya: deploy Mainnet, anti-replay permanen, uji merchant asli, lalu
+> "Berikutnya: anti-replay permanen, uji merchant asli, lalu
 > aktivasi pembayaran hanya dengan persetujuan pengguna. AgentPay Wallet:
 > bayar dengan Pi, diperiksa agent dulu. Terima kasih."
 
-Caption EN: *Next: Mainnet deploy, durable anti-replay, merchant testing, then
+Caption EN: *Next: durable anti-replay, merchant testing, then
 user-approved payments.*
 
 ## Checklist sebelum submit mid-term
@@ -77,4 +83,7 @@ user-approved payments.*
 - [x] Alasan belum aktivasi disebutkan: biaya perawatan, kesiapan operasional, keamanan
 - [x] Kontak email/X/Discord ditampilkan
 - [x] Sisa pekerjaan disebutkan
-- [ ] Upload video dan masukkan link ke formulir mid-term sebelum deadline
+- [x] Upload video ke Facebook Reel dan YouTube Shorts
+- [x] Domain Mainnet terverifikasi dan login Pi Browser berhasil (9 Des 2026)
+- [x] Terminal 3 sandbox live; pembayaran Pi tetap belum aktif
+- [ ] Masukkan link video/app ke formulir mid-term sebelum deadline

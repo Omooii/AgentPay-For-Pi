@@ -12,6 +12,7 @@
 // because the SDK loads WASM dynamically; Vercel functions run Node).
 
 const FAILED_TTL_MS = 60_000;
+const LIVE_TTL_MS = 10 * 60_000;
 const SESSION_TIMEOUT_MS = 20_000;
 
 let cached = null;
@@ -72,7 +73,6 @@ function inactive(reason, stage) {
     ok: true,
     t3Live: false,
     t3Mode: "belum-aktif",
-    t3Did: null,
     payments_enabled: false,
     reason,
     ...(stage ? { stage } : {}),
@@ -126,6 +126,7 @@ async function initSession(env, importSdk) {
     await client.handshake();
     stage = "authenticate";
     const authResult = await client.authenticate(createEthAuthInput(address));
+    // DID is validated internally but never returned by the public status route.
     const did = extractDid(authResult, client);
     if (!did) {
       return inactive(
@@ -137,7 +138,6 @@ async function initSession(env, importSdk) {
       ok: true,
       t3Live: true,
       t3Mode: envName === "production" ? "t3-live-production" : "t3-live-sandbox",
-      t3Did: did,
       payments_enabled: false,
       reason:
         "Sesi privasi Terminal 3 terverifikasi di server. Pembayaran Pi tetap belum aktif.",
@@ -162,7 +162,8 @@ export async function getTerminal3Status(
   env = process.env,
   importSdk = () => import("@terminal3/t3n-sdk")
 ) {
-  if (cached && (cached.t3Live || Date.now() - cachedAt < FAILED_TTL_MS)) {
+  const cacheTtl = cached?.t3Live ? LIVE_TTL_MS : FAILED_TTL_MS;
+  if (cached && Date.now() - cachedAt < cacheTtl) {
     return cached;
   }
   if (inFlight) return inFlight;

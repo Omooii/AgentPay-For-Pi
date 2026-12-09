@@ -14,6 +14,11 @@ https://youtube.com/shorts/SmbR5FDCfWc
 
 ## Honest Mainnet status
 
+Verified live 9 Dec 2026 at https://agent-pay-mainnet.vercel.app/ :
+Pi domain ownership verified, Pi Browser login succeeded, and the
+Terminal 3 backend session is live in **sandbox** mode
+(`t3Live: true`, `t3Mode: "t3-live-sandbox"`). Pi payments remain inactive and the Pi app wallet has not been activated/funded.
+
 - Flow: brief loading → single **Login dengan Pi** screen (no menus or
   balances before login) → inside UI like the approved Testnet build
   (Beranda / Pasar / Trading / Pay / Dompet / Lainnya).
@@ -33,12 +38,13 @@ https://youtube.com/shorts/SmbR5FDCfWc
 - Terminal 3 privacy session is **backend-only and fail-closed**:
   `GET /api/terminal3/status` reads the key only from the Vercel
   environment variable `T3N_API_KEY` (set by the account owner in
-  Vercel, never in code/chat/browser). With no env var or any session
-  failure it returns `t3Live: false` and the Lainnya card stays
-  **Belum aktif**. `t3Live: true` is claimed only after the SDK
-  handshake + authenticate succeed on the server (sandbox by default;
-  `T3N_ENV=production` is explicit opt-in). Terminal 3 is identity/
-  privacy only — it never enables Pi payments.
+  Vercel, never in code/chat/browser). The verified live session is
+  sandbox mode. With any session failure it returns `t3Live: false`
+  and the Lainnya card stays **Belum aktif**. `t3Live: true` is claimed
+  only after the SDK handshake + authenticate succeed on the server
+  (sandbox by default; `T3N_ENV=production` is explicit opt-in).
+  The public status route never returns the full DID. Terminal 3 is
+  identity/privacy only — it never enables Pi payments.
 - Known limitation: replay nonces live in server memory per warm
   instance. Before real payments: durable nonce store, merchant-signed
   invoices, app-wallet decision, real-merchant test. See `AUDIT.md`
@@ -47,10 +53,9 @@ https://youtube.com/shorts/SmbR5FDCfWc
 ## Layout (this folder is the Vercel root)
 
 - `index.html`, `app.js`, `styles.css`, `privacy.html`, `terms.html`
-  — static site served from the folder root. No `validation-key.txt`
-  yet: the Production key must come from the Pi portal for the
-  Mainnet app (do not reuse the Testnet key); when issued it goes in
-  this folder root so it is served at `/validation-key.txt`.
+  — static site served from the folder root, plus
+  `validation-key.txt` (full Production key from the Pi portal,
+  served at `/validation-key.txt`; domain ownership verified).
 - `api/` — Vercel serverless functions (Web-standard fetch handlers):
   `health.js` (`/health` rewrites here), `prices.js`, `candles.js`,
   `auth/verify.js`, `invoice/check.js`, `terminal3/status.js`,
@@ -59,7 +64,7 @@ https://youtube.com/shorts/SmbR5FDCfWc
   Permissions-Policy), `cleanUrls` (`/privacy`, `/terms`), and the
   `/health` rewrite. No build command. The only environment variable
   is `T3N_API_KEY` (Terminal 3, optional/fail-closed; see below).
-- `tests/` — `npm test` (16 tests: per-card Belum aktif labels,
+- `tests/` — `npm test` (19 tests: per-card Belum aktif labels,
   honest-status checks, invoice/auth guards, Vercel config,
   Terminal 3 fail-closed/live-mock checks).
 
@@ -78,13 +83,10 @@ https://youtube.com/shorts/SmbR5FDCfWc
   Optional `T3N_ENV` defaults to sandbox. Without `T3N_API_KEY`
   the app still runs and Terminal 3 stays Belum aktif.
 
-After deploy, verify `/` (loading → Pi Login only), `/health`
-(`payments_enabled: false`, `terminal3_configured` reflects the env
-var), `/api/terminal3/status` (`t3Live: true` only after the owner
-adds `T3N_API_KEY` and redeploys; otherwise `t3Live: false`),
-`/privacy`, `/terms` return 200 with
-security headers. Pi Login in Mainnet mode will only succeed once
-the deployed URL is registered as the Production Public URL in the
-Pi portal and ownership is verified with the Production validation
-key. Payments stay inactive; app-wallet/funding is a separate
-explicit decision.
+Live verification: `/` shows loading → Pi Login only before auth,
+`/health` reports `payments_enabled: false`, `/api/terminal3/status`
+reports the sandbox session without exposing the full DID, and
+`/privacy` + `/terms` return 200 with security headers. The deployed
+URL is registered in the Pi portal, domain ownership is verified,
+and Pi Browser login has succeeded. Payments stay inactive;
+app-wallet activation/funding is a separate explicit decision.

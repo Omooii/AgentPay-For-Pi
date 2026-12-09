@@ -177,7 +177,6 @@ export async function verifyPiToken(accessToken) {
     200,
     {
       authenticated: true,
-      uid: data.uid,
       username: typeof data.username === "string" ? data.username : null,
     },
   ];

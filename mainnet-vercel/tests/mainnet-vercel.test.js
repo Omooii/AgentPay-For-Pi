@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { checkInvoice, __resetSeenNonces, getPrices, getCandles, readJson } from "../api/_lib.js";
+import { checkInvoice, __resetSeenNonces, getPrices, getCandles, readJson, verifyPiToken } from "../api/_lib.js";
 import invoiceCheckHandler from "../api/invoice/check.js";
 const invoiceCheck = ({ request }) => invoiceCheckHandler.fetch(request);
 import healthHandler from "../api/health.js";
@@ -251,7 +251,8 @@ test("terminal3 live only after mocked handshake+authenticate returns DID", asyn
   );
   assert.equal(live.t3Live, true);
   assert.equal(live.t3Mode, "t3-live-sandbox");
-  assert.equal(live.t3Did, "did:t3n:test-only");
+  assert.ok(!("t3Did" in live), "public status must not expose full DID");
+  assert.ok(!JSON.stringify(live).includes("did:t3n:test-only"));
   assert.equal(live.payments_enabled, false);
 
   // Robust fallbacks: raw 40-hex value and client.getDid().value.
@@ -281,4 +282,48 @@ test("terminal3 live only after mocked handshake+authenticate returns DID", asyn
   assert.equal(failed.stage, "handshake");
   assert.ok(!JSON.stringify(failed).includes("internal detail"));
   __resetTerminal3Cache();
+});
+
+test("auth response does not return UID to browser", async () => {
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(
+    JSON.stringify({ uid: "secret-uid", username: "tester" }),
+    { status: 200, headers: { "Content-Type": "application/json" } });
+  try {
+    const [status, result] = await verifyPiToken("test-token");
+    assert.equal(status, 200);
+    assert.equal(result.authenticated, true);
+    assert.equal(result.username, "tester");
+    assert.ok(!("uid" in result));
+    assert.ok(!JSON.stringify(result).includes("secret-uid"));
+  } finally { globalThis.fetch = realFetch; }
+  assert.ok(!appJs.includes("result.uid"));
+});
+
+test("home invoice button and asset search navigate usefully", () => {
+  assert.match(inside, /<button type="button" class="promo-badge" data-goto="pay">Cek/);
+  assert.match(appJs, /asset-search.*addEventListener\("input"/s);
+  assert.match(appJs, /data-panel="pasar"/);
+  assert.match(appJs, /showTab\("pasar"\)/);
+  assert.ok(!appJs.includes("data.t3Did"), "UI must not display full DID");
+});
+
+test("docs and legal pages reflect verified live honest status", () => {
+  const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
+  const audit = readFileSync(new URL("../AUDIT.md", import.meta.url), "utf8");
+  const midterm = readFileSync(new URL("../MIDTERM-DEMO.md", import.meta.url), "utf8");
+  const privacy = readFileSync(new URL("../privacy.html", import.meta.url), "utf8");
+  const terms = readFileSync(new URL("../terms.html", import.meta.url), "utf8");
+  for (const doc of [readme, audit, midterm]) {
+    assert.match(doc, /domain.*verified|domain terverifikasi/i);
+    assert.match(doc, /Pi Browser login succeeded|login Pi Browser berhasil/i);
+    assert.match(doc, /Terminal 3.*sandbox/i);
+    assert.match(doc, /payments remain inactive|pembayaran Pi tetap belum aktif/i);
+  }
+  assert.ok(!readme.includes("No `validation-key.txt` yet"));
+  assert.match(privacy, /sandbox/);
+  assert.match(privacy, /does not return the full Terminal 3 DID/);
+  assert.match(privacy, /hosted on Vercel/);
+  assert.match(privacy, /yahikoshi9@gmail\.com/);
+  assert.match(terms, /Terminal 3.*sandbox/);
 });

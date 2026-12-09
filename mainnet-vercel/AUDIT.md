@@ -1,19 +1,18 @@
 # Audit — AgentPay Pi Mainnet Candidate (9 Dec 2026)
 
 AI-assisted self-audit by Boone, **not** an independent third-party audit.
-Scope: local candidate only. Nothing deployed, submitted, funded, or
-activated during this audit. Tests after fixes: **11/11 pass**
-(`npm test`).
+Original scope was the local candidate; the 9 Dec 2026 re-audit addendum
+below covers the deployed Vercel Mainnet candidate. Nothing was submitted,
+funded, or payment-activated during these audits.
 
-## Verdict
+## Verdict (updated 9 Dec 2026 re-audit)
 
-- **GO** for deploying this candidate to a separate free Cloudflare
-  Pages web domain as an honest Mainnet-candidate preview.
-- **NO-GO** for Pi portal Production submission and for real Pi
-  payments until: Production validation key placed and ownership
-  verified, Production Public URL registered, Pi Login tested in Pi
-  Browser on the deployed domain, app-wallet decision made, and
-  replay storage moved to KV/Durable Object.
+- **GO** for Pi Next mid-term submission as an honest Mainnet
+  candidate: domain ownership verified, Pi Browser login succeeded,
+  Terminal 3 sandbox session live, payments inactive.
+- **NO-GO** for real Pi payments / production-ready claims until:
+  app-wallet decision made, merchant-signed invoices, durable
+  anti-replay storage, rate limiting, and a real-merchant test.
 
 ## Checked and passing
 
@@ -48,9 +47,9 @@ activated during this audit. Tests after fixes: **11/11 pass**
   as unavailable. Client validates numeric price fields before render.
 - **Privacy/Terms**: honest candidate status, no payments, no balance,
   token verification-only, nonce memory disclosed, no passphrase asked.
-- **Validation key**: `public/validation-key.txt` intentionally absent.
-  No placeholder/fake key was created; the Production key must come
-  from the Pi portal (never reuse the Testnet key).
+- **Validation key**: full Production key installed at
+  `validation-key.txt`; Pi domain ownership verified and Pi Browser
+  login succeeded on the deployed Mainnet domain.
 
 ## Findings fixed in this audit
 
@@ -89,28 +88,14 @@ activated during this audit. Tests after fixes: **11/11 pass**
 - App wallet "Not set up" decision is still open. Do not fund or
   activate payments just to pass a form.
 
-## Exact next deploy steps (need Tatang approval/action)
+## Deployment status (9 Dec 2026)
 
-1. Tatang approves creating a second free Cloudflare Pages project,
-   suggested name `agentpay-for-pi-mainnet` (separate `pages.dev`
-   domain; Testnet app untouched). Candidate is not in a Git repo, so
-   deploy by direct upload from this folder so `functions/` is
-   included, e.g. `npx wrangler pages deploy public
-   --project-name agentpay-for-pi-mainnet` run from
-   `mainnet-candidate/` after Tatang logs in to Cloudflare himself.
-   Dashboard drag-and-drop of `public/` alone would lose the API
-   functions — do not use it.
-2. Verify on the new domain: `/` shows loading → Pi Login only,
-   `/health` returns `payments_enabled: false`, `/privacy` and
-   `/terms` return 200, security headers present.
-3. Tatang copies the Production validation key from the Pi portal;
-   place it as `public/validation-key.txt`, redeploy, verify
-   `GET /validation-key.txt` = 200 and ownership in the portal.
-4. Set the Production Public URL in the Pi portal to the new domain,
-   then Tatang tests Pi Login in Pi Browser on that domain.
-5. Only then submit the Pi Next mid-term form (deadline
-   16 Dec 2026 14:59 WIB) with the demo video. Payments stay inactive;
-   app-wallet/funding is a separate explicit decision.
+Deployed on Vercel at https://agent-pay-mainnet.vercel.app/ from branch
+`mainnet-vercel`, root directory `mainnet-vercel`. Production Public URL
+registered in the Pi portal, domain ownership verified with the full
+Production validation key, and Pi Browser login succeeded. Pi payments
+remain inactive and the app wallet has not been activated/funded.
+Mid-term submission remains Tatang's explicit action.
 
 ## Vercel adaptation note (9 Dec 2026)
 
@@ -121,9 +106,9 @@ Pages Functions converted to Vercel serverless fetch handlers under
 headers, `/health` rewrite, `cleanUrls` for `/privacy` and `/terms`.
 No logic, labels, or honest-status wording changed. Tests: 13/13
 pass (`npm test`), including Vercel config and handler method checks.
-Verdict unchanged: GO for web preview deploy, NO-GO for Production
-submission / real payments until validation key, portal URL, and
-Pi Browser login test are done.
+That verdict was superseded by the 9 Dec 2026 re-audit above after
+domain verification, successful Pi Browser login, and Terminal 3
+sandbox session verification.
 
 ## Terminal 3 backend integration (9 Dec 2026)
 
@@ -146,8 +131,9 @@ or stored.
 - `t3Live: true` only after server handshake + authenticate return a
   `did:` identifier. Sandbox by default; production only via explicit
   `T3N_ENV=production`. Session result cached per warm instance
-  (failures 60s) to avoid repeat handshakes from the public status
-  route; response contains only live/mode/DID/payments flag.
+  (live 10 minutes, failures 60s) to avoid repeat handshakes from the
+  public status route; response contains only live/mode/payments flag
+  and never the full DID.
 - UI: Lainnya card "Privasi Terminal 3" starts **Belum aktif**
   (test-enforced per-card label), checked only after Pi login, and
   even when live reads "Sesi privasi aktif · Pembayaran belum aktif".
@@ -155,7 +141,22 @@ or stored.
 - `/health` stays cheap: adds `terminal3_configured` boolean only,
   no session init. Pi payments remain inactive; CSP/security headers
   unchanged (status fetch is same-origin).
-- Remaining verification (owner action): Tatang adds `T3N_API_KEY`
-  in Vercel Production env himself, redeploys, then
-  `/api/terminal3/status` must show `t3Live: true` with the expected
-  DID before anyone claims Terminal 3 is live. Until then: Belum aktif.
+- Verified 9 Dec 2026: owner added `T3N_API_KEY` in Vercel himself;
+  `/api/terminal3/status` shows `t3Live: true`,
+  `t3Mode: "t3-live-sandbox"`, `payments_enabled: false`. This is a
+  sandbox identity/privacy session, not production Terminal 3 and not
+  Pi payment activation.
+
+## Re-audit fixes (9 Dec 2026)
+
+- Stale README/AUDIT/MIDTERM status updated to the verified live state.
+- Public Terminal 3 status no longer returns the full DID; live cache
+  now expires after 10 minutes instead of lasting for the warm instance.
+- Pi auth response no longer returns the UID to the browser.
+- Privacy/Terms now disclose Terminal 3 sandbox mode, Vercel hosting,
+  data sent/not sent, nonce memory, and privacy contact.
+- Home "Cek invoice" is a real button to Pay; asset search opens Pasar
+  and filters the market list.
+- Remaining NO-GO for real payments: app wallet not activated,
+  merchant-signed invoices absent, anti-replay not durable, no dedicated
+  rate limiting, and no real-merchant payment test.

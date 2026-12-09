@@ -4,7 +4,12 @@
 memeriksa invoice merchant dan batas belanja sebelum pembayaran dibuat.
 Edisi ini adalah **Edisi Pi — Staging/Testnet** untuk Pi Network.
 
-**Demo live:** https://agentpay-for-pi.pages.dev/
+**Demo live Testnet:** https://agentpay-for-pi.pages.dev/
+
+**Kandidat Mainnet live:** https://agent-pay-mainnet.vercel.app/
+(branch `mainnet-vercel`, folder `mainnet-vercel/`; domain terverifikasi,
+login Pi Browser berhasil, Terminal 3 sandbox live, pembayaran Pi belum
+aktif, app wallet belum diaktifkan)
 
 **Video demo:** https://youtube.com/shorts/uzjL_9FPeas
 (AgentPay Wallet + Bond Gold, Pi Testnet)
@@ -41,7 +46,8 @@ https://youtube.com/shorts/SmbR5FDCfWc
 - **Harga real** — `GET /api/prices`: harga pasar nyata
   USDT/USDC/BTC/ETH/ZEC/BNB/SOL/XRP dari Coinbase Exchange public API
   (tanpa API key), cache 60 detik, fallback berlabel `stale` bila gagal.
-  USDC memakai peg $1 sebagai referensi.
+  Pada build Testnet ini USDC memakai peg $1 sebagai referensi;
+  kandidat Mainnet mengambil USDC dari Coinbase dan tidak mengarang harga.
 - **Candle nyata** — `GET /api/candles?symbol=BTC`: candle per jam nyata
   Coinbase Exchange (48 titik OHLCV) untuk grafik besar dan sparkline.
 - **Trading — Swap** — tab Swap/Limit, kartu token dari/ke (termasuk
