@@ -7,6 +7,7 @@
 <p>AgentPay Wallet (Pi edition) is a Pi Mainnet candidate build. Pi payments are not enabled yet, no balance is displayed, and no funds move in this build. It uses Pi Login to verify the user's Pi identity. The access token is sent to the app server only for verification against the Pi Platform API and is not stored or logged.</p>
 <p>Market prices shown inside the app are public reference data fetched server-side from Coinbase; they are not user balances or tradable products. Invoice checks re-verify the Pi access token server-side and use merchant name, amount, spending limit, expiry, and a random nonce. The app keeps used nonces in server memory to detect replay and does not sell personal data.</p>
 <p>The agent never asks for or stores a Pi passphrase, private key, or wallet seed. Payments, when enabled, will require the user's approval in Pi Browser.</p>
+<p>The Terminal 3 privacy card checks a backend-only identity session status. No Pi access token, document, or personal data is sent to Terminal 3 by this build; the server key stays in the deployment environment and is never exposed to the browser. Until the server verifies a live session, Terminal 3 is labelled not active.</p>
 <p>This policy will be updated before payments are enabled or any material change in data processing.</p>
 <p><a href="/">Back to AgentPay Wallet</a></p>
 </main></body></html>

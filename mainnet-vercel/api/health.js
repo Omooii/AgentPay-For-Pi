@@ -11,6 +11,9 @@ export default {
       ok: true,
       network: "mainnet-candidate",
       payments_enabled: false,
+      // Cheap config flag only (no session init on health). Live status is
+      // verified separately at /api/terminal3/status (t3Live).
+      terminal3_configured: Boolean(process.env.T3N_API_KEY),
     });
   },
 };

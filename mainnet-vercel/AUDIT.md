@@ -124,3 +124,38 @@ pass (`npm test`), including Vercel config and handler method checks.
 Verdict unchanged: GO for web preview deploy, NO-GO for Production
 submission / real payments until validation key, portal URL, and
 Pi Browser login test are done.
+
+## Terminal 3 backend integration (9 Dec 2026)
+
+AI-assisted self-audit addendum, not an independent audit. Tatang
+approved activating Terminal 3 in the Pi Mainnet web; this change only
+prepares the backend. Nothing deployed, submitted, funded, or
+payment-activated by this change, and no secret was requested, seen,
+or stored.
+
+- `api/_terminal3.js` + `api/terminal3/status.js`: Vercel Node
+  endpoint `GET /api/terminal3/status`. Key read only from
+  `T3N_API_KEY` env; SDK (`@terminal3/t3n-sdk` ^5.45.0, same version
+  as PrivCheck) dynamically imported only when a key exists, so the
+  no-key path loads no WASM and touches no network.
+- Fail closed: missing/malformed key, SDK import/WASM/manifest/
+  handshake/authenticate failure, missing DID, or 20s timeout all
+  return `t3Live: false`, `t3Mode: "belum-aktif"`,
+  `payments_enabled: false`. Only the failing stage name is surfaced;
+  SDK error text and key material are never returned or logged.
+- `t3Live: true` only after server handshake + authenticate return a
+  `did:` identifier. Sandbox by default; production only via explicit
+  `T3N_ENV=production`. Session result cached per warm instance
+  (failures 60s) to avoid repeat handshakes from the public status
+  route; response contains only live/mode/DID/payments flag.
+- UI: Lainnya card "Privasi Terminal 3" starts **Belum aktif**
+  (test-enforced per-card label), checked only after Pi login, and
+  even when live reads "Sesi privasi aktif · Pembayaran belum aktif".
+  No Pi token/document/personal data is sent to Terminal 3.
+- `/health` stays cheap: adds `terminal3_configured` boolean only,
+  no session init. Pi payments remain inactive; CSP/security headers
+  unchanged (status fetch is same-origin).
+- Remaining verification (owner action): Tatang adds `T3N_API_KEY`
+  in Vercel Production env himself, redeploys, then
+  `/api/terminal3/status` must show `t3Live: true` with the expected
+  DID before anyone claims Terminal 3 is live. Until then: Belum aktif.

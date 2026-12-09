@@ -240,6 +240,35 @@ async function loadMarket() {
   drawChart(document.querySelector("#price-chart"), btc);
 }
 
+// ---------- Terminal 3 privacy session (backend status only) ----------
+// The server key never reaches the browser. Until the backend verifies a
+// live session (t3Live:true) the card stays "Belum aktif". Even when live,
+// this is identity/privacy only — Pi payments remain belum aktif.
+async function loadTerminal3Status() {
+  const tag = document.querySelector("#t3-tag");
+  const status = document.querySelector("#t3-status");
+  if (!tag || !status) return;
+  try {
+    const res = await fetch("/api/terminal3/status");
+    const data = await res.json();
+    if (data && data.t3Live === true) {
+      tag.textContent = "Sesi privasi aktif · Pembayaran belum aktif";
+      status.textContent =
+        "Sesi privasi Terminal 3 terverifikasi di server" +
+        (data.t3Did ? " (" + data.t3Did + ")" : "") +
+        ". Pembayaran Pi tetap belum aktif.";
+    } else {
+      tag.textContent = "Belum aktif";
+      status.textContent =
+        "Terminal 3 belum aktif di server. Pembayaran Pi juga belum aktif.";
+    }
+  } catch {
+    tag.textContent = "Belum aktif";
+    status.textContent =
+      "Status Terminal 3 tidak dapat diperiksa. Dianggap belum aktif.";
+  }
+}
+
 // ---------- Login ----------
 function showHome(username) {
   const name = username || "Pengguna Pi";
@@ -248,6 +277,7 @@ function showHome(username) {
   loginScreen.hidden = true;
   homeScreen.hidden = false;
   loadMarket();
+  loadTerminal3Status();
 }
 
 loginButton.addEventListener("click", async () => {

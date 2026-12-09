@@ -1,0 +1,173 @@
+// Terminal 3 privacy-session status — backend only (Vercel Node runtime).
+//
+// The account owner's key is read ONLY from the Vercel environment variable
+// T3N_API_KEY. It is never sent to the browser, stored in code, or logged.
+// Fail closed: with no env var, a malformed key, or any SDK/session failure
+// this returns t3Live:false and the UI keeps its "Belum aktif" label. A live
+// claim (t3Live:true) is made only after the SDK handshake + authenticate
+// actually succeed on the server. This never enables Pi payments.
+//
+// Pattern adapted from the PrivCheck Terminal 3 service, where the same SDK
+// session flow is proven on Node.js (it cannot run on Cloudflare Workers
+// because the SDK loads WASM dynamically; Vercel functions run Node).
+
+const FAILED_TTL_MS = 60_000;
+const SESSION_TIMEOUT_MS = 20_000;
+
+let cached = null;
+let cachedAt = 0;
+let inFlight = null;
+
+// SDK expects an Ethereum private key as 0x-prefixed hex. Accept the same
+// key pasted without the prefix or with surrounding whitespace/quotes
+// (common when copying into a dashboard env field). Anything that is not
+// exactly 32 bytes of hex is rejected; the value is never logged.
+export function normalizeT3PrivateKey(raw) {
+  if (typeof raw !== "string" || !raw) return null;
+  const cleaned = raw.trim().replace(/^["']|["']$/g, "").trim();
+  const hex =
+    cleaned.startsWith("0x") || cleaned.startsWith("0X")
+      ? cleaned.slice(2)
+      : cleaned;
+  return /^[0-9a-fA-F]{64}$/.test(hex) ? `0x${hex.toLowerCase()}` : null;
+}
+
+function inactive(reason, stage) {
+  return {
+    ok: true,
+    t3Live: false,
+    t3Mode: "belum-aktif",
+    t3Did: null,
+    payments_enabled: false,
+    reason,
+    ...(stage ? { stage } : {}),
+  };
+}
+
+async function initSession(env, importSdk) {
+  const rawKey = env.T3N_API_KEY;
+  if (!rawKey) {
+    return inactive(
+      "Terminal 3 belum aktif: T3N_API_KEY belum diatur di environment server."
+    );
+  }
+  const privateKey = normalizeT3PrivateKey(rawKey);
+  if (!privateKey) {
+    return inactive(
+      "Terminal 3 belum aktif: format kunci server tidak valid.",
+      "key-format"
+    );
+  }
+  // "sandbox" is the public test network; production is explicit opt-in.
+  const envName = env.T3N_ENV === "production" ? "production" : "sandbox";
+
+  // Safe diagnostic: only the failing stage name is ever surfaced, never
+  // SDK error text, URLs, or key material.
+  let stage = "sdk-import";
+  try {
+    const sdk = await importSdk();
+    const {
+      T3nClient,
+      loadWasmComponent,
+      createEthAuthInput,
+      eth_get_address,
+      metamask_sign,
+      fetchTrustedManifest,
+      setEnvironment,
+    } = sdk;
+    setEnvironment(envName);
+    stage = "wasm-load";
+    const wasmComponent = await loadWasmComponent();
+    stage = "manifest-fetch";
+    const trustAnchor = await fetchTrustedManifest(envName);
+    stage = "key-address";
+    const address = eth_get_address(privateKey);
+    const client = new T3nClient({
+      trustAnchor,
+      wasmComponent,
+      handlers: { EthSign: metamask_sign(address, undefined, privateKey) },
+    });
+    stage = "handshake";
+    await client.handshake();
+    stage = "authenticate";
+    const authResult = await client.authenticate(createEthAuthInput(address));
+    const did =
+      typeof authResult === "string"
+        ? authResult
+        : authResult && typeof authResult.did === "string"
+          ? authResult.did
+          : null;
+    if (!did || !did.startsWith("did:")) {
+      return inactive(
+        "Terminal 3 belum aktif: sesi tidak mengembalikan DID.",
+        "authenticate"
+      );
+    }
+    return {
+      ok: true,
+      t3Live: true,
+      t3Mode: envName === "production" ? "t3-live-production" : "t3-live-sandbox",
+      t3Did: did,
+      payments_enabled: false,
+      reason:
+        "Sesi privasi Terminal 3 terverifikasi di server. Pembayaran Pi tetap belum aktif.",
+    };
+  } catch (err) {
+    console.error(
+      "Terminal 3 session init failed at stage:",
+      stage,
+      err instanceof Error ? err.name : "unknown error"
+    );
+    return inactive(
+      "Terminal 3 belum aktif: sesi server belum berhasil dibuat.",
+      stage
+    );
+  }
+}
+
+// env/importSdk are injectable for tests; production defaults read the real
+// Vercel environment and dynamically import the SDK only when a key exists,
+// so the no-key path never loads WASM or touches the network.
+export async function getTerminal3Status(
+  env = process.env,
+  importSdk = () => import("@terminal3/t3n-sdk")
+) {
+  if (cached && (cached.t3Live || Date.now() - cachedAt < FAILED_TTL_MS)) {
+    return cached;
+  }
+  if (inFlight) return inFlight;
+  inFlight = (async () => {
+    let timer;
+    try {
+      const result = await Promise.race([
+        initSession(env, importSdk),
+        new Promise((resolve) => {
+          timer = setTimeout(
+            () =>
+              resolve(
+                inactive(
+                  "Terminal 3 belum aktif: sesi server melewati batas waktu.",
+                  "timeout"
+                )
+              ),
+            SESSION_TIMEOUT_MS
+          );
+        }),
+      ]);
+      cached = result;
+      cachedAt = Date.now();
+      return result;
+    } finally {
+      clearTimeout(timer);
+      inFlight = null;
+    }
+  })();
+  return inFlight;
+}
+
+// Test-only helper so node --test can isolate cache cases.
+export function __resetTerminal3Cache() {
+  cached = null;
+  cachedAt = 0;
+  inFlight = null;
+}

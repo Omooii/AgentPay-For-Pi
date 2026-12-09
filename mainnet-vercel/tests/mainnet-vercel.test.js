@@ -6,6 +6,12 @@ import invoiceCheckHandler from "../api/invoice/check.js";
 const invoiceCheck = ({ request }) => invoiceCheckHandler.fetch(request);
 import healthHandler from "../api/health.js";
 const health = ({ request }) => healthHandler.fetch(request);
+import {
+  getTerminal3Status,
+  normalizeT3PrivateKey,
+  __resetTerminal3Cache,
+} from "../api/_terminal3.js";
+import t3StatusHandler from "../api/terminal3/status.js";
 
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const appJs = readFileSync(new URL("../app.js", import.meta.url), "utf8");
@@ -40,7 +46,7 @@ test("every feature/balance/money card carries its own Belum aktif label", () =>
   const cards = inside.match(/<section[^>]*class="[^"]*(?:card|balance-card|promo)[^"]*"[^>]*>/g) || [];
   assert.ok(cards.length >= 10, `expected many cards, got ${cards.length}`);
   // Each card opening must be immediately followed by a tag chip.
-  const labelled = inside.match(/<section[^>]*class="[^"]*(?:card|balance-card|promo)[^"]*"[^>]*><span class="tag">[^<]*(?:Belum aktif|belum aktif)[^<]*<\/span>/g) || [];
+  const labelled = inside.match(/<section[^>]*class="[^"]*(?:card|balance-card|promo)[^"]*"[^>]*><span class="tag"[^>]*>[^<]*(?:Belum aktif|belum aktif)[^<]*<\/span>/g) || [];
   assert.equal(labelled.length, cards.length,
     `unlabelled cards: ${cards.length - labelled.length} of ${cards.length}`);
   assert.ok((inside.match(/Simulasi \/ belum aktif|Simulasi \/ Belum aktif/g) || []).length >= 8);
@@ -83,6 +89,7 @@ test("health reports mainnet-candidate with payments disabled", async () => {
   assert.equal(body.ok, true);
   assert.equal(body.network, "mainnet-candidate");
   assert.equal(body.payments_enabled, false);
+  assert.equal(typeof body.terminal3_configured, "boolean");
 });
 
 test("invoice check approves within limit, blocks over limit and replay", () => {
@@ -176,4 +183,84 @@ test("api handlers reject wrong methods", async () => {
   assert.equal(post.status, 405);
   const get = await invoiceCheckHandler.fetch(new Request("https://example.test/api/invoice/check"));
   assert.equal(get.status, 405);
+  const t3Post = await t3StatusHandler.fetch(
+    new Request("https://example.test/api/terminal3/status", { method: "POST" })
+  );
+  assert.equal(t3Post.status, 405);
+});
+
+test("terminal3 card is inside-only, labelled Belum aktif, payments stay off", () => {
+  assert.ok(!loginSection.includes("Terminal 3"), "no T3 before login");
+  assert.match(inside, /Privasi Terminal 3/);
+  assert.match(inside, /id="t3-tag">Belum aktif<\/span>/);
+  assert.match(inside, /pembayaran Pi tetap/);
+  assert.match(appJs, /fetch\("\/api\/terminal3\/status"\)/);
+  assert.match(appJs, /data\.t3Live === true/);
+  assert.ok(!appJs.includes("T3N_API_KEY"), "secret name/value never in browser code");
+  const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+  assert.equal(pkg.dependencies["@terminal3/t3n-sdk"], "^5.45.0");
+});
+
+test("terminal3 fail-closed: no env or bad key never claims live, SDK untouched", async () => {
+  __resetTerminal3Cache();
+  let imports = 0;
+  const importSdk = async () => { imports += 1; throw new Error("must not load"); };
+  const noEnv = await getTerminal3Status({}, importSdk);
+  assert.equal(noEnv.t3Live, false);
+  assert.equal(noEnv.t3Mode, "belum-aktif");
+  assert.equal(noEnv.payments_enabled, false);
+  assert.equal(imports, 0, "no SDK/WASM load without env key");
+
+  __resetTerminal3Cache();
+  const badKey = await getTerminal3Status({ T3N_API_KEY: "not-a-key" }, importSdk);
+  assert.equal(badKey.t3Live, false);
+  assert.equal(badKey.stage, "key-format");
+  assert.equal(imports, 0);
+  assert.ok(!JSON.stringify(badKey).includes("not-a-key"), "key material never echoed");
+
+  assert.equal(normalizeT3PrivateKey("  " + "ab".repeat(32) + " "), "0x" + "ab".repeat(32));
+  assert.equal(normalizeT3PrivateKey("0x" + "AB".repeat(32)), "0x" + "ab".repeat(32));
+  assert.equal(normalizeT3PrivateKey("xyz"), null);
+  assert.equal(normalizeT3PrivateKey(undefined), null);
+});
+
+test("terminal3 live only after mocked handshake+authenticate returns DID", async () => {
+  __resetTerminal3Cache();
+  const fakeSdk = {
+    setEnvironment() {},
+    loadWasmComponent: async () => ({}),
+    fetchTrustedManifest: async () => ({}),
+    eth_get_address: () => "0x0000000000000000000000000000000000000001",
+    metamask_sign: () => async () => "sig",
+    createEthAuthInput: (address) => ({ address }),
+    T3nClient: class {
+      async handshake() {}
+      async authenticate() { return { did: "did:t3n:test-only" }; }
+    },
+  };
+  const live = await getTerminal3Status(
+    { T3N_API_KEY: "cd".repeat(32) },
+    async () => fakeSdk
+  );
+  assert.equal(live.t3Live, true);
+  assert.equal(live.t3Mode, "t3-live-sandbox");
+  assert.equal(live.t3Did, "did:t3n:test-only");
+  assert.equal(live.payments_enabled, false);
+
+  __resetTerminal3Cache();
+  const failingSdk = {
+    ...fakeSdk,
+    T3nClient: class {
+      async handshake() { throw new Error("internal detail must not leak"); }
+      async authenticate() { return { did: "did:t3n:never" }; }
+    },
+  };
+  const failed = await getTerminal3Status(
+    { T3N_API_KEY: "cd".repeat(32) },
+    async () => failingSdk
+  );
+  assert.equal(failed.t3Live, false);
+  assert.equal(failed.stage, "handshake");
+  assert.ok(!JSON.stringify(failed).includes("internal detail"));
+  __resetTerminal3Cache();
 });
