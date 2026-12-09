@@ -43,7 +43,16 @@ Terminal 3 backend session is live in **sandbox** mode
   and the Lainnya card stays **Belum aktif**. `t3Live: true` is claimed
   only after the SDK handshake + authenticate succeed on the server
   (sandbox by default; `T3N_ENV=production` is explicit opt-in).
-  The public status route never returns the full DID. Terminal 3 is
+  The public status route never returns the full DID. After
+  authenticate it also takes a read-only credits snapshot via the SDK
+  5.45 self-only sealed reads `getBalance()` + `getUsage({limit:1})`,
+  but returns only an aggregate verdict
+  (`credits: {status: "measured"|"unavailable"|"not-measured",
+  consumption: "not-claimed"}`) — never the raw balance or usage feed.
+  A snapshot measures credits; it does not prove consumption, which
+  would need charge-delta evidence around a real metered operation.
+  If the snapshot fails, the authenticated session stays live and
+  `credits.status` is honestly `"unavailable"`. Terminal 3 is
   identity/privacy only — it never enables Pi payments.
 - Known limitation: replay nonces live in server memory per warm
   instance. Before real payments: durable nonce store, merchant-signed
@@ -64,7 +73,7 @@ Terminal 3 backend session is live in **sandbox** mode
   Permissions-Policy), `cleanUrls` (`/privacy`, `/terms`), and the
   `/health` rewrite. No build command. The only environment variable
   is `T3N_API_KEY` (Terminal 3, optional/fail-closed; see below).
-- `tests/` — `npm test` (19 tests: per-card Belum aktif labels,
+- `tests/` — `npm test` (20 tests: per-card Belum aktif labels,
   honest-status checks, invoice/auth guards, Vercel config,
   Terminal 3 fail-closed/live-mock checks).
 
@@ -85,7 +94,8 @@ Terminal 3 backend session is live in **sandbox** mode
 
 Live verification: `/` shows loading → Pi Login only before auth,
 `/health` reports `payments_enabled: false`, `/api/terminal3/status`
-reports the sandbox session without exposing the full DID, and
+reports the sandbox session and aggregate credits verdict without
+exposing the full DID, raw balance, or usage feed, and
 `/privacy` + `/terms` return 200 with security headers. The deployed
 URL is registered in the Pi portal, domain ownership is verified,
 and Pi Browser login has succeeded. Payments stay inactive;

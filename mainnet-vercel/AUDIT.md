@@ -147,6 +147,43 @@ or stored.
   sandbox identity/privacy session, not production Terminal 3 and not
   Pi payment activation.
 
+## Terminal 3 credits snapshot (9 Dec 2026)
+
+- After handshake + authenticate, `api/_terminal3.js` calls the SDK
+  5.45 (`@terminal3/t3n-sdk` ^5.45.0, types verified from the published
+  package) self-only sealed reads `getBalance(): BalanceRow` and
+  `getUsage({limit:1}): UsagePage`, sequentially on the authenticated
+  session. Shapes are validated internally, then raw amounts/entries
+  are discarded. Public status returns only
+  `credits: {status, source?, consumption: "not-claimed"}` with
+  `status` one of `measured` (both reads returned valid shapes),
+  `unavailable` (live session, snapshot read missing/failed/malformed),
+  or `not-measured` (no live session). Never the DID, raw balance, raw
+  usage entries/counterparties/notes, or secrets.
+- Honest semantics: `getBalance`/`getUsage` are reads. A measured
+  snapshot is not credits consumed; consumption is never claimed from
+  a snapshot alone. Proving consumption requires a real metered
+  operation plus before/after charge evidence (e.g. a new `charge`
+  usage entry / balance delta attributable to that operation).
+- Failure choice: snapshot failure does not invalidate an
+  authenticated session, so `t3Live` can stay `true` (sandbox) with
+  `credits.status: "unavailable"`. Session/auth failure still fails
+  closed (`t3Live: false`). `payments_enabled` stays `false` in every
+  branch; health stays a cheap config flag with no session init.
+- `execute()` product operation assessed, NOT implemented: SDK 5.45
+  types expose only a generic `execute(payload: unknown)` and name no
+  invoice-privacy-proof contract, function, or args schema; metered
+  actions bill the caller's credits (charge reasons include invocation
+  fuel/host calls), and nothing in the types proves a sandbox execute
+  is free, safe, or idempotent. Inventing a payload could charge the
+  account and would not record a verifiable proof. Exact operation
+  needed before wiring: a named registered Terminal 3 contract +
+  function that records a hash-only invoice privacy proof, its args
+  schema and authorisation/delegation requirements, sandbox metering
+  terms, and idempotency/replay behaviour — then implement behind
+  verified Pi login with before/after `getUsage` charge-delta checks.
+  No fake consumption counter is used.
+
 ## Re-audit fixes (9 Dec 2026)
 
 - Stale README/AUDIT/MIDTERM status updated to the verified live state.

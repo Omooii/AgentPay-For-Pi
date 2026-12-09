@@ -10,6 +10,7 @@ import {
   extractDid,
   getTerminal3Status,
   normalizeT3PrivateKey,
+  summarizeCreditsSnapshot,
   __resetTerminal3Cache,
 } from "../api/_terminal3.js";
 import t3StatusHandler from "../api/terminal3/status.js";
@@ -210,6 +211,7 @@ test("terminal3 fail-closed: no env or bad key never claims live, SDK untouched"
   assert.equal(noEnv.t3Live, false);
   assert.equal(noEnv.t3Mode, "belum-aktif");
   assert.equal(noEnv.payments_enabled, false);
+  assert.deepEqual(noEnv.credits, { status: "not-measured", consumption: "not-claimed" });
   assert.equal(imports, 0, "no SDK/WASM load without env key");
 
   __resetTerminal3Cache();
@@ -243,6 +245,18 @@ test("terminal3 live only after mocked handshake+authenticate returns DID", asyn
           toString() { return this.value; },
         };
       }
+      // SDK 5.45 BalanceRow / UsagePage shapes; raw values must not leak.
+      async getBalance() {
+        return { available: 987654321, reserved: 12345, last_settled_seq_no: 7, version: 3, credit_exhausted: false };
+      }
+      async getUsage(opts) {
+        assert.deepEqual(opts, { limit: 1 });
+        return {
+          balance: { available: 987654321, reserved: 12345, last_settled_seq_no: 7, version: 3, credit_exhausted: false },
+          entries: [{ seq_no: 7, kind: "mint", amount: 987654321, timestamp_ms: 1, direction: "in", counterparty: "did:t3n:counterparty-secret", note: "secret-note" }],
+          next_cursor: null,
+        };
+      }
     },
   };
   const live = await getTerminal3Status(
@@ -254,6 +268,12 @@ test("terminal3 live only after mocked handshake+authenticate returns DID", asyn
   assert.ok(!("t3Did" in live), "public status must not expose full DID");
   assert.ok(!JSON.stringify(live).includes("did:t3n:test-only"));
   assert.equal(live.payments_enabled, false);
+  assert.deepEqual(live.credits, {
+    status: "measured", source: "getBalance+getUsage", consumption: "not-claimed",
+  });
+  for (const leaked of ["987654321", "12345", "counterparty-secret", "secret-note", "available", "entries"]) {
+    assert.ok(!JSON.stringify(live).includes(leaked), `credits snapshot leak: ${leaked}`);
+  }
 
   // Robust fallbacks: raw 40-hex value and client.getDid().value.
   assert.equal(
@@ -281,6 +301,62 @@ test("terminal3 live only after mocked handshake+authenticate returns DID", asyn
   assert.equal(failed.t3Live, false);
   assert.equal(failed.stage, "handshake");
   assert.ok(!JSON.stringify(failed).includes("internal detail"));
+  __resetTerminal3Cache();
+});
+
+test("terminal3 credits snapshot failure keeps session live, honestly unavailable", async () => {
+  const baseSdk = {
+    setEnvironment() {},
+    loadWasmComponent: async () => ({}),
+    fetchTrustedManifest: async () => ({}),
+    eth_get_address: () => "0x0000000000000000000000000000000000000001",
+    metamask_sign: () => async () => "sig",
+    createEthAuthInput: (address) => ({ address }),
+  };
+  const authResult = () => ({ value: "did:t3n:test-only", toString() { return this.value; } });
+  // Snapshot read throws: session still live, no consumption claimed.
+  __resetTerminal3Cache();
+  const throwing = await getTerminal3Status(
+    { T3N_API_KEY: "cd".repeat(32) },
+    async () => ({ ...baseSdk, T3nClient: class {
+      async handshake() {}
+      async authenticate() { return authResult(); }
+      async getBalance() { throw new Error("internal balance detail must not leak"); }
+      async getUsage() { throw new Error("must not be reached with raw detail"); }
+    } })
+  );
+  assert.equal(throwing.t3Live, true);
+  assert.equal(throwing.t3Mode, "t3-live-sandbox");
+  assert.deepEqual(throwing.credits, {
+    status: "unavailable", source: "getBalance+getUsage", consumption: "not-claimed",
+  });
+  assert.equal(throwing.payments_enabled, false);
+  assert.ok(!JSON.stringify(throwing).includes("internal balance detail"));
+  assert.ok(!JSON.stringify(throwing).includes("did:t3n:test-only"));
+
+  // Missing snapshot methods (older SDK shape): same honest verdict.
+  __resetTerminal3Cache();
+  const missing = await getTerminal3Status(
+    { T3N_API_KEY: "cd".repeat(32) },
+    async () => ({ ...baseSdk, T3nClient: class {
+      async handshake() {}
+      async authenticate() { return authResult(); }
+    } })
+  );
+  assert.equal(missing.t3Live, true);
+  assert.equal(missing.credits.status, "unavailable");
+  assert.equal(missing.payments_enabled, false);
+
+  // Malformed snapshot shapes never count as measured.
+  assert.equal(summarizeCreditsSnapshot(null, null).status, "unavailable");
+  assert.equal(summarizeCreditsSnapshot(
+    { available: -1, reserved: 0, last_settled_seq_no: 0, version: 0, credit_exhausted: false },
+    { balance: { available: 0, reserved: 0, last_settled_seq_no: 0, version: 0, credit_exhausted: true }, entries: [] }
+  ).status, "unavailable");
+  assert.equal(summarizeCreditsSnapshot(
+    { available: 0, reserved: 0, last_settled_seq_no: 0, version: 0, credit_exhausted: true },
+    { balance: { available: 0, reserved: 0, last_settled_seq_no: 0, version: 0, credit_exhausted: true }, entries: [] }
+  ).status, "measured");
   __resetTerminal3Cache();
 });
 

@@ -7,6 +7,22 @@
 // claim (t3Live:true) is made only after the SDK handshake + authenticate
 // actually succeed on the server. This never enables Pi payments.
 //
+// After authenticate, a read-only credits snapshot is taken with the SDK
+// 5.45 self-only sealed reads getBalance() (BalanceRow) and
+// getUsage({limit:1}) (UsagePage), verified against the installed SDK
+// types. Only an aggregate verdict leaves the server
+// (credits.status measured/unavailable/not-measured): never the DID, raw
+// balance, raw usage entries, or secrets. These reads measure a snapshot;
+// they do not by themselves prove credits were consumed, so
+// credits.consumption is always "not-claimed" here. Consumption would
+// need charge-delta evidence around a real metered operation.
+// Snapshot failure does NOT invalidate an authenticated session:
+// t3Live stays true and credits.status is honestly "unavailable".
+// No execute() product operation is wired: SDK 5.45 types name no
+// invoice-privacy-proof contract/function or args schema, and metered
+// actions bill credits, so an invented payload could charge the account
+// without proving anything. See AUDIT.md for the exact operation needed.
+//
 // Pattern adapted from the PrivCheck Terminal 3 service, where the same SDK
 // session flow is proven on Node.js (it cannot run on Cloudflare Workers
 // because the SDK loads WASM dynamically; Vercel functions run Node).
@@ -74,9 +90,65 @@ function inactive(reason, stage) {
     t3Live: false,
     t3Mode: "belum-aktif",
     payments_enabled: false,
+    credits: { status: "not-measured", consumption: "not-claimed" },
     reason,
     ...(stage ? { stage } : {}),
   };
+}
+
+function isBalanceRow(row) {
+  return Boolean(
+    row &&
+      typeof row === "object" &&
+      Number.isFinite(row.available) && row.available >= 0 &&
+      Number.isFinite(row.reserved) && row.reserved >= 0 &&
+      Number.isFinite(row.last_settled_seq_no) && row.last_settled_seq_no >= 0 &&
+      Number.isFinite(row.version) && row.version >= 0 &&
+      typeof row.credit_exhausted === "boolean"
+  );
+}
+
+// Aggregate-only summary of a getBalance()+getUsage() snapshot. Raw
+// amounts/entries are validated for shape, then discarded.
+export function summarizeCreditsSnapshot(balance, usage) {
+  const usageOk = Boolean(
+    usage &&
+      typeof usage === "object" &&
+      isBalanceRow(usage.balance) &&
+      Array.isArray(usage.entries) &&
+      usage.entries.every(
+        (entry) =>
+          entry &&
+          typeof entry === "object" &&
+          Number.isFinite(entry.amount) &&
+          typeof entry.kind === "string"
+      )
+  );
+  return isBalanceRow(balance) && usageOk
+    ? { status: "measured", source: "getBalance+getUsage", consumption: "not-claimed" }
+    : { status: "unavailable", source: "getBalance+getUsage", consumption: "not-claimed" };
+}
+
+async function creditsSnapshot(client) {
+  try {
+    if (
+      typeof client.getBalance !== "function" ||
+      typeof client.getUsage !== "function"
+    ) {
+      throw new Error("credits snapshot reads unavailable in SDK client");
+    }
+    // Sequential on the one authenticated session; limit:1 keeps the
+    // internally-read usage feed minimal (it is never returned).
+    const balance = await client.getBalance();
+    const usage = await client.getUsage({ limit: 1 });
+    return summarizeCreditsSnapshot(balance, usage);
+  } catch (err) {
+    console.error(
+      "Terminal 3 credits snapshot failed:",
+      err instanceof Error ? err.name : "unknown error"
+    );
+    return { status: "unavailable", source: "getBalance+getUsage", consumption: "not-claimed" };
+  }
 }
 
 async function initSession(env, importSdk) {
@@ -134,11 +206,13 @@ async function initSession(env, importSdk) {
         "authenticate"
       );
     }
+    const credits = await creditsSnapshot(client);
     return {
       ok: true,
       t3Live: true,
       t3Mode: envName === "production" ? "t3-live-production" : "t3-live-sandbox",
       payments_enabled: false,
+      credits,
       reason:
         "Sesi privasi Terminal 3 terverifikasi di server. Pembayaran Pi tetap belum aktif.",
     };
