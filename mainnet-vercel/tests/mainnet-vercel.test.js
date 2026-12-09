@@ -1,0 +1,179 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { checkInvoice, __resetSeenNonces, getPrices, getCandles, readJson } from "../api/_lib.js";
+import invoiceCheckHandler from "../api/invoice/check.js";
+const invoiceCheck = ({ request }) => invoiceCheckHandler.fetch(request);
+import healthHandler from "../api/health.js";
+const health = ({ request }) => healthHandler.fetch(request);
+
+const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const appJs = readFileSync(new URL("../app.js", import.meta.url), "utf8");
+const loginSection = html.slice(html.indexOf('id="login-screen"'), html.indexOf('id="home-screen"'));
+const inside = html.slice(html.indexOf('id="home-screen"'));
+
+test("first run: loading, then login only, home hidden, no menus before login", () => {
+  assert.match(html, /id="loading"/);
+  assert.match(html, /id="login-screen"[^>]*hidden/);
+  assert.match(html, /id="home-screen"[^>]*hidden/);
+  assert.match(loginSection, /Login dengan Pi/);
+  for (const banned of ["Futures", "Swap", "Earn", "NFT", "Pasar", "Dompet", "bottom-nav"]) {
+    assert.ok(!loginSection.includes(banned), `menu before login: ${banned}`);
+  }
+});
+
+test("inside UI matches approved Testnet structure", () => {
+  for (const tab of ["beranda", "pasar", "trading", "pay", "dompet", "lainnya"]) {
+    assert.match(inside, new RegExp(`data-panel="${tab}"`), `missing panel ${tab}`);
+  }
+  for (const label of ["Beranda", "Pasar", "Trading", "Pay", "Dompet",
+    "Tambah dana", "Kirim", "Pindai", "Kartu", "Earn", "Futures", "DApp", "Lainnya",
+    "Swap", "Deposit", "NFT", "Riwayat", "Terima", "Pergerakan pasar nyata"]) {
+    assert.ok(inside.includes(label), `missing inside label: ${label}`);
+  }
+  assert.match(inside, /id="price-chart"/);
+  assert.match(inside, /id="asset-list"/);
+  assert.match(inside, /id="wallet-list"/);
+});
+
+test("every feature/balance/money card carries its own Belum aktif label", () => {
+  const cards = inside.match(/<section[^>]*class="[^"]*(?:card|balance-card|promo)[^"]*"[^>]*>/g) || [];
+  assert.ok(cards.length >= 10, `expected many cards, got ${cards.length}`);
+  // Each card opening must be immediately followed by a tag chip.
+  const labelled = inside.match(/<section[^>]*class="[^"]*(?:card|balance-card|promo)[^"]*"[^>]*><span class="tag">[^<]*(?:Belum aktif|belum aktif)[^<]*<\/span>/g) || [];
+  assert.equal(labelled.length, cards.length,
+    `unlabelled cards: ${cards.length - labelled.length} of ${cards.length}`);
+  assert.ok((inside.match(/Simulasi \/ belum aktif|Simulasi \/ Belum aktif/g) || []).length >= 8);
+});
+
+test("contact info appears only after login with safe public links", () => {
+  assert.ok(!loginSection.includes("yahikoshi9@gmail.com"));
+  assert.ok(!loginSection.includes("boone_tatang"));
+  assert.ok(!loginSection.includes("abitatang"));
+  assert.match(inside, /Info &amp; kontak/);
+  assert.match(inside, /href="mailto:yahikoshi9@gmail\.com"/);
+  assert.match(
+    inside,
+    /href="https:\/\/x\.com\/boone_tatang" target="_blank" rel="noopener noreferrer"/
+  );
+  assert.match(inside, /<code id="discord-username">abitatang<\/code>/);
+  assert.match(inside, /id="copy-discord"[^>]*>Salin<\/button>/);
+  assert.ok(!/discord(?:app)?\.com\//i.test(inside), "do not invent a Discord URL");
+  assert.match(appJs, /navigator\.clipboard\.writeText\(username\)/);
+});
+
+test("honest mainnet: no fake balances/positions/points, money actions disabled", () => {
+  assert.match(html, /Mainnet Candidate/);
+  assert.match(html, /Pembayaran belum aktif/);
+  assert.match(inside, /Saldo Pi tidak ditampilkan/);
+  assert.match(inside, /Saldo tidak ditampilkan/);
+  for (const fake of ["100.00", "Test Pi", "SIM", "APY", "PnL asli yang", "0 fees"]) {
+    assert.ok(!inside.includes(fake), `fake/claim text present: ${fake}`);
+  }
+  assert.ok(!/\.createPayment\s*\(/.test(appJs), "must not create payments");
+  assert.ok(!/localStorage/.test(appJs), "no local fake balance storage");
+  // Swap/Futures/Earn/Deposit/NFT/Terima-Kirim buttons are disabled.
+  const disabled = inside.match(/<button[^>]*disabled[^>]*>[^<]*(?:belum aktif|Belum aktif)/g) || [];
+  assert.ok(disabled.length >= 6, `expected >=6 disabled money actions, got ${disabled.length}`);
+});
+
+test("health reports mainnet-candidate with payments disabled", async () => {
+  const res = health({ request: new Request("https://example.test/health") });
+  const body = await res.json();
+  assert.equal(body.ok, true);
+  assert.equal(body.network, "mainnet-candidate");
+  assert.equal(body.payments_enabled, false);
+});
+
+test("invoice check approves within limit, blocks over limit and replay", () => {
+  __resetSeenNonces();
+  const base = {
+    merchant: "Warung Contoh",
+    amount: "1",
+    limit: "2",
+    nonce: "test-nonce-1",
+    expires_at: Math.floor(Date.now() / 1000) + 600,
+  };
+  const [, ok] = checkInvoice(base);
+  assert.equal(ok.approved, true);
+  const [, replay] = checkInvoice(base);
+  assert.equal(replay.approved, false);
+  const [, over] = checkInvoice({ ...base, nonce: "test-nonce-2", amount: "3" });
+  assert.equal(over.approved, false);
+});
+
+test("market reference endpoints exist and never invent Pi price", async () => {
+  assert.equal(typeof getPrices, "function");
+  assert.equal(typeof getCandles, "function");
+  assert.equal(await getCandles("PI"), null, "no invented Pi candles");
+  const lib = readFileSync(new URL("../api/_lib.js", import.meta.url), "utf8");
+  assert.ok(!lib.includes('"peg"'), "no invented USDC peg price/candles");
+  assert.match(lib, /usdc: "USDC"/, "USDC price comes from Coinbase");
+});
+
+test("readJson requires JSON content type (no simple cross-origin posts)", async () => {
+  const form = new Request("https://example.test/x", {
+    method: "POST", headers: { "Content-Type": "text/plain" }, body: "{}",
+  });
+  assert.equal(await readJson(form), null);
+  const json = new Request("https://example.test/x", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: "{}",
+  });
+  assert.deepEqual(await readJson(json), {});
+});
+
+test("invoice endpoint requires server-verified Pi login", async () => {
+  __resetSeenNonces();
+  const payload = {
+    merchant: "Warung Contoh", amount: "1", limit: "2",
+    nonce: "auth-test-1", expires_at: Math.floor(Date.now() / 1000) + 600,
+  };
+  const noToken = await invoiceCheck({ request: new Request("https://example.test/api/invoice/check", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  })});
+  assert.equal(noToken.status, 400);
+  assert.equal((await noToken.json()).authenticated, false);
+
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(
+    JSON.stringify({ uid: "uid-1", username: "tester" }),
+    { status: 200, headers: { "Content-Type": "application/json" } });
+  try {
+    const ok = await invoiceCheck({ request: new Request("https://example.test/api/invoice/check", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...payload, access_token: "test-token" }),
+    })});
+    assert.equal(ok.status, 200);
+    assert.equal((await ok.json()).approved, true);
+  } finally { globalThis.fetch = realFetch; }
+});
+
+test("privacy/terms have no inline style blocked by CSP", () => {
+  for (const name of ["privacy.html", "terms.html"]) {
+    const page = readFileSync(new URL("../" + name, import.meta.url), "utf8");
+    assert.ok(!page.includes('style="'), name + " inline style");
+    assert.match(page, /payments are not enabled/i);
+  }
+});
+
+test("vercel.json: security headers, clean urls, /health rewrite, no env needed", () => {
+  const cfg = JSON.parse(readFileSync(new URL("../vercel.json", import.meta.url), "utf8"));
+  assert.equal(cfg.cleanUrls, true);
+  assert.deepEqual(cfg.rewrites, [{ source: "/health", destination: "/api/health" }]);
+  const headers = Object.fromEntries(cfg.headers[0].headers.map((h) => [h.key, h.value]));
+  assert.match(headers["Content-Security-Policy"], /default-src 'self'/);
+  assert.match(headers["Content-Security-Policy"], /script-src 'self' https:\/\/sdk\.minepi\.com/);
+  assert.match(headers["Content-Security-Policy"], /frame-ancestors 'self' https:\/\/\*\.pinet\.com/);
+  assert.equal(headers["Referrer-Policy"], "no-referrer");
+  assert.equal(headers["X-Content-Type-Options"], "nosniff");
+  assert.match(headers["Permissions-Policy"], /camera=\(\)/);
+  assert.ok(!("env" in cfg) && !("buildCommand" in cfg), "no env/build config needed");
+});
+
+test("api handlers reject wrong methods", async () => {
+  const post = await healthHandler.fetch(new Request("https://example.test/health", { method: "POST" }));
+  assert.equal(post.status, 405);
+  const get = await invoiceCheckHandler.fetch(new Request("https://example.test/api/invoice/check"));
+  assert.equal(get.status, 405);
+});

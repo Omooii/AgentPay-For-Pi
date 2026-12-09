@@ -1,0 +1,349 @@
+"use strict";
+
+// AgentPay Wallet — Pi Mainnet candidate.
+// First run: brief loading -> single Pi Login screen only.
+// After server-verified login, the inside UI matches the approved Testnet
+// AgentPay Wallet structure (Beranda/Pasar/Trading/Pay/Dompet + Lainnya),
+// Mainnet-honest: every feature/balance/money card is labelled
+// "Belum aktif / Simulasi", money actions are disabled, no balance is
+// shown, and no Pi payment is created in this build.
+
+const loadingEl = document.querySelector("#loading");
+const loginScreen = document.querySelector("#login-screen");
+const homeScreen = document.querySelector("#home-screen");
+const loginButton = document.querySelector("#login");
+const authStatus = document.querySelector("#auth-status");
+const checkStatus = document.querySelector("#check-status");
+const priceStatus = document.querySelector("#price-status");
+
+const inSandbox =
+  location.hostname === "localhost" ||
+  location.hostname === "127.0.0.1" ||
+  location.hostname.endsWith(".minepi.com");
+
+function onIncompletePaymentFound(payment) {
+  const id = payment && payment.identifier ? String(payment.identifier) : "";
+  authStatus.textContent =
+    "Pembayaran belum selesai ditemukan" + (id ? " (" + id + ")" : "") +
+    ". Jangan membayar ulang.";
+}
+
+if (window.Pi) {
+  window.Pi.init({ version: "2.0", sandbox: inSandbox });
+}
+
+function withTimeout(promise, ms, message) {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => setTimeout(() => reject(new Error(message)), ms)),
+  ]);
+}
+
+// ---------- Inside navigation (same structure as Testnet) ----------
+const TABS = ["beranda", "pasar", "trading", "pay", "dompet", "lainnya"];
+function showTab(name) {
+  for (const panel of TABS) {
+    document.querySelector('[data-panel="' + panel + '"]').hidden = panel !== name;
+  }
+  document.querySelectorAll("[data-tab]").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.tab === name);
+  });
+  window.scrollTo({ top: 0 });
+}
+function showTrading(mode) {
+  document.querySelector("#trading-swap-panel").hidden = mode !== "swap";
+  document.querySelector("#trading-futures-panel").hidden = mode !== "futures";
+  document.querySelectorAll("[data-trading-tab]").forEach((btn) => {
+    const active = btn.dataset.tradingTab === mode;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-selected", String(active));
+  });
+  if (mode === "futures") drawChart(document.querySelector("#fut-chart"), candleCache.btc);
+}
+function showLainnya(mode) {
+  document.querySelectorAll("[data-lainnya-panel]").forEach((panel) => {
+    panel.hidden = panel.dataset.lainnyaPanel !== mode;
+  });
+  document.querySelectorAll("[data-lainnya-tab]").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.lainnyaTab === mode);
+  });
+}
+document.querySelectorAll("[data-tab]").forEach((btn) => {
+  btn.addEventListener("click", () => showTab(btn.dataset.tab));
+});
+document.querySelectorAll("[data-goto]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    if (btn.dataset.tradingMode) showTrading(btn.dataset.tradingMode);
+    if (btn.dataset.lainnyaMode) showLainnya(btn.dataset.lainnyaMode);
+    showTab(btn.dataset.goto);
+  });
+});
+document.querySelectorAll("[data-trading-tab]").forEach((btn) => {
+  btn.addEventListener("click", () => showTrading(btn.dataset.tradingTab));
+});
+document.querySelectorAll("[data-lainnya-tab]").forEach((btn) => {
+  btn.addEventListener("click", () => showLainnya(btn.dataset.lainnyaTab));
+});
+document.querySelectorAll("[data-cat]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("[data-cat]").forEach((b) => b.classList.toggle("active", b === btn));
+    const note = document.querySelector("#pasar-cat-note");
+    if (btn.dataset.cat === "kripto") {
+      note.hidden = true;
+    } else {
+      note.hidden = false;
+      note.textContent = "Kategori " + btn.textContent + ": Simulasi / belum aktif di kandidat Mainnet ini.";
+    }
+  });
+});
+document.querySelectorAll("[data-coin-mode]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("[data-coin-mode]").forEach((b) => b.classList.toggle("active", b === btn));
+    document.querySelector("#coin-mode-note").textContent =
+      (btn.dataset.coinMode === "receive" ? "Terima" : "Kirim") +
+      ": Simulasi / belum aktif — alamat dan pengiriman asli belum tersedia di kandidat Mainnet ini.";
+  });
+});
+
+// ---------- Market reference (real prices, not user assets) ----------
+const COINS = [
+  { key: "pi", sym: "Pi", name: "Pi Network", networks: ["Pi Mainnet (belum aktif)"] },
+  { key: "btc", sym: "BTC", name: "Bitcoin", networks: ["Bitcoin (belum aktif)"] },
+  { key: "eth", sym: "ETH", name: "Ethereum", networks: ["Ethereum (belum aktif)"] },
+  { key: "usdt", sym: "USDT", name: "Tether USD", networks: ["Ethereum (belum aktif)", "BNB Chain (belum aktif)"] },
+  { key: "usdc", sym: "USDC", name: "USD Coin", networks: ["Ethereum (belum aktif)"] },
+  { key: "sol", sym: "SOL", name: "Solana", networks: ["Solana (belum aktif)"] },
+  { key: "bnb", sym: "BNB", name: "BNB", networks: ["BNB Chain (belum aktif)"] },
+  { key: "xrp", sym: "XRP", name: "XRP", networks: ["XRP Ledger (belum aktif)"] },
+  { key: "zec", sym: "ZEC", name: "Zcash", networks: ["Zcash (belum aktif)"] },
+];
+let prices = {};
+let accessToken = null; // memory only, never stored
+const candleCache = {};
+
+function fmtUsd(v) {
+  if (!Number.isFinite(v)) return "—";
+  return "$" + v.toLocaleString("en-US", { maximumFractionDigits: v < 10 ? 4 : 2 });
+}
+function coinRow(coin, walletMode) {
+  const p = prices[coin.key];
+  const priceHtml = coin.key === "pi"
+    ? "<strong>Harga belum tersedia</strong><small>Belum aktif</small>"
+    : p
+      ? "<strong>" + fmtUsd(p.usd) + "</strong><small class=\"" + (p.change24h >= 0 ? "up" : "down") + "\">" +
+        (p.change24h >= 0 ? "+" : "") + p.change24h.toFixed(2) + "% 24j</small>"
+      : "<strong>—</strong><small>Harga tidak tersedia</small>";
+  const sub = walletMode ? "Saldo tidak ditampilkan · Belum aktif" : coin.name + " · Belum aktif";
+  return '<button type="button" class="asset-row" data-coin="' + coin.key + '">' +
+    '<span class="coin-badge">' + coin.sym.slice(0, 2) + "</span>" +
+    '<span class="asset-main"><strong>' + coin.sym + "</strong><small>" + sub + "</small></span>" +
+    '<span class="asset-price">' + priceHtml + "</span></button>";
+}
+function renderCoins() {
+  const q = (document.querySelector("#asset-search").value || "").trim().toLowerCase();
+  const list = COINS.filter((c) => !q || c.sym.toLowerCase().includes(q) || c.name.toLowerCase().includes(q));
+  document.querySelector("#asset-list").innerHTML = list.map((c) => coinRow(c, false)).join("");
+  document.querySelector("#wallet-list").innerHTML = COINS.map((c) => coinRow(c, true)).join("");
+  document.querySelector("#market-summary").innerHTML =
+    COINS.filter((c) => ["btc", "eth", "sol"].includes(c.key)).map((c) => coinRow(c, false)).join("");
+  document.querySelectorAll("[data-coin]").forEach((row) => {
+    row.addEventListener("click", () => openCoin(row.dataset.coin));
+  });
+}
+document.querySelector("#asset-search").addEventListener("input", renderCoins);
+
+async function openCoin(key) {
+  const coin = COINS.find((c) => c.key === key);
+  if (!coin) return;
+  showTab("pasar");
+  const detail = document.querySelector("#coin-detail");
+  detail.hidden = false;
+  document.querySelector("#coin-detail-title").textContent = coin.sym + " · " + coin.name;
+  document.querySelector("#coin-detail-note").textContent =
+    "Saldo tidak ditampilkan. Terima/Kirim Simulasi / belum aktif.";
+  const select = document.querySelector("#coin-network");
+  select.innerHTML = coin.networks.map((n) => "<option>" + n + "</option>").join("");
+  detail.scrollIntoView({ behavior: "smooth", block: "start" });
+  if (key !== "pi") {
+    const candles = await loadCandles(key);
+    drawChart(document.querySelector("#coin-chart"), candles);
+  } else {
+    drawChart(document.querySelector("#coin-chart"), []);
+  }
+}
+document.querySelector("#coin-detail-close").addEventListener("click", () => {
+  document.querySelector("#coin-detail").hidden = true;
+});
+
+function drawChart(canvas, candles) {
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+  ctx.strokeStyle = "#3d2f63";
+  ctx.lineWidth = 1;
+  for (let i = 1; i < 4; i++) {
+    ctx.beginPath(); ctx.moveTo(0, (H / 4) * i); ctx.lineTo(W, (H / 4) * i); ctx.stroke();
+  }
+  if (!candles || candles.length < 2) {
+    ctx.fillStyle = "#c9bfe8";
+    ctx.font = "600 22px system-ui";
+    ctx.textAlign = "center";
+    ctx.fillText("Grafik belum tersedia", W / 2, H / 2);
+    return;
+  }
+  const closes = candles.map((c) => c.c);
+  const min = Math.min(...closes), max = Math.max(...closes);
+  const pad = (max - min) * 0.1 || max * 0.01 || 1;
+  const y = (v) => H - 14 - ((v - (min - pad)) / ((max + pad) - (min - pad))) * (H - 28);
+  const up = closes[closes.length - 1] >= closes[0];
+  ctx.strokeStyle = up ? "#34d399" : "#fb7185";
+  ctx.lineWidth = 3;
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  closes.forEach((v, i) => {
+    const x = 10 + (i / (closes.length - 1)) * (W - 20);
+    if (i === 0) ctx.moveTo(x, y(v)); else ctx.lineTo(x, y(v));
+  });
+  ctx.stroke();
+}
+
+async function loadCandles(key) {
+  if (candleCache[key]) return candleCache[key];
+  try {
+    const res = await fetch("/api/candles?symbol=" + encodeURIComponent(key.toUpperCase()));
+    const data = await res.json();
+    candleCache[key] = Array.isArray(data.candles) ? data.candles : [];
+  } catch {
+    candleCache[key] = [];
+  }
+  return candleCache[key];
+}
+
+async function loadMarket() {
+  renderCoins();
+  try {
+    const res = await fetch("/api/prices");
+    const data = await res.json();
+    prices = {};
+    for (const [k, v] of Object.entries(data.prices || {})) {
+      if (v && Number.isFinite(v.usd) && v.usd > 0 && Number.isFinite(v.change24h)) prices[k] = v;
+    }
+    priceStatus.textContent = data.stale
+      ? "Sebagian harga referensi tidak tersedia saat ini."
+      : "Harga pasar nyata dari Coinbase, hanya referensi.";
+  } catch {
+    priceStatus.textContent = "Harga referensi tidak dapat dimuat saat ini.";
+  }
+  renderCoins();
+  const btc = await loadCandles("btc");
+  drawChart(document.querySelector("#price-chart"), btc);
+}
+
+// ---------- Login ----------
+function showHome(username) {
+  const name = username || "Pengguna Pi";
+  document.querySelector("#username").textContent = name;
+  document.querySelector("#username-home").textContent = name;
+  loginScreen.hidden = true;
+  homeScreen.hidden = false;
+  loadMarket();
+}
+
+loginButton.addEventListener("click", async () => {
+  if (!window.Pi) {
+    authStatus.textContent = "Pi SDK tidak tersedia. Buka halaman ini di Pi Browser.";
+    return;
+  }
+  loginButton.disabled = true;
+  authStatus.textContent = "Meminta persetujuan Pi…";
+  try {
+    const auth = await withTimeout(
+      window.Pi.authenticate(["username"], onIncompletePaymentFound),
+      30000,
+      "Login Pi tidak merespons dalam 30 detik. Pastikan URL aplikasi sudah terdaftar di Pi Developers, lalu coba lagi di Pi Browser."
+    );
+    const response = await fetch("/api/auth/verify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ access_token: auth.accessToken }),
+    });
+    const result = await response.json();
+    if (result.authenticated) {
+      accessToken = auth.accessToken;
+      showHome(result.username || result.uid);
+    } else {
+      authStatus.textContent = "Login gagal diverifikasi: " + (result.reason || "tidak diketahui");
+    }
+  } catch (error) {
+    authStatus.textContent = "Login dibatalkan atau gagal: " + (error.message || error);
+  } finally {
+    loginButton.disabled = false;
+  }
+});
+
+// ---------- Contact: copy Discord username (no invented profile URL) ----------
+document.querySelector("#copy-discord").addEventListener("click", async () => {
+  const username = document.querySelector("#discord-username").textContent.trim();
+  const contactStatus = document.querySelector("#contact-status");
+  try {
+    await navigator.clipboard.writeText(username);
+    contactStatus.textContent = "Username Discord tersalin: " + username;
+  } catch {
+    contactStatus.textContent = "Salin manual username Discord: " + username;
+  }
+});
+
+// ---------- Invoice safety check only (never creates a payment) ----------
+document.querySelector("#check").addEventListener("click", async () => {
+  const merchant = document.querySelector("#merchant").value.trim();
+  const amount = document.querySelector("#amount").value;
+  const limit = document.querySelector("#limit").value;
+  const nonce =
+    window.crypto && crypto.randomUUID
+      ? crypto.randomUUID()
+      : "n-" + Date.now() + "-" + Math.random().toString(36).slice(2);
+  checkStatus.textContent = "Memeriksa invoice…";
+  try {
+    const response = await fetch("/api/invoice/check", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        access_token: accessToken,
+        merchant,
+        amount,
+        limit,
+        nonce,
+        expires_at: Math.floor(Date.now() / 1000) + 600,
+      }),
+    });
+    const result = await response.json();
+    checkStatus.textContent = result.approved
+      ? "Lolos pemeriksaan awal. Pembayaran belum dibuat (belum aktif)."
+      : "Ditolak agent: " + (result.reason || "invoice tidak valid");
+  } catch {
+    checkStatus.textContent = "Pemeriksaan gagal dihubungi. Coba lagi.";
+  }
+});
+
+// Brief loading, then the single login screen.
+// Local preview for screenshot QA only: ?preview=1&tab=pasar on localhost.
+const params = new URLSearchParams(location.search);
+const localPreview =
+  (location.hostname === "localhost" || location.hostname === "127.0.0.1") &&
+  params.get("preview") === "1";
+setTimeout(() => {
+  loadingEl.hidden = true;
+  if (localPreview) {
+    showHome("Pratinjau lokal");
+    const tab = params.get("tab");
+    if (tab && TABS.includes(tab)) showTab(tab);
+    if (params.get("trading")) showTrading(params.get("trading"));
+    if (params.get("lainnya")) showLainnya(params.get("lainnya"));
+  } else {
+    loginScreen.hidden = false;
+    if (!window.Pi) {
+      authStatus.textContent = "Pi SDK tidak tersedia. Buka halaman ini di Pi Browser.";
+    }
+  }
+}, 700);
