@@ -7,6 +7,7 @@ const invoiceCheck = ({ request }) => invoiceCheckHandler.fetch(request);
 import healthHandler from "../api/health.js";
 const health = ({ request }) => healthHandler.fetch(request);
 import {
+  extractDid,
   getTerminal3Status,
   normalizeT3PrivateKey,
   __resetTerminal3Cache,
@@ -235,7 +236,13 @@ test("terminal3 live only after mocked handshake+authenticate returns DID", asyn
     createEthAuthInput: (address) => ({ address }),
     T3nClient: class {
       async handshake() {}
-      async authenticate() { return { did: "did:t3n:test-only" }; }
+      // Real SDK 5.45 shape: Did object { value, toString() }, not { did }.
+      async authenticate() {
+        return {
+          value: "did:t3n:test-only",
+          toString() { return this.value; },
+        };
+      }
     },
   };
   const live = await getTerminal3Status(
@@ -246,6 +253,17 @@ test("terminal3 live only after mocked handshake+authenticate returns DID", asyn
   assert.equal(live.t3Mode, "t3-live-sandbox");
   assert.equal(live.t3Did, "did:t3n:test-only");
   assert.equal(live.payments_enabled, false);
+
+  // Robust fallbacks: raw 40-hex value and client.getDid().value.
+  assert.equal(
+    extractDid({ value: "AB".repeat(20), toString() { return this.value; } }, null),
+    "did:t3n:" + "ab".repeat(20)
+  );
+  assert.equal(
+    extractDid({}, { getDid: () => ({ value: "did:t3n:from-client" }) }),
+    "did:t3n:from-client"
+  );
+  assert.equal(extractDid({ value: "[object Object]" }, null), null);
 
   __resetTerminal3Cache();
   const failingSdk = {

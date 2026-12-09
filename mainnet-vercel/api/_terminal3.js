@@ -32,6 +32,41 @@ export function normalizeT3PrivateKey(raw) {
   return /^[0-9a-fA-F]{64}$/.test(hex) ? `0x${hex.toLowerCase()}` : null;
 }
 
+// SDK 5.45 authenticate() resolves a Did object ({ value, toString() }),
+// not { did }. Accept that real shape plus defensive fallbacks so a minor
+// SDK shape change cannot silently mark a verified session inactive.
+export function extractDid(authResult, client) {
+  const candidates = [
+    authResult,
+    authResult && typeof authResult === "object" ? authResult.value : null,
+    authResult && typeof authResult === "object" ? authResult.did : null,
+  ];
+  try {
+    const fromClient =
+      client && typeof client.getDid === "function" ? client.getDid() : null;
+    candidates.push(
+      fromClient,
+      fromClient && typeof fromClient === "object" ? fromClient.value : null,
+      fromClient && typeof fromClient === "object" ? fromClient.did : null
+    );
+  } catch {
+    // Fall through to the authenticate() result candidates.
+  }
+  for (const candidate of candidates) {
+    const raw =
+      typeof candidate === "string"
+        ? candidate.trim()
+        : candidate && typeof candidate.toString === "function"
+          ? String(candidate).trim()
+          : "";
+    if (/^[0-9a-fA-F]{40}$/.test(raw)) return `did:t3n:${raw.toLowerCase()}`;
+    if (raw.startsWith("did:") && raw.length > 4 && !raw.includes("[object")) {
+      return raw;
+    }
+  }
+  return null;
+}
+
 function inactive(reason, stage) {
   return {
     ok: true,
@@ -91,13 +126,8 @@ async function initSession(env, importSdk) {
     await client.handshake();
     stage = "authenticate";
     const authResult = await client.authenticate(createEthAuthInput(address));
-    const did =
-      typeof authResult === "string"
-        ? authResult
-        : authResult && typeof authResult.did === "string"
-          ? authResult.did
-          : null;
-    if (!did || !did.startsWith("did:")) {
+    const did = extractDid(authResult, client);
+    if (!did) {
       return inactive(
         "Terminal 3 belum aktif: sesi tidak mengembalikan DID.",
         "authenticate"
