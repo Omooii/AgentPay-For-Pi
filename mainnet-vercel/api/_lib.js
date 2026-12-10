@@ -211,32 +211,79 @@ export function __resetSeenNonces() {
   seenNonces.clear();
 }
 
-// Market reference prices/candles (Coinbase Exchange public API, no key),
-// reused from the approved Testnet build. Reference only: these are not
-// user balances or tradable Mainnet products. On upstream failure we
-// return stale/empty data instead of inventing prices.
-const PRICE_SYMBOLS = { usdt: "USDT", usdc: "USDC", btc: "BTC", eth: "ETH", zec: "ZEC", bnb: "BNB", sol: "SOL", xrp: "XRP" };
+// Market reference prices/candles. Reference only: these are not user
+// balances or tradable Mainnet products. On upstream failure we return
+// stale/empty data instead of inventing prices.
+//
+// Coinbase Exchange has no USDC-USD product (USDC was silently absent and
+// every payload was stale), and it does not list Pi. USDC + Pi therefore
+// come from CoinGecko (ids usd-coin / pi-network); the rest stay Coinbase.
+// CoinGecko is called keyless (cached 120s to respect the shared-IP limit);
+// if COINGECKO_API_KEY is set in the deployment env it is sent server-side
+// as a Pro/Analyst key and never reaches the browser.
+const PRICE_SYMBOLS = { usdt: "USDT", btc: "BTC", eth: "ETH", zec: "ZEC", bnb: "BNB", sol: "SOL", xrp: "XRP" };
+const COINGECKO_IDS = { usdc: "usd-coin", pi: "pi-network" };
 let priceCache = null;
+let lastGoodPrices = {};
 const candleCache = new Map();
 
+function coingeckoRequest(path) {
+  const key = typeof process !== "undefined" ? process.env?.COINGECKO_API_KEY : null;
+  return key
+    ? { url: `https://pro-api.coingecko.com/api/v3${path}`,
+        headers: { Accept: "application/json", "x-cg-pro-api-key": key } }
+    : { url: `https://api.coingecko.com/api/v3${path}`,
+        headers: { Accept: "application/json", "User-Agent": "AgentPayWallet/0.2" } };
+}
+
+async function getCoinGeckoPrices() {
+  const ids = Object.values(COINGECKO_IDS).join(",");
+  const { url, headers } = coingeckoRequest(
+    `/simple/price?ids=${ids}&vs_currencies=usd&include_24hr_change=true&include_last_updated_at=true`);
+  const res = await fetch(url, { headers, signal: AbortSignal.timeout(8000) });
+  if (!res.ok) throw new Error("coingecko upstream");
+  const d = await res.json();
+  const out = {};
+  for (const [key, id] of Object.entries(COINGECKO_IDS)) {
+    const usd = Number(d?.[id]?.usd);
+    const change24h = Number(d?.[id]?.usd_24h_change);
+    if (Number.isFinite(usd) && usd > 0) {
+      out[key] = { usd, change24h: Number.isFinite(change24h) ? change24h : 0, source: "coingecko" };
+    }
+  }
+  if (!Object.keys(out).length) throw new Error("coingecko bad price");
+  return out;
+}
+
 export async function getPrices() {
-  if (priceCache && Date.now() - priceCache.at < 60000) return priceCache.payload;
+  if (priceCache && Date.now() - priceCache.at < 120000) return priceCache.payload;
   let anyStale = false;
-  const entries = await Promise.all(Object.entries(PRICE_SYMBOLS).map(async ([key, sym]) => {
-    try {
-      const res = await fetch(`https://api.exchange.coinbase.com/products/${sym}-USD/stats`,
-        { headers: { Accept: "application/json", "User-Agent": "AgentPayWallet/0.2" }, signal: AbortSignal.timeout(8000) });
-      if (!res.ok) throw new Error("upstream");
-      const d = await res.json();
-      const usd = Number(d.last), open = Number(d.open);
-      if (!Number.isFinite(usd) || usd <= 0) throw new Error("bad price");
-      return [key, { usd, change24h: open > 0 ? (usd / open - 1) * 100 : 0 }];
-    } catch { anyStale = true; return [key, null]; }
-  }));
-  const prices = Object.fromEntries(entries.filter(([, v]) => v !== null));
-  // No invented peg price: USDC comes from Coinbase like every symbol,
-  // and is simply absent when upstream fails.
-  const payload = { ok: true, source: "coinbase", stale: anyStale, updated_at: new Date().toISOString(), prices };
+  const [coinbaseEntries, coingecko] = await Promise.all([
+    Promise.all(Object.entries(PRICE_SYMBOLS).map(async ([key, sym]) => {
+      try {
+        const res = await fetch(`https://api.exchange.coinbase.com/products/${sym}-USD/stats`,
+          { headers: { Accept: "application/json", "User-Agent": "AgentPayWallet/0.2" }, signal: AbortSignal.timeout(8000) });
+        if (!res.ok) throw new Error("upstream");
+        const d = await res.json();
+        const usd = Number(d.last), open = Number(d.open);
+        if (!Number.isFinite(usd) || usd <= 0) throw new Error("bad price");
+        return [key, { usd, change24h: open > 0 ? (usd / open - 1) * 100 : 0, source: "coinbase" }];
+      } catch { anyStale = true; return [key, null]; }
+    })),
+    getCoinGeckoPrices().catch(() => { anyStale = true; return {}; }),
+  ]);
+  const fresh = {
+    ...Object.fromEntries(coinbaseEntries.filter(([, v]) => v !== null)),
+    ...coingecko,
+  };
+  // Fill gaps from the last good values (marked stale) rather than dropping
+  // a symbol or inventing a peg price.
+  const prices = { ...lastGoodPrices, ...fresh };
+  if (Object.keys(fresh).length < Object.keys(PRICE_SYMBOLS).length + Object.keys(COINGECKO_IDS).length) {
+    anyStale = true;
+  }
+  lastGoodPrices = prices;
+  const payload = { ok: true, source: "coinbase+coingecko", stale: anyStale, updated_at: new Date().toISOString(), prices };
   // Cache even partial results briefly so upstream failure is not hammered.
   priceCache = { at: Date.now(), payload };
   return payload;
@@ -245,10 +292,28 @@ export async function getPrices() {
 export async function getCandles(symbolRaw) {
   const symbol = String(symbolRaw || "").toUpperCase();
   const key = symbol.toLowerCase();
-  if (!PRICE_SYMBOLS[key]) return null;
+  if (!PRICE_SYMBOLS[key] && !COINGECKO_IDS[key]) return null;
   const cached = candleCache.get(key);
   if (cached && Date.now() - cached.at < 60000) return cached.payload;
   try {
+    if (COINGECKO_IDS[key]) {
+      const { url, headers } = coingeckoRequest(
+        `/coins/${COINGECKO_IDS[key]}/market_chart?vs_currency=usd&days=2`);
+      const res = await fetch(url, { headers, signal: AbortSignal.timeout(8000) });
+      if (!res.ok) throw new Error("coingecko upstream");
+      const d = await res.json();
+      const points = (Array.isArray(d?.prices) ? d.prices : [])
+        .filter((r) => Array.isArray(r) && Number.isFinite(Number(r[0])) && Number(r[1]) > 0)
+        .map((r) => ({ t: Math.floor(Number(r[0]) / 1000), c: Number(r[1]) }));
+      // Down-sample to roughly hourly points for the 48h chart.
+      const step = Math.max(1, Math.floor(points.length / 48));
+      const candles = points.filter((_, i) => i % step === 0).slice(-48)
+        .map((pt) => ({ t: pt.t, l: pt.c, h: pt.c, o: pt.c, c: pt.c, v: 0 }));
+      if (candles.length < 2) throw new Error("coingecko bad candles");
+      const payload = { ok: true, symbol, source: "coingecko", stale: false, granularity: 3600, updated_at: new Date().toISOString(), candles };
+      candleCache.set(key, { at: Date.now(), payload });
+      return payload;
+    }
     const res = await fetch(`https://api.exchange.coinbase.com/products/${PRICE_SYMBOLS[key]}-USD/candles?granularity=3600`,
       { headers: { Accept: "application/json", "User-Agent": "AgentPayWallet/0.2" }, signal: AbortSignal.timeout(8000) });
     if (!res.ok) throw new Error("upstream");

@@ -127,9 +127,7 @@ function fmtUsd(v) {
 }
 function coinRow(coin, walletMode) {
   const p = prices[coin.key];
-  const priceHtml = coin.key === "pi"
-    ? "<strong>Harga belum tersedia</strong><small>Belum aktif</small>"
-    : p
+  const priceHtml = p
       ? "<strong>" + fmtUsd(p.usd) + "</strong><small class=\"" + (p.change24h >= 0 ? "up" : "down") + "\">" +
         (p.change24h >= 0 ? "+" : "") + p.change24h.toFixed(2) + "% 24j</small>"
       : "<strong>—</strong><small>Harga tidak tersedia</small>";
@@ -170,12 +168,8 @@ async function openCoin(key) {
   const select = document.querySelector("#coin-network");
   select.innerHTML = coin.networks.map((n) => "<option>" + n + "</option>").join("");
   detail.scrollIntoView({ behavior: "smooth", block: "start" });
-  if (key !== "pi") {
-    const candles = await loadCandles(key);
-    drawChart(document.querySelector("#coin-chart"), candles);
-  } else {
-    drawChart(document.querySelector("#coin-chart"), []);
-  }
+  const candles = await loadCandles(key);
+  drawChart(document.querySelector("#coin-chart"), candles);
 }
 document.querySelector("#coin-detail-close").addEventListener("click", () => {
   document.querySelector("#coin-detail").hidden = true;
@@ -237,7 +231,7 @@ async function loadMarket() {
     }
     priceStatus.textContent = data.stale
       ? "Sebagian harga referensi tidak tersedia saat ini."
-      : "Harga pasar nyata dari Coinbase, hanya referensi.";
+      : "Harga pasar nyata dari Coinbase + CoinGecko (USDC & Pi), hanya referensi.";
   } catch {
     priceStatus.textContent = "Harga referensi tidak dapat dimuat saat ini.";
   }

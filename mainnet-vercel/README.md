@@ -32,9 +32,10 @@ Terminal 3 backend session is live in **sandbox** mode
   safety check (merchant, amount, spending limit, expiry, replay
   nonce) requires that verified login.
 - Market prices/candles are real public reference data (Coinbase,
-  server-side `/api/prices` + `/api/candles`); upstream failure
-  returns stale/empty instead of invented prices. Pi price is shown
-  as unavailable, never invented.
+  plus CoinGecko for USDC `usd-coin` and Pi `pi-network` because
+  Coinbase has no USDC-USD product and does not list Pi; server-side
+  `/api/prices` + `/api/candles`); upstream failure returns
+  stale/empty instead of invented prices.
 - Terminal 3 privacy session is **backend-only and fail-closed**:
   `GET /api/terminal3/status` reads the key only from the Vercel
   environment variable `T3N_API_KEY` (set by the account owner in

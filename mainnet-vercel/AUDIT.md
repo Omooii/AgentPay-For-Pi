@@ -42,9 +42,11 @@ funded, or payment-activated during these audits.
 - **Contacts/links**: email `mailto:`, X link with
   `rel="noopener noreferrer"`, Discord username copy-only (no invented
   URL), all only after login, with never-send-passphrase warning.
-- **Price honesty**: Coinbase reference prices/candles server-side;
-  upstream failure returns stale/empty, never invented; Pi price shown
-  as unavailable. Client validates numeric price fields before render.
+- **Price honesty**: Coinbase reference prices/candles server-side,
+  USDC + Pi from CoinGecko (Coinbase has no USDC-USD product and does
+  not list Pi; fixed 10 Dec 2026 after USDC was silently absent and
+  every payload was stale); upstream failure returns stale/empty,
+  never invented. Client validates numeric price fields before render.
 - **Privacy/Terms**: honest candidate status, no payments, no balance,
   token verification-only, nonce memory disclosed, no passphrase asked.
 - **Validation key**: full Production key installed at
@@ -55,8 +57,8 @@ funded, or payment-activated during these audits.
 
 1. **Invented USDC peg price/candles** — USDC was hardcoded $1 with
    synthetic flat candles while UI claimed real Coinbase prices. Now
-   USDC is fetched from Coinbase like every symbol and is absent on
-   upstream failure. Partial/failed price and candle results are
+   USDC is fetched from CoinGecko (`usd-coin`, with Pi `pi-network`)
+   and is absent/stale-marked on upstream failure. Partial/failed price and candle results are
    briefly cached so upstream failure is not hammered.
 2. **Unauthenticated invoice endpoint** — anyone could burn/evict
    replay nonces. The endpoint now requires the Pi access token and

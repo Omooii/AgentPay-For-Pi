@@ -129,13 +129,18 @@ test("invoice check approves within limit, blocks over limit and replay", () => 
   assert.equal(over.approved, false);
 });
 
-test("market reference endpoints exist and never invent Pi price", async () => {
+test("market reference: USDC+Pi from CoinGecko, rest Coinbase, nothing invented", async () => {
   assert.equal(typeof getPrices, "function");
   assert.equal(typeof getCandles, "function");
-  assert.equal(await getCandles("PI"), null, "no invented Pi candles");
+  assert.equal(await getCandles("DOGE"), null, "unknown symbol has no candles");
   const lib = readFileSync(new URL("../api/_lib.js", import.meta.url), "utf8");
   assert.ok(!lib.includes('"peg"'), "no invented USDC peg price/candles");
-  assert.match(lib, /usdc: "USDC"/, "USDC price comes from Coinbase");
+  assert.match(lib, /usdc: "usd-coin"/, "USDC price comes from CoinGecko");
+  assert.match(lib, /pi: "pi-network"/, "Pi price comes from CoinGecko");
+  assert.ok(!/usdc: "USDC"/.test(lib), "Coinbase has no USDC-USD product");
+  const appJs = readFileSync(new URL("../app.js", import.meta.url), "utf8");
+  assert.ok(!appJs.includes("Harga belum tersedia"), "Pi price is not hardcoded unavailable");
+  assert.match(appJs, /CoinGecko \(USDC & Pi\)/);
 });
 
 test("readJson requires JSON content type (no simple cross-origin posts)", async () => {
