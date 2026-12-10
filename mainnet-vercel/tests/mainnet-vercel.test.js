@@ -78,6 +78,15 @@ test("contact info appears only after login with safe public links", () => {
   assert.match(appJs, /navigator\.clipboard\.writeText\(username\)/);
 });
 
+test("FAQ and 2026 copyright live in Lainnya, inside only, honest status", () => {
+  const lainnya = inside.slice(inside.indexOf('data-panel="lainnya"'));
+  assert.ok(!loginSection.includes("faq-title"));
+  assert.match(lainnya, /id="faq-title">FAQ<\/h2>/);
+  assert.match(lainnya, /Apakah pembayaran Pi sudah aktif\?/);
+  assert.match(lainnya, /pembayaran Pi asli[\s\S]*belum aktif/);
+  assert.match(lainnya, /© 2026 AgentPay\. Hak cipta dilindungi\./);
+});
+
 test("honest mainnet: no fake balances/positions/points, money actions disabled", () => {
   assert.match(html, /Mainnet Candidate/);
   assert.match(html, /Pembayaran belum aktif/);
