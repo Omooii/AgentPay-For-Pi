@@ -282,7 +282,7 @@ async function getStockPrices() {
 }
 
 export async function getPrices() {
-  if (priceCache && Date.now() - priceCache.at < 120000) return priceCache.payload;
+  if (priceCache && Date.now() - priceCache.at < 60000) return priceCache.payload;
   let anyStale = false;
   const [coinbaseEntries, coingecko, stocks] = await Promise.all([
     Promise.all(Object.entries(PRICE_SYMBOLS).map(async ([key, sym]) => {
