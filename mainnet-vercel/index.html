@@ -108,7 +108,8 @@
       </section>
       <section class="card" aria-label="Ringkasan pasar"><span class="tag">Harga referensi · Belum aktif</span>
         <h2><svg class="icon icon-h" aria-hidden="true"><use href="#icon-chart"></use></svg>Pergerakan pasar nyata</h2>
-        <canvas id="price-chart" class="price-chart" width="560" height="140" role="img" aria-label="Grafik harga saham NVDA referensi nyata"></canvas>
+        <div class="chart-controls" data-chart-controls="price-chart" role="group" aria-label="Grafik: timeframe dan jenis"><button type="button" class="chart-btn" data-chart-tf="15m">15m</button><button type="button" class="chart-btn" data-chart-tf="1h">1H</button><button type="button" class="chart-btn" data-chart-tf="4h">4H</button><button type="button" class="chart-btn" data-chart-tf="1d">1D</button><button type="button" class="chart-btn" data-chart-tf="1w">1W</button><span class="chart-sep" aria-hidden="true"></span><button type="button" class="chart-btn" data-chart-type="candle">Candle</button><button type="button" class="chart-btn" data-chart-type="line">Garis</button><small class="chart-note" id="price-chart-note"></small></div>
+          <canvas id="price-chart" class="price-chart" width="560" height="140" role="img" aria-label="Grafik harga saham NVDA referensi nyata"></canvas>
         <div id="market-summary" class="asset-list"></div>
         <p id="price-status" class="warn">Memuat harga pasar nyata…</p>
         <p class="warn">Harga pasar nyata hanya referensi. Bukan saldo atau aset milikmu.</p>
@@ -191,6 +192,7 @@
           </div>
           <p class="warn" id="coin-detail-note">Saldo tidak ditampilkan.</p>
           <div class="sd-stats" id="coin-detail-stats"></div>
+          <div class="chart-controls" data-chart-controls="coin-chart" role="group" aria-label="Grafik: timeframe dan jenis"><button type="button" class="chart-btn" data-chart-tf="15m">15m</button><button type="button" class="chart-btn" data-chart-tf="1h">1H</button><button type="button" class="chart-btn" data-chart-tf="4h">4H</button><button type="button" class="chart-btn" data-chart-tf="1d">1D</button><button type="button" class="chart-btn" data-chart-tf="1w">1W</button><span class="chart-sep" aria-hidden="true"></span><button type="button" class="chart-btn" data-chart-type="candle">Candle</button><button type="button" class="chart-btn" data-chart-type="line">Garis</button><small class="chart-note" id="coin-chart-note"></small></div>
           <canvas id="coin-chart" class="price-chart" width="560" height="140" role="img" aria-label="Grafik harga saham referensi"></canvas>
           <div id="stock-trade">
             <div class="sd-buysell" role="tablist" aria-label="Beli atau Jual">
@@ -273,7 +275,8 @@
           margin, leverage, atau PnL asli. Funding tidak ditampilkan karena
           tidak ada data funding nyata di aplikasi ini.</p>
         <p class="risk-banner">⚠️ <strong>Risiko likuidasi:</strong> leverage memperbesar untung DAN rugi. Gerakan berlawanan sekitar 100÷leverage % bisa melikuidasi margin. Long/short di sini Simulasi / belum aktif — bukan saran keuangan.</p>
-        <canvas id="fut-chart" class="price-chart" width="560" height="140" role="img" aria-label="Grafik harga futures referensi"></canvas>
+        <div class="chart-controls" data-chart-controls="fut-chart" role="group" aria-label="Grafik: timeframe dan jenis"><button type="button" class="chart-btn" data-chart-tf="15m">15m</button><button type="button" class="chart-btn" data-chart-tf="1h">1H</button><button type="button" class="chart-btn" data-chart-tf="4h">4H</button><button type="button" class="chart-btn" data-chart-tf="1d">1D</button><button type="button" class="chart-btn" data-chart-tf="1w">1W</button><span class="chart-sep" aria-hidden="true"></span><button type="button" class="chart-btn" data-chart-type="candle">Candle</button><button type="button" class="chart-btn" data-chart-type="line">Garis</button><small class="chart-note" id="fut-chart-note"></small></div>
+          <canvas id="fut-chart" class="price-chart" width="560" height="140" role="img" aria-label="Grafik harga futures referensi"></canvas>
         <label>Pair
           <select id="fut-pair"><option value="btc">BTCUSDT Perp (referensi)</option><option value="eth">ETHUSDT Perp (referensi)</option><option value="sol">SOLUSDT Perp (referensi)</option><option value="nvda">NVDA / USD (referensi)</option><option value="aapl">AAPL / USD (referensi)</option></select>
         </label>

@@ -346,69 +346,114 @@ export async function getPrices() {
   return payload;
 }
 
-export async function getCandles(symbolRaw) {
+// Chart timeframes Tatang can switch (candle interval). Real data only:
+// Coinbase granularities + aggregation, CoinGecko market_chart buckets,
+// Nasdaq intraday points (15m/1H/4H) and Nasdaq historical OHLC (1D/1W).
+// If a timeframe is unavailable upstream we return the closest real series
+// with fallback:true so the UI labels it honestly instead of faking candles.
+export const CHART_TIMEFRAMES = { "15m": 900, "1h": 3600, "4h": 14400, "1d": 86400, "1w": 604800 };
+function aggregateCandles(candles, seconds, limit = 48) {
+  const buckets = new Map();
+  for (const c of [...candles].sort((a, b) => a.t - b.t)) {
+    const t = Math.floor(c.t / seconds) * seconds;
+    const b = buckets.get(t);
+    if (!b) buckets.set(t, { t, o: c.o, h: c.h, l: c.l, c: c.c, v: c.v || 0 });
+    else { b.h = Math.max(b.h, c.h); b.l = Math.min(b.l, c.l); b.c = c.c; b.v += c.v || 0; }
+  }
+  return [...buckets.values()].slice(-limit);
+}
+function pointsToCandles(points, seconds) {
+  return aggregateCandles(points.map((pt) => ({ t: pt.t, o: pt.c, h: pt.c, l: pt.c, c: pt.c, v: 0 })), seconds);
+}
+
+export async function getCandles(symbolRaw, timeframeRaw) {
   const symbol = String(symbolRaw || "").toUpperCase();
   const key = symbol.toLowerCase();
+  const timeframe = CHART_TIMEFRAMES[String(timeframeRaw || "").toLowerCase()]
+    ? String(timeframeRaw).toLowerCase() : "1h";
+  const seconds = CHART_TIMEFRAMES[timeframe];
   if (!PRICE_SYMBOLS[key] && !COINGECKO_IDS[key] && !STOCK_SYMBOLS[key]) return null;
-  const cached = candleCache.get(key);
+  const cacheKey = key + ":" + timeframe;
+  const cached = candleCache.get(cacheKey);
   if (cached && Date.now() - cached.at < 60000) return cached.payload;
+  const finish = (payload) => { candleCache.set(cacheKey, { at: Date.now(), payload }); return payload; };
   try {
     if (STOCK_SYMBOLS[key]) {
+      const headers = { Accept: "application/json", "User-Agent": "Mozilla/5.0 AgentPayWallet/0.2" };
+      if (timeframe === "1d" || timeframe === "1w") {
+        try {
+          const from = new Date(Date.now() - (timeframe === "1w" ? 730 : 120) * 86400000)
+            .toISOString().slice(0, 10);
+          const res = await fetch(
+            `https://api.nasdaq.com/api/quote/${STOCK_SYMBOLS[key]}/historical?assetclass=stocks&fromdate=${from}&limit=9999`,
+            { headers, signal: AbortSignal.timeout(8000) });
+          if (!res.ok) throw new Error("nasdaq historical upstream");
+          const d = await res.json();
+          const rows = Array.isArray(d?.data?.tradesTable?.rows) ? d.data.tradesTable.rows : [];
+          const num = (v) => Number(String(v || "").replace(/[^0-9.]/g, ""));
+          const daily = rows.map((r) => {
+            const t = Date.parse(String(r?.date || ""));
+            const c = { t: Math.floor(t / 1000), o: num(r?.open), h: num(r?.high),
+              l: num(r?.low), c: num(r?.close), v: num(r?.volume) };
+            return c;
+          }).filter((c) => Number.isFinite(c.t) && c.c > 0 && c.o > 0 && c.h > 0 && c.l > 0);
+          const candles = aggregateCandles(daily, seconds);
+          if (candles.length < 2) throw new Error("nasdaq bad historical");
+          return finish({ ok: true, symbol, source: "nasdaq", stale: false,
+            timeframe, granularity: seconds, fallback: false,
+            updated_at: new Date().toISOString(), candles });
+        } catch { /* fall through to intraday fallback below, labelled */ }
+      }
       const res = await fetch(`https://api.nasdaq.com/api/quote/${STOCK_SYMBOLS[key]}/chart?assetclass=stocks`,
-        { headers: { Accept: "application/json", "User-Agent": "Mozilla/5.0 AgentPayWallet/0.2" },
-          signal: AbortSignal.timeout(8000) });
+        { headers, signal: AbortSignal.timeout(8000) });
       if (!res.ok) throw new Error("nasdaq upstream");
       const d = await res.json();
       const rows = Array.isArray(d?.data?.chart) ? d.data.chart : [];
       const points = rows.filter((r) => Number.isFinite(Number(r?.x)) && Number(r?.y) > 0)
         .map((r) => ({ t: Math.floor(Number(r.x) / 1000), c: Number(r.y) }));
-      const step = Math.max(1, Math.floor(points.length / 48));
-      const candles = points.filter((_, i) => i % step === 0).slice(-48)
-        .map((pt) => ({ t: pt.t, l: pt.c, h: pt.c, o: pt.c, c: pt.c, v: 0 }));
+      const fallback = timeframe === "1d" || timeframe === "1w";
+      const candles = pointsToCandles(points, fallback ? 3600 : seconds);
       if (candles.length < 2) throw new Error("nasdaq bad candles");
-      const payload = { ok: true, symbol, source: "nasdaq", stale: false, granularity: 60,
-        updated_at: new Date().toISOString(), asOf: d?.data?.timeAsOf || null, candles };
-      candleCache.set(key, { at: Date.now(), payload });
-      return payload;
+      return finish({ ok: true, symbol, source: "nasdaq", stale: false,
+        timeframe, granularity: fallback ? 3600 : seconds, fallback,
+        actualTimeframe: fallback ? "1h-intraday" : timeframe,
+        updated_at: new Date().toISOString(), asOf: d?.data?.timeAsOf || null, candles });
     }
     if (COINGECKO_IDS[key]) {
+      const days = { "15m": 1, "1h": 2, "4h": 14, "1d": 120, "1w": 365 }[timeframe];
       const { url, headers } = coingeckoRequest(
-        `/coins/${COINGECKO_IDS[key]}/market_chart?vs_currency=usd&days=2`);
+        `/coins/${COINGECKO_IDS[key]}/market_chart?vs_currency=usd&days=${days}`);
       const res = await fetch(url, { headers, signal: AbortSignal.timeout(8000) });
       if (!res.ok) throw new Error("coingecko upstream");
       const d = await res.json();
       const points = (Array.isArray(d?.prices) ? d.prices : [])
         .filter((r) => Array.isArray(r) && Number.isFinite(Number(r[0])) && Number(r[1]) > 0)
         .map((r) => ({ t: Math.floor(Number(r[0]) / 1000), c: Number(r[1]) }));
-      // Down-sample to roughly hourly points for the 48h chart.
-      const step = Math.max(1, Math.floor(points.length / 48));
-      const candles = points.filter((_, i) => i % step === 0).slice(-48)
-        .map((pt) => ({ t: pt.t, l: pt.c, h: pt.c, o: pt.c, c: pt.c, v: 0 }));
+      const candles = pointsToCandles(points, seconds);
       if (candles.length < 2) throw new Error("coingecko bad candles");
-      const payload = { ok: true, symbol, source: "coingecko", stale: false, granularity: 3600, updated_at: new Date().toISOString(), candles };
-      candleCache.set(key, { at: Date.now(), payload });
-      return payload;
+      return finish({ ok: true, symbol, source: "coingecko", stale: false,
+        timeframe, granularity: seconds, fallback: false,
+        updated_at: new Date().toISOString(), candles });
     }
-    const res = await fetch(`https://api.exchange.coinbase.com/products/${PRICE_SYMBOLS[key]}-USD/candles?granularity=3600`,
+    const granularity = { "15m": 900, "1h": 3600, "4h": 3600, "1d": 86400, "1w": 86400 }[timeframe];
+    const res = await fetch(`https://api.exchange.coinbase.com/products/${PRICE_SYMBOLS[key]}-USD/candles?granularity=${granularity}`,
       { headers: { Accept: "application/json", "User-Agent": "AgentPayWallet/0.2" }, signal: AbortSignal.timeout(8000) });
     if (!res.ok) throw new Error("upstream");
     const rows = await res.json();
     if (!Array.isArray(rows) || !rows.length) throw new Error("bad candles");
-    const candles = rows
+    const raw = rows
       .filter((r) => Array.isArray(r) && r.length >= 6 && r.every((n) => Number.isFinite(Number(n))))
       .map((r) => ({ t: Number(r[0]), l: Number(r[1]), h: Number(r[2]), o: Number(r[3]), c: Number(r[4]), v: Number(r[5]) }))
-      .filter((c) => c.c > 0)
-      .sort((a, b) => a.t - b.t)
-      .slice(-48);
+      .filter((c) => c.c > 0);
+    const candles = aggregateCandles(raw, seconds);
     if (candles.length < 2) throw new Error("bad candles");
-    const payload = { ok: true, symbol, source: "coinbase", stale: false, granularity: 3600, updated_at: new Date().toISOString(), candles };
-    candleCache.set(key, { at: Date.now(), payload });
-    return payload;
+    return finish({ ok: true, symbol, source: "coinbase", stale: false,
+      timeframe, granularity: seconds, fallback: false,
+      updated_at: new Date().toISOString(), candles });
   } catch {
     if (cached && cached.payload.candles.length) return { ...cached.payload, stale: true };
-    const payload = { ok: true, symbol, source: "unavailable", stale: true, granularity: 3600, updated_at: null, candles: [] };
-    candleCache.set(key, { at: Date.now(), payload }); // negative-cache briefly
-    return payload;
+    return finish({ ok: true, symbol, source: "unavailable", stale: true,
+      timeframe, granularity: seconds, fallback: false, updated_at: null, candles: [] });
   }
 }
 

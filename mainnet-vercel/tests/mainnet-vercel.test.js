@@ -147,10 +147,10 @@ test("honest mainnet: no fake balances/positions/points, money actions disabled"
     assert.ok(!inside.includes(fake), `fake/claim text present: ${fake}`);
   }
   assert.ok(!/\.createPayment\s*\(/.test(appJs), "must not create payments");
-  // localStorage only for notification read timestamp + language ID/EN, never balances.
+  // localStorage only for notif read timestamp + language + chart pref, never balances.
   const lsUses = appJs.match(/localStorage\.\w+\([^)]*\)/g) || [];
-  assert.ok(lsUses.length > 0 && lsUses.every((u) => u.includes("NOTIF_READ_KEY") || u.includes("agentpay-lang")),
-    "localStorage only for notif/lang state: " + lsUses.join(","));
+  assert.ok(lsUses.length > 0 && lsUses.every((u) => u.includes("NOTIF_READ_KEY") || u.includes("agentpay-lang") || u.includes("agentpay-chart-pref")),
+    "localStorage only for notif/lang/chart state: " + lsUses.join(","));
   // Swap/Futures/Earn/Deposit/NFT/Terima-Kirim buttons are disabled.
   const disabled = inside.match(/<button[^>]*disabled[^>]*>[^<]*(?:belum aktif|Belum aktif)/g) || [];
   assert.ok(disabled.length >= 6, `expected >=6 disabled money actions, got ${disabled.length}`);
@@ -690,4 +690,32 @@ test("crypto token tap opens overlay detail with actions", () => {
   assert.match(readFileSync(new URL("../styles.css", import.meta.url), "utf8"), /#coin-detail\{position:fixed/);
   assert.match(appJs, /data-crypto-action/);
   assert.match(appJs, /from\.value=detailCoin\.key/);
+});
+
+test("chart controls: timeframe + candle/line on every chart, persisted", () => {
+  for (const cid of ["price-chart", "coin-chart", "fut-chart"]) {
+    assert.match(inside, new RegExp(`data-chart-controls="${cid}"`), `controls for ${cid}`);
+    assert.match(inside, new RegExp(`id="${cid}-note"`), `note for ${cid}`);
+  }
+  for (const tf of ["15m", "1h", "4h", "1d", "1w"]) {
+    assert.equal(inside.split(`data-chart-tf="${tf}"`).length - 1, 3, `tf ${tf} on 3 charts`);
+  }
+  assert.equal(inside.split('data-chart-type="candle"').length - 1, 3);
+  assert.equal(inside.split('data-chart-type="line"').length - 1, 3);
+  assert.match(appJs, /agentpay-chart-pref/);
+  assert.match(appJs, /type === "candle"/);
+  assert.match(appJs, /fillRect/); // real OHLC candle bodies
+  assert.match(appJs, /timeframe ini belum tersedia/); // honest fallback label
+  assert.match(css, /\.chart-btn\{width:auto/); // never full-width (EN toggle lesson)
+});
+
+test("candles API timeframes: real sources, aggregation, honest fallback", async () => {
+  const lib = readFileSync(new URL("../api/_lib.js", import.meta.url), "utf8");
+  assert.match(lib, /CHART_TIMEFRAMES/);
+  assert.match(lib, /aggregateCandles/);
+  assert.match(lib, /fallback: false/);
+  assert.match(lib, /actualTimeframe/);
+  assert.equal(await getCandles("XXXX", "4h"), null);
+  const bad = await getCandles("BTC", "bogus-tf").catch(() => null);
+  if (bad) assert.equal(bad.timeframe, "1h", "unknown tf defaults to 1h");
 });

@@ -79,7 +79,7 @@ const I18N_EN = {
 "Kapitalisasi Pasar":"Market Cap","Volume":"Volume","Bursa":"Exchange",
 "Buka":"Open","Tutup":"Close","Leverage (simulasi)":"Leverage (simulation)",
 "Harga (USD) — referensi":"Price (USD) — reference","Jumlah (USD) — simulasi":"Amount (USD) — simulation",
-"Saldo":"Balance","Posisi (0)":"Positions (0)","Order terbuka (0)":"Open orders (0)","Aset":"Assets"
+"Garis":"Line","Saldo":"Balance","Posisi (0)":"Positions (0)","Order terbuka (0)":"Open orders (0)","Aset":"Assets"
 };
 let appLang = "id";
 try { appLang = localStorage.getItem("agentpay-lang") === "en" ? "en" : "id"; } catch (e) {}
@@ -154,7 +154,7 @@ function showTrading(mode) {
     btn.setAttribute("aria-selected", String(active));
   });
   if (mode === "futures") { updateFutures();
-    loadCandles(futKey()).then((c) => drawChart(document.querySelector("#fut-chart"), c)); }
+    chartSlots["fut-chart"].key = futKey(); renderChart("fut-chart"); }
 }
 // Lainnya packages are separated: menu grid first, one panel at a time,
 // so Terminal 3 / PrivCheck open directly without long scrolling.
@@ -498,6 +498,65 @@ let detailCoin = null;
 let stockSide = "buy";
 let accessToken = null; // memory only, never stored
 const candleCache = {};
+// Chart controls (Tatang 11 Dec 21:39 "Candle grapik nya bisa ganti"):
+// timeframe 15m/1H/4H/1D/1W + Candle/Garis toggle on every chart
+// (Beranda NVDA, token/stock detail, futures). One shared preference,
+// persisted; real data only via /api/candles?tf= with honest fallback label.
+const CHART_TFS = ["15m", "1h", "4h", "1d", "1w"];
+let chartPref = { tf: "1h", type: "candle" };
+try {
+  const saved = JSON.parse(localStorage.getItem("agentpay-chart-pref") || "{}");
+  if (CHART_TFS.includes(saved.tf)) chartPref.tf = saved.tf;
+  if (saved.type === "line" || saved.type === "candle") chartPref.type = saved.type;
+} catch (e) {}
+const chartSlots = {
+  "price-chart": { key: "nvda" },
+  "coin-chart": { key: null },
+  "fut-chart": { key: "btc" },
+};
+function syncChartControls() {
+  document.querySelectorAll("[data-chart-tf]").forEach((b) => {
+    const active = b.dataset.chartTf === chartPref.tf;
+    b.classList.toggle("active", active);
+    b.setAttribute("aria-pressed", String(active));
+  });
+  document.querySelectorAll("[data-chart-type]").forEach((b) => {
+    const active = b.dataset.chartType === chartPref.type;
+    b.classList.toggle("active", active);
+    b.setAttribute("aria-pressed", String(active));
+  });
+}
+function setChartPref(patch) {
+  chartPref = { ...chartPref, ...patch };
+  try { localStorage.setItem("agentpay-chart-pref", JSON.stringify(chartPref)); } catch (e) {}
+  syncChartControls();
+  for (const id of Object.keys(chartSlots)) renderChart(id);
+}
+document.querySelectorAll("[data-chart-tf]").forEach((b) =>
+  b.addEventListener("click", () => setChartPref({ tf: b.dataset.chartTf })));
+document.querySelectorAll("[data-chart-type]").forEach((b) =>
+  b.addEventListener("click", () => setChartPref({ type: b.dataset.chartType })));
+syncChartControls();
+async function renderChart(canvasId) {
+  const slot = chartSlots[canvasId];
+  const canvas = document.querySelector("#" + canvasId);
+  if (!slot || !canvas || !slot.key) return;
+  const key = slot.key, tf = chartPref.tf;
+  const data = await loadCandles(key, tf);
+  if (slot.key !== key || chartPref.tf !== tf) return; // superseded
+  drawChart(canvas, data.candles, chartPref.type);
+  const note = document.querySelector("#" + canvasId + "-note");
+  if (note) {
+    const src = { coinbase: "Coinbase", coingecko: "CoinGecko", nasdaq: "Nasdaq" }[data.source] || "";
+    note.textContent = !data.candles.length
+      ? "Grafik " + tf.toUpperCase() + " belum tersedia dari sumber nyata saat ini."
+      : (chartPref.type === "candle" ? "Candle " : "Garis ") + tf.toUpperCase() +
+        (src ? " · " + src : "") +
+        (data.fallback ? " · timeframe ini belum tersedia untuk aset ini, ditampilkan " +
+          String(data.actualTimeframe || "intraday").toUpperCase() + " nyata" : "") +
+        (data.stale ? " · data terakhir (stale)" : "");
+  }
+}
 
 function fmtUsd(v) {
   if (!Number.isFinite(v)) return "—";
@@ -729,8 +788,8 @@ async function openCoin(key) {
   const select = document.querySelector("#coin-network");
   select.innerHTML = coin.networks.map((n) => "<option>" + n + "</option>").join("");
   detail.scrollTop=0;
-  const candles = await loadCandles(key);
-  drawChart(document.querySelector("#coin-chart"), candles);
+  chartSlots["coin-chart"].key = key;
+  renderChart("coin-chart");
 }
 document.querySelector("#coin-detail-close").addEventListener("click", () => {
   document.querySelector("#coin-detail").hidden = true;
@@ -760,7 +819,7 @@ document.querySelectorAll("[data-crypto-tab]").forEach((b)=>b.addEventListener("
     : "Belum ada transaksi "+detailCoin.sym+". Saldo tidak ditampilkan — Simulasi / belum aktif.";
 }));
 
-function drawChart(canvas, candles) {
+function drawChart(canvas, candles, type) {
   if (!canvas) return;
   const ctx = canvas.getContext("2d");
   const W = canvas.width, H = canvas.height;
@@ -777,10 +836,28 @@ function drawChart(canvas, candles) {
     ctx.fillText("Grafik belum tersedia", W / 2, H / 2);
     return;
   }
-  const closes = candles.map((c) => c.c);
-  const min = Math.min(...closes), max = Math.max(...closes);
+  const highs = candles.map((c) => Number.isFinite(c.h) ? c.h : c.c);
+  const lows = candles.map((c) => Number.isFinite(c.l) ? c.l : c.c);
+  const min = Math.min(...lows), max = Math.max(...highs);
   const pad = (max - min) * 0.1 || max * 0.01 || 1;
   const y = (v) => H - 14 - ((v - (min - pad)) / ((max + pad) - (min - pad))) * (H - 28);
+  const stepX = (W - 20) / candles.length;
+  if (type === "candle") {
+    const bodyW = Math.max(2, Math.min(14, stepX * 0.62));
+    candles.forEach((c, i) => {
+      const x = 10 + stepX * (i + 0.5);
+      const o = Number.isFinite(c.o) ? c.o : c.c;
+      const upCandle = c.c >= o;
+      ctx.strokeStyle = upCandle ? "#34d399" : "#fb7185";
+      ctx.fillStyle = upCandle ? "#34d399" : "#fb7185";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(x, y(highs[i])); ctx.lineTo(x, y(lows[i])); ctx.stroke();
+      const top = y(Math.max(o, c.c)), bottom = y(Math.min(o, c.c));
+      ctx.fillRect(x - bodyW / 2, top, bodyW, Math.max(2, bottom - top));
+    });
+    return;
+  }
+  const closes = candles.map((c) => c.c);
   const up = closes[closes.length - 1] >= closes[0];
   ctx.strokeStyle = up ? "#34d399" : "#fb7185";
   ctx.lineWidth = 3;
@@ -793,16 +870,19 @@ function drawChart(canvas, candles) {
   ctx.stroke();
 }
 
-async function loadCandles(key) {
-  if (candleCache[key]) return candleCache[key];
+async function loadCandles(key, tf) {
+  const cacheKey = key + ":" + (tf || chartPref.tf);
+  if (candleCache[cacheKey]) return candleCache[cacheKey];
   try {
-    const res = await fetch("/api/candles?symbol=" + encodeURIComponent(key.toUpperCase()));
+    const res = await fetch("/api/candles?symbol=" + encodeURIComponent(key.toUpperCase()) +
+      "&tf=" + encodeURIComponent(tf || chartPref.tf));
     const data = await res.json();
-    candleCache[key] = Array.isArray(data.candles) ? data.candles : [];
+    candleCache[cacheKey] = { ...data,
+      candles: Array.isArray(data.candles) ? data.candles : [] };
   } catch {
-    candleCache[key] = [];
+    candleCache[cacheKey] = { candles: [], source: "unavailable", stale: true };
   }
-  return candleCache[key];
+  return candleCache[cacheKey];
 }
 
 
@@ -828,7 +908,7 @@ function updateFutures(){
 document.querySelector("#fut-pair").addEventListener("change",async()=>{
   delete document.querySelector("#fut-limit-price").dataset.touched;
   updateFutures();
-  drawChart(document.querySelector("#fut-chart"), await loadCandles(futKey()));
+  chartSlots["fut-chart"].key = futKey(); renderChart("fut-chart");
 });
 document.querySelector("#fut-limit-price").addEventListener("input",e=>{e.target.dataset.touched="1";});
 ["#fut-amount","#fut-leverage"].forEach(sel=>
@@ -877,8 +957,7 @@ async function loadMarket() {
   }
   renderCoins();
   renderNotifications();
-  const nvda = await loadCandles("nvda");
-  drawChart(document.querySelector("#price-chart"), nvda);
+renderChart("price-chart");
 }
 
 
