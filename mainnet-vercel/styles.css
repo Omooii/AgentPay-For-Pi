@@ -160,3 +160,6 @@ textarea{resize:vertical;line-height:1.5}
 .fut-tpsl{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .fut-long{background:#10b981;color:#04150d}
 .fut-short{border-color:#e11d48;color:#fda4af}
+.asset-main small{display:block;line-height:1.35}
+.asset-price{flex:0 1 118px;min-width:0}
+.asset-price small{display:block;line-height:1.3}
