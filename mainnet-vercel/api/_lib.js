@@ -221,7 +221,10 @@ export function __resetSeenNonces() {
 // CoinGecko is called keyless (cached 120s to respect the shared-IP limit);
 // if COINGECKO_API_KEY is set in the deployment env it is sent server-side
 // as a Pro/Analyst key and never reaches the browser.
-const PRICE_SYMBOLS = { usdt: "USDT", btc: "BTC", eth: "ETH", zec: "ZEC", bnb: "BNB", sol: "SOL", xrp: "XRP" };
+const PRICE_SYMBOLS = { usdt: "USDT" };
+// Real US stocks (saham asli), reference prices from Nasdaq public quote API.
+// Stooq CSV was checked 11 Dec 2026 and returned 404/403, so it is not used.
+const STOCK_SYMBOLS = { nvda: "NVDA", aapl: "AAPL", msft: "MSFT", amzn: "AMZN", googl: "GOOGL", meta: "META", tsla: "TSLA" };
 const COINGECKO_IDS = { usdc: "usd-coin", pi: "pi-network" };
 let priceCache = null;
 let lastGoodPrices = {};
@@ -255,10 +258,33 @@ async function getCoinGeckoPrices() {
   return out;
 }
 
+async function getStockPrices() {
+  const entries = await Promise.all(Object.entries(STOCK_SYMBOLS).map(async ([key, sym]) => {
+   for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch(`https://api.nasdaq.com/api/quote/${sym}/info?assetclass=stocks`,
+        { headers: { Accept: "application/json", "User-Agent": "Mozilla/5.0 AgentPayWallet/0.2" },
+          signal: AbortSignal.timeout(8000) });
+      if (!res.ok) throw new Error("nasdaq upstream");
+      const d = await res.json();
+      const pd = d?.data?.primaryData;
+      const usd = Number(String(pd?.lastSalePrice || "").replace(/[^0-9.]/g, ""));
+      const change24h = Number(String(pd?.percentageChange || "").replace(/[^0-9.+-]/g, ""));
+      if (!Number.isFinite(usd) || usd <= 0) throw new Error("nasdaq bad price");
+      return [key, { usd, change24h: Number.isFinite(change24h) ? change24h : 0,
+        source: "nasdaq", asOf: pd?.lastTradeTimestamp || null,
+        realtime: pd?.isRealTime === true }];
+    } catch { if (attempt === 1) return [key, null]; }
+   }
+   return [key, null];
+  }));
+  return Object.fromEntries(entries.filter(([, v]) => v !== null));
+}
+
 export async function getPrices() {
   if (priceCache && Date.now() - priceCache.at < 120000) return priceCache.payload;
   let anyStale = false;
-  const [coinbaseEntries, coingecko] = await Promise.all([
+  const [coinbaseEntries, coingecko, stocks] = await Promise.all([
     Promise.all(Object.entries(PRICE_SYMBOLS).map(async ([key, sym]) => {
       try {
         const res = await fetch(`https://api.exchange.coinbase.com/products/${sym}-USD/stats`,
@@ -271,19 +297,21 @@ export async function getPrices() {
       } catch { anyStale = true; return [key, null]; }
     })),
     getCoinGeckoPrices().catch(() => { anyStale = true; return {}; }),
+    getStockPrices().catch(() => { anyStale = true; return {}; }),
   ]);
   const fresh = {
     ...Object.fromEntries(coinbaseEntries.filter(([, v]) => v !== null)),
     ...coingecko,
+    ...stocks,
   };
   // Fill gaps from the last good values (marked stale) rather than dropping
   // a symbol or inventing a peg price.
   const prices = { ...lastGoodPrices, ...fresh };
-  if (Object.keys(fresh).length < Object.keys(PRICE_SYMBOLS).length + Object.keys(COINGECKO_IDS).length) {
+  if (Object.keys(fresh).length < Object.keys(PRICE_SYMBOLS).length + Object.keys(COINGECKO_IDS).length + Object.keys(STOCK_SYMBOLS).length) {
     anyStale = true;
   }
   lastGoodPrices = prices;
-  const payload = { ok: true, source: "coinbase+coingecko", stale: anyStale, updated_at: new Date().toISOString(), prices };
+  const payload = { ok: true, source: "nasdaq+coinbase+coingecko", stale: anyStale, updated_at: new Date().toISOString(), prices };
   // Cache even partial results briefly so upstream failure is not hammered.
   priceCache = { at: Date.now(), payload };
   return payload;
@@ -292,10 +320,28 @@ export async function getPrices() {
 export async function getCandles(symbolRaw) {
   const symbol = String(symbolRaw || "").toUpperCase();
   const key = symbol.toLowerCase();
-  if (!PRICE_SYMBOLS[key] && !COINGECKO_IDS[key]) return null;
+  if (!PRICE_SYMBOLS[key] && !COINGECKO_IDS[key] && !STOCK_SYMBOLS[key]) return null;
   const cached = candleCache.get(key);
   if (cached && Date.now() - cached.at < 60000) return cached.payload;
   try {
+    if (STOCK_SYMBOLS[key]) {
+      const res = await fetch(`https://api.nasdaq.com/api/quote/${STOCK_SYMBOLS[key]}/chart?assetclass=stocks`,
+        { headers: { Accept: "application/json", "User-Agent": "Mozilla/5.0 AgentPayWallet/0.2" },
+          signal: AbortSignal.timeout(8000) });
+      if (!res.ok) throw new Error("nasdaq upstream");
+      const d = await res.json();
+      const rows = Array.isArray(d?.data?.chart) ? d.data.chart : [];
+      const points = rows.filter((r) => Number.isFinite(Number(r?.x)) && Number(r?.y) > 0)
+        .map((r) => ({ t: Math.floor(Number(r.x) / 1000), c: Number(r.y) }));
+      const step = Math.max(1, Math.floor(points.length / 48));
+      const candles = points.filter((_, i) => i % step === 0).slice(-48)
+        .map((pt) => ({ t: pt.t, l: pt.c, h: pt.c, o: pt.c, c: pt.c, v: 0 }));
+      if (candles.length < 2) throw new Error("nasdaq bad candles");
+      const payload = { ok: true, symbol, source: "nasdaq", stale: false, granularity: 60,
+        updated_at: new Date().toISOString(), asOf: d?.data?.timeAsOf || null, candles };
+      candleCache.set(key, { at: Date.now(), payload });
+      return payload;
+    }
     if (COINGECKO_IDS[key]) {
       const { url, headers } = coingeckoRequest(
         `/coins/${COINGECKO_IDS[key]}/market_chart?vs_currency=usd&days=2`);
@@ -335,4 +381,73 @@ export async function getCandles(symbolRaw) {
     candleCache.set(key, { at: Date.now(), payload }); // negative-cache briefly
     return payload;
   }
+}
+
+// ---------- News (real headlines, server-side RSS) ----------
+// Stocks: CNBC Markets RSS. BTC: Cointelegraph RSS (Bitcoin-filtered).
+// CoinDesk RSS returned a bot challenge (429) when checked 11 Dec 2026.
+// Headlines are never invented: upstream failure returns empty/stale.
+const NEWS_FEEDS = [
+  { category: "saham", source: "CNBC Markets",
+    url: "https://www.cnbc.com/id/100003114/device/rss/rss.html" },
+  { category: "btc", source: "Cointelegraph",
+    url: "https://cointelegraph.com/rss" },
+];
+let newsCache = null;
+let lastGoodNews = [];
+
+function decodeXml(text) {
+  return String(text || "")
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/\s+/g, " ").trim();
+}
+function parseRss(xml, feed) {
+  const items = [];
+  for (const m of String(xml).matchAll(/<item[\s>]([\s\S]*?)<\/item>/g)) {
+    const block = m[1];
+    const pick = (tag) => {
+      const mm = block.match(new RegExp("<" + tag + "(?:\\s[^>]*)?>([\\s\\S]*?)</" + tag + ">"));
+      return mm ? decodeXml(mm[1]) : "";
+    };
+    const title = pick("title"), link = pick("link");
+    const pub = pick("pubDate") || pick("dc:date");
+    const ts = pub ? Date.parse(pub) : NaN;
+    if (!title || !/^https:\/\//.test(link)) continue;
+    items.push({ title: title.slice(0, 220), link, source: feed.source,
+      category: feed.category,
+      published_at: Number.isFinite(ts) ? new Date(ts).toISOString() : null,
+      _hay: (title + " " + pick("description")).toLowerCase() });
+    if (items.length >= 30) break;
+  }
+  return items;
+}
+export async function getNews() {
+  if (newsCache && Date.now() - newsCache.at < 600000) return newsCache.payload;
+  const results = await Promise.all(NEWS_FEEDS.map(async (feed) => {
+    try {
+      const res = await fetch(feed.url, {
+        headers: { Accept: "application/rss+xml, application/xml, text/xml",
+          "User-Agent": "Mozilla/5.0 AgentPayWallet/0.2" },
+        signal: AbortSignal.timeout(10000) });
+      if (!res.ok) throw new Error("rss upstream");
+      return parseRss(await res.text(), feed);
+    } catch { return []; }
+  }));
+  const stocks = results[0].slice(0, 4);
+  const btcAll = results[1];
+  const btc = btcAll.filter((i) => /bitcoin|\bbtc\b/.test(i._hay)).slice(0, 4);
+  const fresh = [...stocks, ...(btc.length ? btc : btcAll.slice(0, 4))]
+    .map(({ _hay, ...rest }) => rest)
+    .sort((a, b) => String(b.published_at || "").localeCompare(String(a.published_at || "")));
+  const stale = fresh.length === 0;
+  const items = stale ? lastGoodNews : fresh;
+  if (!stale) lastGoodNews = fresh;
+  const payload = { ok: true, source: "cnbc+cointelegraph-rss", stale,
+    updated_at: new Date().toISOString(), items };
+  newsCache = { at: Date.now(), payload };
+  return payload;
 }

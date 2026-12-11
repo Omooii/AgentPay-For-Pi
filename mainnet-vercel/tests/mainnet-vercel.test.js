@@ -50,6 +50,23 @@ test("inside UI matches approved Testnet structure", () => {
   assert.match(inside, /id="price-chart"/);
   assert.match(inside, /id="asset-list"/);
   assert.match(inside, /id="wallet-list"/);
+  // coin logos: local inline SVG per listed coin, CSP-safe, letter fallback
+  for (const k of ["pi","usdt","usdc"]) {
+    assert.match(html, new RegExp(`id="coin-${k}"`), `missing coin logo ${k}`);
+  }
+  for (const k of ["nvda","aapl","msft","amzn","googl","meta","tsla"]) {
+    assert.match(html, new RegExp(`id="stock-${k}"`), `missing stock logo ${k}`);
+  }
+  assert.match(html, /Saham AS Populer/);
+  assert.doesNotMatch(html, /Kripto Populer/);
+  assert.match(appJs, /const STOCKS/);
+  assert.match(appJs, /Saham AS · Simulasi/);
+  assert.match(appJs, /coinLogoHtml/);
+  assert.match(appJs, /coin-fallback/);
+  assert.match(inside, /id="coin-detail-logo"/);
+  assert.match(inside, /id="news-list"/);
+  assert.match(inside, /Berita saham/);
+  assert.match(appJs, /loadNews/);
 });
 
 test("every feature/balance/money card carries its own Belum aktif label", () => {
@@ -129,7 +146,7 @@ test("invoice check approves within limit, blocks over limit and replay", () => 
   assert.equal(over.approved, false);
 });
 
-test("market reference: USDC+Pi from CoinGecko, rest Coinbase, nothing invented", async () => {
+test("market reference: real stocks from Nasdaq, USDC+Pi CoinGecko, nothing invented", async () => {
   assert.equal(typeof getPrices, "function");
   assert.equal(typeof getCandles, "function");
   assert.equal(await getCandles("DOGE"), null, "unknown symbol has no candles");
@@ -140,7 +157,13 @@ test("market reference: USDC+Pi from CoinGecko, rest Coinbase, nothing invented"
   assert.ok(!/usdc: "USDC"/.test(lib), "Coinbase has no USDC-USD product");
   const appJs = readFileSync(new URL("../app.js", import.meta.url), "utf8");
   assert.ok(!appJs.includes("Harga belum tersedia"), "Pi price is not hardcoded unavailable");
-  assert.match(appJs, /CoinGecko \(USDC & Pi\)/);
+  assert.match(lib, /STOCK_SYMBOLS = \{ nvda: "NVDA"/, "real stock tickers");
+  assert.match(lib, /api\.nasdaq\.com\/api\/quote/, "stock prices from Nasdaq");
+  assert.match(lib, /asOf: pd\?\.lastTradeTimestamp/, "quote timestamp kept");
+  assert.match(appJs, /Quote Nasdaq terakhir/);
+  assert.ok(!/nvda: \{ usd:/.test(lib), "no hardcoded stock price");
+  assert.match(lib, /cnbc\.com\/id\/100003114/, "stock news CNBC RSS");
+  assert.match(lib, /cointelegraph\.com\/rss/, "BTC news Cointelegraph RSS");
 });
 
 test("readJson requires JSON content type (no simple cross-origin posts)", async () => {

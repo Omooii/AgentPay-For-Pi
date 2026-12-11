@@ -31,11 +31,14 @@ Terminal 3 backend session is live in **sandbox** mode
   `api.minepi.com/v2/me` and never stored or logged. The invoice
   safety check (merchant, amount, spending limit, expiry, replay
   nonce) requires that verified login.
-- Market prices/candles are real public reference data (Coinbase,
-  plus CoinGecko for USDC `usd-coin` and Pi `pi-network` because
-  Coinbase has no USDC-USD product and does not list Pi; server-side
-  `/api/prices` + `/api/candles`); upstream failure returns
-  stale/empty instead of invented prices.
+- Market list is real US stocks (NVDA, AAPL, MSFT, AMZN, GOOGL, META,
+  TSLA) with local inline-SVG company logos. Prices/candles are real
+  Nasdaq quotes fetched server-side (`/api/prices` + `/api/candles`,
+  quote timestamp shown in UI; market closed = last close), plus
+  CoinGecko for USDC/Pi wallet context and Coinbase for USDT.
+  Stock trading is Simulasi / belum aktif: no ownership, custody, or
+  real orders. Upstream failure returns stale/empty or "harga
+  referensi belum tersedia" instead of invented prices.
 - Terminal 3 privacy session is **backend-only and fail-closed**:
   `GET /api/terminal3/status` reads the key only from the Vercel
   environment variable `T3N_API_KEY` (set by the account owner in

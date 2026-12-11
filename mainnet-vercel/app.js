@@ -58,7 +58,7 @@ function showTrading(mode) {
     btn.classList.toggle("active", active);
     btn.setAttribute("aria-selected", String(active));
   });
-  if (mode === "futures") drawChart(document.querySelector("#fut-chart"), candleCache.btc);
+  if (mode === "futures") drawChart(document.querySelector("#fut-chart"), candleCache.nvda);
 }
 function showLainnya(mode) {
   document.querySelectorAll("[data-lainnya-panel]").forEach((panel) => {
@@ -88,7 +88,7 @@ document.querySelectorAll("[data-cat]").forEach((btn) => {
   btn.addEventListener("click", () => {
     document.querySelectorAll("[data-cat]").forEach((b) => b.classList.toggle("active", b === btn));
     const note = document.querySelector("#pasar-cat-note");
-    if (btn.dataset.cat === "kripto") {
+    if (btn.dataset.cat === "saham") {
       note.hidden = true;
     } else {
       note.hidden = false;
@@ -106,17 +106,23 @@ document.querySelectorAll("[data-coin-mode]").forEach((btn) => {
 });
 
 // ---------- Market reference (real prices, not user assets) ----------
-const COINS = [
-  { key: "pi", sym: "Pi", name: "Pi Network", networks: ["Pi Mainnet (belum aktif)"] },
-  { key: "btc", sym: "BTC", name: "Bitcoin", networks: ["Bitcoin (belum aktif)"] },
-  { key: "eth", sym: "ETH", name: "Ethereum", networks: ["Ethereum (belum aktif)"] },
-  { key: "usdt", sym: "USDT", name: "Tether USD", networks: ["Ethereum (belum aktif)", "BNB Chain (belum aktif)"] },
-  { key: "usdc", sym: "USDC", name: "USD Coin", networks: ["Ethereum (belum aktif)"] },
-  { key: "sol", sym: "SOL", name: "Solana", networks: ["Solana (belum aktif)"] },
-  { key: "bnb", sym: "BNB", name: "BNB", networks: ["BNB Chain (belum aktif)"] },
-  { key: "xrp", sym: "XRP", name: "XRP", networks: ["XRP Ledger (belum aktif)"] },
-  { key: "zec", sym: "ZEC", name: "Zcash", networks: ["Zcash (belum aktif)"] },
+// Real US stocks (saham asli) with company logos; reference prices only,
+// trading is Simulasi / belum aktif. Wallet coins stay in wallet context.
+const STOCKS = [
+  { key: "nvda", sym: "NVDA", name: "NVIDIA", logo: "stock-nvda", networks: ["NASDAQ · saham asli AS · referensi saja (belum aktif)"] },
+  { key: "aapl", sym: "AAPL", name: "Apple", logo: "stock-aapl", networks: ["NASDAQ · saham asli AS · referensi saja (belum aktif)"] },
+  { key: "msft", sym: "MSFT", name: "Microsoft", logo: "stock-msft", networks: ["NASDAQ · saham asli AS · referensi saja (belum aktif)"] },
+  { key: "amzn", sym: "AMZN", name: "Amazon", logo: "stock-amzn", networks: ["NASDAQ · saham asli AS · referensi saja (belum aktif)"] },
+  { key: "googl", sym: "GOOGL", name: "Alphabet (Google)", logo: "stock-googl", networks: ["NASDAQ · saham asli AS · referensi saja (belum aktif)"] },
+  { key: "meta", sym: "META", name: "Meta Platforms", logo: "stock-meta", networks: ["NASDAQ · saham asli AS · referensi saja (belum aktif)"] },
+  { key: "tsla", sym: "TSLA", name: "Tesla", logo: "stock-tsla", networks: ["NASDAQ · saham asli AS · referensi saja (belum aktif)"] },
 ];
+const WALLET_COINS = [
+  { key: "pi", sym: "Pi", name: "Pi Network", logo: "coin-pi", networks: ["Pi Mainnet (belum aktif)"] },
+  { key: "usdc", sym: "USDC", name: "USD Coin", logo: "coin-usdc", networks: ["Ethereum (belum aktif)"] },
+  { key: "usdt", sym: "USDT", name: "Tether USD", logo: "coin-usdt", networks: ["Ethereum (belum aktif)", "BNB Chain (belum aktif)"] },
+];
+const COINS = [...STOCKS, ...WALLET_COINS];
 let prices = {};
 let accessToken = null; // memory only, never stored
 const candleCache = {};
@@ -125,25 +131,30 @@ function fmtUsd(v) {
   if (!Number.isFinite(v)) return "—";
   return "$" + v.toLocaleString("en-US", { maximumFractionDigits: v < 10 ? 4 : 2 });
 }
+function coinLogoHtml(coin) {
+  return '<span class="coin-badge" aria-hidden="true"><span class="coin-fallback">' +
+    coin.sym.slice(0, 2) + '</span><svg class="coin-logo" focusable="false"><use href="#' +
+    (coin.logo || ("coin-" + coin.key)) + '"></use></svg></span>';
+}
 function coinRow(coin, walletMode) {
   const p = prices[coin.key];
   const priceHtml = p
       ? "<strong>" + fmtUsd(p.usd) + "</strong><small class=\"" + (p.change24h >= 0 ? "up" : "down") + "\">" +
         (p.change24h >= 0 ? "+" : "") + p.change24h.toFixed(2) + "% 24j</small>"
-      : "<strong>—</strong><small>Harga tidak tersedia</small>";
-  const sub = walletMode ? "Saldo tidak ditampilkan · Belum aktif" : coin.name + " · Belum aktif";
+      : "<strong>—</strong><small>Harga referensi belum tersedia</small>";
+  const sub = walletMode ? "Saldo tidak ditampilkan · Belum aktif" : coin.name + " · Saham AS · Simulasi / belum aktif";
   return '<button type="button" class="asset-row" data-coin="' + coin.key + '">' +
-    '<span class="coin-badge">' + coin.sym.slice(0, 2) + "</span>" +
+    coinLogoHtml(coin) +
     '<span class="asset-main"><strong>' + coin.sym + "</strong><small>" + sub + "</small></span>" +
     '<span class="asset-price">' + priceHtml + "</span></button>";
 }
 function renderCoins() {
   const q = (document.querySelector("#asset-search").value || "").trim().toLowerCase();
-  const list = COINS.filter((c) => !q || c.sym.toLowerCase().includes(q) || c.name.toLowerCase().includes(q));
+  const list = STOCKS.filter((c) => !q || c.sym.toLowerCase().includes(q) || c.name.toLowerCase().includes(q));
   document.querySelector("#asset-list").innerHTML = list.map((c) => coinRow(c, false)).join("");
-  document.querySelector("#wallet-list").innerHTML = COINS.map((c) => coinRow(c, true)).join("");
+  document.querySelector("#wallet-list").innerHTML = WALLET_COINS.map((c) => coinRow(c, true)).join("");
   document.querySelector("#market-summary").innerHTML =
-    COINS.filter((c) => ["btc", "eth", "sol"].includes(c.key)).map((c) => coinRow(c, false)).join("");
+    STOCKS.filter((c) => ["nvda", "aapl", "msft"].includes(c.key)).map((c) => coinRow(c, false)).join("");
   document.querySelectorAll("[data-coin]").forEach((row) => {
     row.addEventListener("click", () => openCoin(row.dataset.coin));
   });
@@ -162,9 +173,15 @@ async function openCoin(key) {
   showTab("pasar");
   const detail = document.querySelector("#coin-detail");
   detail.hidden = false;
+  document.querySelector("#coin-detail-logo").innerHTML =
+    '<span class="coin-fallback">' + coin.sym.slice(0, 2) + '</span>' +
+    '<svg class="coin-logo" focusable="false" aria-hidden="true"><use href="#' + (coin.logo || ("coin-" + coin.key)) + '"></use></svg>';
   document.querySelector("#coin-detail-title").textContent = coin.sym + " · " + coin.name;
-  document.querySelector("#coin-detail-note").textContent =
-    "Saldo tidak ditampilkan. Terima/Kirim Simulasi / belum aktif.";
+  document.querySelector("#coin-detail-note").textContent = STOCKS.includes(coin)
+    ? "Saham asli AS, harga sesuai quote Nasdaq" +
+      (prices[coin.key] && prices[coin.key].asOf ? " (" + prices[coin.key].asOf + ")" : "") +
+      ". Trading Simulasi / belum aktif — tidak ada kepemilikan atau order asli."
+    : "Saldo tidak ditampilkan. Terima/Kirim Simulasi / belum aktif.";
   const select = document.querySelector("#coin-network");
   select.innerHTML = coin.networks.map((n) => "<option>" + n + "</option>").join("");
   detail.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -229,21 +246,54 @@ async function loadMarket() {
     for (const [k, v] of Object.entries(data.prices || {})) {
       if (v && Number.isFinite(v.usd) && v.usd > 0 && Number.isFinite(v.change24h)) prices[k] = v;
     }
-    priceStatus.textContent = data.stale
+    const nvdaQuote = prices.nvda;
+    const asOf = nvdaQuote && nvdaQuote.asOf ? " Quote Nasdaq terakhir: " + nvdaQuote.asOf +
+      (nvdaQuote.realtime ? " (real-time)." : " (bursa tutup = harga penutupan terakhir).") : "";
+    priceStatus.textContent = (data.stale
       ? "Sebagian harga referensi tidak tersedia saat ini."
-      : "Harga pasar nyata dari Coinbase + CoinGecko (USDC & Pi), hanya referensi.";
+      : "Harga saham sesuai quote Nasdaq; Pi/USDC dari CoinGecko. Hanya referensi, trading belum aktif.") + asOf;
   } catch {
     priceStatus.textContent = "Harga referensi tidak dapat dimuat saat ini.";
   }
   renderCoins();
-  const btc = await loadCandles("btc");
-  drawChart(document.querySelector("#price-chart"), btc);
+  const nvda = await loadCandles("nvda");
+  drawChart(document.querySelector("#price-chart"), nvda);
 }
 
 // ---------- Terminal 3 privacy session (backend status only) ----------
 // The server key never reaches the browser. Until the backend verifies a
 // live session (t3Live:true) the card stays "Belum aktif". Even when live,
 // this is identity/privacy only — Pi payments remain belum aktif.
+async function loadNews() {
+  const box = document.querySelector("#news-list");
+  const status = document.querySelector("#news-status");
+  if (!box) return;
+  try {
+    const res = await fetch("/api/news");
+    const data = await res.json();
+    const items = Array.isArray(data.items) ? data.items : [];
+    if (!items.length) throw new Error("empty");
+    box.innerHTML = items.map((n) => {
+      const when = n.published_at
+        ? new Date(n.published_at).toLocaleString("id-ID",
+            { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" }) + " WIB"
+        : "waktu tidak tersedia";
+      const esc = (t) => String(t).replace(/[&<>"']/g,
+        (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      return '<a class="news-item" href="' + esc(n.link) + '" target="_blank" rel="noopener noreferrer">' +
+        '<span class="news-cat">' + (n.category === "btc" ? "BTC" : "Saham") + "</span>" +
+        "<strong>" + esc(n.title) + "</strong>" +
+        "<small>" + esc(n.source) + " · " + when + "</small></a>";
+    }).join("");
+    if (status) status.textContent = data.stale
+      ? "Berita terakhir yang berhasil dimuat; sumber sedang tidak dapat dijangkau."
+      : "Sumber: CNBC Markets (saham) dan Cointelegraph (BTC). Ketuk judul untuk membaca aslinya.";
+  } catch {
+    box.innerHTML = '<p class="warn">Berita belum tersedia saat ini. Coba lagi nanti.</p>';
+    if (status) status.textContent = "Sumber berita sedang tidak dapat dijangkau.";
+  }
+}
+
 async function loadTerminal3Status() {
   const tag = document.querySelector("#t3-tag");
   const status = document.querySelector("#t3-status");
@@ -346,6 +396,7 @@ function showHome(username) {
   loginScreen.hidden = true;
   homeScreen.hidden = false;
   loadMarket();
+  loadNews();
   loadTerminal3Status();
 }
 
