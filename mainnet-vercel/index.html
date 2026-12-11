@@ -142,13 +142,44 @@
           <button type="button" class="cat-chip active" data-cat="saham">Saham AS</button>
           <button type="button" class="cat-chip" data-cat="crypto">Crypto</button>
           <button type="button" class="cat-chip" data-cat="perpetual">Perpetual</button>
-          <button type="button" class="cat-chip" data-cat="prediksi">Prediksi</button>
+          <button type="button" class="cat-chip" data-cat="lintas">Lintas Swap</button>
         </nav>
         <p class="risk-banner" role="note">⚠️ <strong>Peringatan risiko:</strong> harga saham/crypto bisa bergerak tajam (volatilitas). Crypto likuiditas tipis rawan slippage &amp; honeypot; saham AS di luar jam bursa = harga penutupan terakhir. Ini referensi saja, bukan saran keuangan. Trading Simulasi / belum aktif.</p>
         <p id="pasar-cat-note" class="warn" hidden></p>
         <h3 id="pasar-list-title">Saham AS Populer</h3>
         <p class="warn" id="pasar-list-note">Saham asli AS, harga referensi nyata dari Nasdaq. Bukan token kripto dan bukan saham tokenisasi. Trading saham <strong>Simulasi / belum aktif</strong> — tidak ada kepemilikan, custody, atau order asli.</p>
         <div class="asset-list" id="asset-list"></div>
+        <div id="lintas-swap" class="lintas-swap" hidden>
+          <p class="warn"><strong>Lintas swap berbagai koin crypto — Simulasi / belum aktif.</strong>
+            Kurs dari harga nyata Coinbase/CoinGecko. Tidak ada swap, bridge,
+            atau dana asli yang bergerak.</p>
+          <label>Dari koin
+            <select id="lintas-from"></select>
+          </label>
+          <label>Chain asal
+            <select id="lintas-from-chain"></select>
+          </label>
+          <label>Jumlah
+            <input id="lintas-amount" type="number" min="0" step="any" value="1" inputmode="decimal">
+          </label>
+          <button type="button" class="secondary small" id="lintas-flip">⇅ Tukar arah</button>
+          <label>Ke koin
+            <select id="lintas-to"></select>
+          </label>
+          <label>Chain tujuan
+            <select id="lintas-to-chain"></select>
+          </label>
+          <div class="sd-rows">
+            <p><span>Kurs (harga nyata)</span><strong id="lintas-rate">—</strong></p>
+            <p><span>Estimasi menerima</span><strong id="lintas-estimate">—</strong></p>
+            <p><span>Rute</span><strong id="lintas-route">—</strong></p>
+            <p><span>Biaya jaringan</span><strong>— (simulasi, belum aktif)</strong></p>
+            <p><span>Saldo</span><strong>Saldo tidak ditampilkan</strong></p>
+          </div>
+          <p class="risk-banner">⚠️ Risiko lintas chain: salah chain/alamat bisa membuat dana hilang permanen di swap asli. Di sini Simulasi / belum aktif.</p>
+          <button type="button" class="primary" disabled>Lintas Swap — Simulasi / belum aktif</button>
+        </div>
+
         <div id="coin-detail" class="card stock-detail" hidden><span class="tag">Simulasi / Belum aktif</span>
           <div class="sd-head">
             <span id="coin-detail-logo" class="coin-badge coin-badge-detail" aria-hidden="true"></span>

@@ -671,3 +671,14 @@ test("futures perpetual layout, simulation honest, no fake funding", () => {
   assert.match(inside, /Funding tidak ditampilkan/);
   assert.match(appJs, /updateFutures/);
 });
+
+test("lintas swap replaces prediksi, simulation honest", () => {
+  assert.match(inside, /data-cat="lintas">Lintas Swap/);
+  assert.ok(!inside.includes('data-cat="prediksi"'), "prediksi menu removed");
+  for (const label of ["Dari koin","Ke koin","Chain asal","Chain tujuan","Kurs (harga nyata)",
+    "Lintas Swap — Simulasi / belum aktif"]) {
+    assert.ok(inside.includes(label), `missing lintas label: ${label}`);
+  }
+  assert.match(appJs, /updateLintas/);
+  assert.match(appJs, /lintasChains/);
+});

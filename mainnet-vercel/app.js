@@ -50,7 +50,7 @@ const I18N_EN = {
 "Simulasi / Belum aktif":"Simulation / Not active yet","Simulasi / belum aktif":"Simulation / not active yet",
 "Pasar, aset & produk":"Market, assets & products",
 "Harga pasar nyata sebagai referensi. Produk di bawah ini":"Real market prices as reference. Products below are",
-"untuk Mainnet.":"for Mainnet.","Saham AS":"US Stocks","Prediksi":"Predictions",
+"untuk Mainnet.":"for Mainnet.","Saham AS":"US Stocks","Lintas Swap":"Cross Swap","Dari koin":"From coin","Ke koin":"To coin","Chain asal":"Source chain","Chain tujuan":"Destination chain","Kurs (harga nyata)":"Rate (real prices)","Biaya jaringan":"Network fee",
 "Saham AS Populer":"Popular US Stocks","Tutup":"Close","Detail saham":"Stock detail",
 "Saldo tidak ditampilkan.":"Balance not shown.","Bursa / status":"Exchange / status","Terima":"Receive",
 "Beranda":"Home","Pasar":"Market","Dompet":"Wallet",
@@ -549,15 +549,22 @@ function renderCoins() {
       "dan bukan saham tokenisasi. Trading saham <strong>Simulasi / belum aktif</strong> — " +
       "tidak ada kepemilikan, custody, atau order asli.";
     catNote.hidden = true;
+  } else if (pasarCat === "lintas") {
+    list = [];
+    title.textContent = "Lintas Swap Crypto";
+    listNote.innerHTML = "Tukar berbagai koin crypto lintas chain. Kurs dari harga nyata. <strong>Simulasi / belum aktif</strong> — tidak ada swap atau bridge asli.";
+    catNote.hidden = true;
   } else {
     list = [];
-    title.textContent = pasarCat === "perpetual" ? "Perpetual" : "Prediksi";
+    title.textContent = "Perpetual";
     listNote.innerHTML = "Kategori ini <strong>Simulasi / belum aktif</strong> " +
       "di kandidat Mainnet ini.";
     catNote.hidden = false;
     catNote.textContent = "Belum ada produk " + title.textContent +
       " asli yang ditampilkan. Lihat Saham AS atau Crypto untuk harga referensi nyata.";
   }
+  document.querySelector("#lintas-swap").hidden = !(pasarCat === "lintas" && !q);
+  if (pasarCat === "lintas") updateLintas();
   document.querySelector("#asset-list").innerHTML =
     list.map((c) => coinRow(c, false)).join("") ||
     (q ? '<p class="warn">Tidak ada saham/crypto yang cocok.</p>' : "");
@@ -614,6 +621,57 @@ document.querySelector("#stock-slider").addEventListener("input",(e)=>{
   document.querySelector("#stock-amount").value = String(Number(e.target.value)*4);
   updateStockEstimate();
 });
+
+
+// ---------- Lintas swap crypto (simulation, real-price quote) ----------
+function lintasChains(coin){
+  const map={btc:["Bitcoin"],eth:["Ethereum","Base","Arbitrum"],sol:["Solana"],
+    bnb:["BNB Chain"],xrp:["XRPL"],doge:["Dogecoin"],
+    usdc:["Ethereum","Base","Solana","Arbitrum"],usdt:["Ethereum","BNB Chain","Solana"],
+    pi:["Pi Mainnet"]};
+  return map[coin.key]||["—"];
+}
+function fillLintas(){
+  const opts=CRYPTOS.map(c=>'<option value="'+c.key+'">'+c.sym+" · "+c.name+"</option>").join("");
+  const from=document.querySelector("#lintas-from"), to=document.querySelector("#lintas-to");
+  from.innerHTML=opts; to.innerHTML=opts; from.value="btc"; to.value="usdt";
+  fillLintasChains();
+}
+function fillLintasChains(){
+  const f=CRYPTOS.find(c=>c.key===document.querySelector("#lintas-from").value);
+  const t=CRYPTOS.find(c=>c.key===document.querySelector("#lintas-to").value);
+  document.querySelector("#lintas-from-chain").innerHTML=
+    lintasChains(f).map(n=>"<option>"+n+" (simulasi)</option>").join("");
+  document.querySelector("#lintas-to-chain").innerHTML=
+    lintasChains(t).map(n=>"<option>"+n+" (simulasi)</option>").join("");
+}
+function updateLintas(){
+  const f=CRYPTOS.find(c=>c.key===document.querySelector("#lintas-from").value);
+  const t=CRYPTOS.find(c=>c.key===document.querySelector("#lintas-to").value);
+  if(!f||!t) return;
+  const pf=prices[f.key], pt=prices[t.key];
+  const amt=Number(document.querySelector("#lintas-amount").value);
+  const rateEl=document.querySelector("#lintas-rate"), estEl=document.querySelector("#lintas-estimate");
+  if(pf&&pt){
+    rateEl.textContent="1 "+f.sym+" ≈ "+(pf.usd/pt.usd).toLocaleString("en-US",{maximumFractionDigits:6})+" "+t.sym;
+    estEl.textContent=Number.isFinite(amt)&&amt>0 ?
+      "≈ "+(amt*pf.usd/pt.usd).toLocaleString("en-US",{maximumFractionDigits:6})+" "+t.sym+" (simulasi)" : "—";
+  } else { rateEl.textContent="—"; estEl.textContent="—"; }
+  document.querySelector("#lintas-route").textContent =
+    document.querySelector("#lintas-from-chain").value.replace(" (simulasi)","")+" → "+
+    document.querySelector("#lintas-to-chain").value.replace(" (simulasi)","")+" (simulasi)";
+}
+["#lintas-from","#lintas-to"].forEach(sel=>document.querySelector(sel).addEventListener("change",()=>{
+  fillLintasChains(); updateLintas();
+}));
+["#lintas-from-chain","#lintas-to-chain","#lintas-amount"].forEach(sel=>
+  document.querySelector(sel).addEventListener("input",updateLintas));
+document.querySelector("#lintas-flip").addEventListener("click",()=>{
+  const from=document.querySelector("#lintas-from"), to=document.querySelector("#lintas-to");
+  const tmp=from.value; from.value=to.value; to.value=tmp;
+  fillLintasChains(); updateLintas();
+});
+fillLintas();
 
 async function openCoin(key) {
   const coin = COINS.find((c) => c.key === key);
@@ -781,12 +839,12 @@ async function loadMarket() {
     const nvdaQuote = prices.nvda;
     const asOf = nvdaQuote && nvdaQuote.asOf ? " Quote Nasdaq terakhir: " + nvdaQuote.asOf +
       (nvdaQuote.realtime ? " (real-time)." : " (bursa tutup = harga penutupan terakhir).") : "";
-    updateFutures();
+    updateFutures(); updateLintas();
     priceStatus.textContent = (data.stale
       ? "Sebagian harga referensi tidak tersedia saat ini."
       : "Harga saham sesuai quote Nasdaq; crypto dari Coinbase/CoinGecko. Hanya referensi, trading belum aktif.") + asOf;
   } catch {
-    updateFutures();
+    updateFutures(); updateLintas();
     priceStatus.textContent = "Harga referensi tidak dapat dimuat saat ini.";
   }
   renderCoins();
