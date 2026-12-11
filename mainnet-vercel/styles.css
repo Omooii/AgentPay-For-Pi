@@ -101,10 +101,23 @@ textarea{resize:vertical;line-height:1.5}
 .news-cat{justify-self:start;font-size:11px;font-weight:800;letter-spacing:.04em;color:var(--accent)}
 
 /* D1 AI helper: small round button above bottom nav, never covering it */
-.d1ai-fab{position:fixed;right:max(14px,calc(50% - 226px));bottom:calc(88px + env(safe-area-inset-bottom));z-index:11;width:52px;height:52px;border-radius:50%;border:2px solid var(--accent);background:var(--card);color:var(--accent);font-weight:800;font-size:13px;line-height:1.05;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(0,0,0,.45);cursor:pointer}
-.d1ai-panel{position:fixed;right:max(14px,calc(50% - 226px));bottom:calc(150px + env(safe-area-inset-bottom));z-index:11;width:min(320px,calc(100vw - 28px));max-height:55dvh;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;box-shadow:0 10px 28px rgba(0,0,0,.5)}
+.d1ai-fab{position:fixed;right:max(14px,calc(50% - 226px));bottom:calc(88px + env(safe-area-inset-bottom));z-index:11;width:56px;height:56px;border-radius:50%;border:2px solid var(--accent);background:var(--card);color:var(--accent);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:4px 0 3px;box-shadow:0 6px 18px rgba(0,0,0,.45);cursor:pointer}
+.d1ai-robot{width:26px;height:26px;flex:0 0 auto}
+.d1ai-fab-label{font-size:9px;font-weight:800;letter-spacing:.04em;line-height:1}
+.d1ai-panel{position:fixed;right:max(14px,calc(50% - 226px));bottom:calc(154px + env(safe-area-inset-bottom));z-index:11;width:min(340px,calc(100vw - 28px));max-height:min(70dvh,560px);display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;box-shadow:0 10px 28px rgba(0,0,0,.5)}
+.d1ai-panel[hidden]{display:none}
 .d1ai-panel h3{margin:0}
-.d1ai-list{margin:8px 0;padding-left:18px;display:grid;gap:8px;font-size:14px;line-height:1.4}
+.d1ai-sub{margin:6px 0 10px;font-size:12.5px}
+.d1ai-messages{display:flex;flex-direction:column;gap:8px;overflow-y:auto;padding:2px 2px 8px;min-height:120px}
+.d1ai-msg{max-width:88%;padding:9px 12px;border-radius:14px;font-size:14px;line-height:1.45;white-space:pre-line;word-break:break-word}
+.d1ai-msg.bot{align-self:flex-start;background:var(--card2);border:1px solid var(--line);border-bottom-left-radius:4px}
+.d1ai-msg.user{align-self:flex-end;background:var(--accent);color:var(--accent-text);border-bottom-right-radius:4px}
+.d1ai-msg.typing{color:var(--muted)}
+.d1ai-chips{display:flex;gap:6px;flex-wrap:wrap;padding:6px 0}
+.d1ai-chip{width:auto;min-height:32px;padding:5px 11px;border-radius:999px;background:var(--card2);color:var(--muted);border:1px solid var(--line);font-size:12.5px;font-weight:700}
+.d1ai-form{display:flex;gap:8px;padding:4px 0 10px}
+.d1ai-form input{flex:1;min-width:0}
+.d1ai-form button{width:auto;flex:0 0 auto}
 .d1ai-actions{display:flex;gap:8px;flex-wrap:wrap}
 
 /* Lainnya: separated package grid, one panel at a time (no long scroll) */

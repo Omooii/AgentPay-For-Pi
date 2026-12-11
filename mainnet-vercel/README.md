@@ -43,6 +43,12 @@ Terminal 3 backend session is live in **sandbox** mode
   is Simulasi / belum aktif: no ownership, custody, or real orders.
   Upstream failure returns stale/empty or "harga referensi belum
   tersedia" instead of invented prices.
+- Beranda shows real stock/BTC headlines (CNBC Markets + Cointelegraph
+  RSS, server-side). The small round **D1 AI** robot button above the
+  bottom nav opens a chat panel: a local smart assistant answering in
+  Indonesian from real app data (prices, news, invoice/feature status)
+  with quick-question chips. No API key is embedded in client or repo
+  and no live-LLM claim is made.
 - Terminal 3 privacy session is **backend-only and fail-closed**:
   `GET /api/terminal3/status` reads the key only from the Vercel
   environment variable `T3N_API_KEY` (set by the account owner in

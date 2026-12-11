@@ -108,6 +108,164 @@ if (d1aiClose) d1aiClose.addEventListener("click", () => setD1ai(false));
 if (d1aiPanel) d1aiPanel.querySelectorAll("[data-goto]").forEach((btn) =>
   btn.addEventListener("click", () => setD1ai(false)));
 
+// ---------- D1 AI chat (local smart assistant, no API key) ----------
+// Answers conversationally in Indonesian from real app data only: live
+// stock/crypto prices, loaded news headlines, and honest feature status.
+// No key is embedded; no live-LLM claim is made.
+let newsItems = [];
+let d1aiGreeted = false;
+function d1aiAddMsg(text, who) {
+  const box = document.querySelector("#d1ai-messages");
+  if (!box) return null;
+  const el = document.createElement("div");
+  el.className = "d1ai-msg " + who;
+  el.textContent = text;
+  box.appendChild(el);
+  box.scrollTop = box.scrollHeight;
+  return el;
+}
+function d1aiPriceLine(coin) {
+  const p = prices[coin.key];
+  const kind = STOCKS.includes(coin) ? "saham asli AS" : "crypto";
+  if (!p) return coin.sym + " (" + coin.name + ", " + kind + "): harga referensi " +
+    "belum tersedia saat ini. Coba lagi sebentar, atau lihat di menu Pasar.";
+  const src = STOCKS.includes(coin) ? "Nasdaq"
+    : (p.source === "coingecko" ? "CoinGecko" : "Coinbase");
+  const when = p.asOf && !STOCKS.includes(coin)
+    ? " per " + new Date(p.asOf).toLocaleString("id-ID",
+        { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" }) + " WIB"
+    : (p.asOf ? " (quote " + p.asOf + ")" : "");
+  return coin.sym + " (" + coin.name + ", " + kind + ") sekarang " + fmtUsd(p.usd) +
+    ", " + (p.change24h >= 0 ? "naik +" : "turun ") + p.change24h.toFixed(2) +
+    "% dalam 24 jam. Sumber " + src + when +
+    ". Ini harga referensi nyata — trading masih Simulasi / belum aktif.";
+}
+function d1aiFindCoins(text) {
+  const t = " " + text.toLowerCase().replace(/[^a-z0-9 ]/g, " ") + " ";
+  return COINS.filter((c) =>
+    t.includes(" " + c.sym.toLowerCase() + " ") ||
+    t.includes(" " + c.name.toLowerCase() + " ") ||
+    (c.key === "pi" && /\bpi network\b/.test(t)) ||
+    (c.key === "googl" && /\bgoogle\b/.test(t)) ||
+    (c.key === "meta" && /\bfacebook\b/.test(t)));
+}
+function d1aiReply(raw) {
+  const text = String(raw || "").trim();
+  const t = text.toLowerCase();
+  const coins = d1aiFindCoins(text);
+  if (/^(halo|hai|hei|hello|hi|assalamualaikum|pagi|siang|sore|malam)\b/.test(t) && !coins.length) {
+    return "Halo! Saya D1 AI 🤖 Tanya saja, misalnya: \"harga BTC berapa\", " +
+      "\"saham NVDA\", \"berita terbaru\", atau \"cara cek invoice\". " +
+      "Saya jawab pakai data nyata aplikasi ini.";
+  }
+  if (/terima kasih|makasih|thanks|mantap|sip\b/.test(t)) {
+    return "Sama-sama! Kalau mau cek harga saham/crypto lain atau berita, tanya saja ya.";
+  }
+  if (/berita|news|headline/.test(t)) {
+    if (!newsItems.length) return "Berita sedang dimuat dari CNBC Markets (saham) " +
+      "dan Cointelegraph (BTC). Coba tanya lagi sebentar, atau lihat langsung di Beranda.";
+    const top = newsItems.slice(0, 3).map((n, i) =>
+      (i + 1) + ". [" + (n.category === "btc" ? "BTC" : "Saham") + "] " + n.title +
+      " (" + n.source + ")").join("\n");
+    return "Ini berita terbarunya:\n" + top +
+      "\nJudul lengkap + link aslinya ada di Beranda, tinggal ketuk.";
+  }
+  if (/invoice|cek bayar|periksa bayar|pay\b/.test(t)) {
+    return "Cek invoice ada di menu Pay: isi merchant, jumlah Pi, dan batas " +
+      "belanjamu, lalu tekan \"Periksa invoice\". Agent memeriksa merchant, " +
+      "nominal, batas, masa berlaku, dan replay sebelum pembayaran. " +
+      "Ini pemeriksaan keamanan saja — pembayaran Pi belum aktif, jadi " +
+      "tidak ada dana yang bergerak.";
+  }
+  if (/aktif|bisa bayar|pembayaran|mainnet|saldo/.test(t) && !/harga|berapa/.test(t)) {
+    return "Pembayaran Pi di AgentPay masih belum aktif (kandidat Mainnet). " +
+      "Yang sudah jalan: login Pi, cek invoice, harga saham/crypto nyata, " +
+      "dan berita. Saldo tidak ditampilkan dan jangan kirim dana asli ke " +
+      "alamat mana pun dari aplikasi ini.";
+  }
+  if (/terminal 3|privcheck|privasi|did/.test(t)) {
+    return "Terminal 3 adalah lapisan identitas/privasi (DID) di backend " +
+      "AgentPay, ada di Lainnya → Privasi Terminal 3. PrivCheck untuk cek " +
+      "dokumen privat ada di Lainnya → PrivCheck; teks contoh tidak " +
+      "disimpan dan tidak dikirim ke Terminal 3. Keduanya bukan pembayaran.";
+  }
+  if (/earn|deposit|nft|stake|staking/.test(t)) {
+    return "Earn, Deposit, dan NFT ada di menu Lainnya, formatnya pisah-pisah " +
+      "per paket. Semuanya masih Simulasi / belum aktif — tidak ada stake, " +
+      "imbal hasil, atau deposit asli yang dijanjikan.";
+  }
+  if (/beda|saham.*crypto|crypto.*saham/.test(t)) {
+    return "Di Pasar ada dua koleksi terpisah: Saham AS (NVDA, AAPL, MSFT, " +
+      "AMZN, GOOGL, META, TSLA — saham asli, harga Nasdaq) dan Crypto " +
+      "(BTC, ETH, SOL, BNB, XRP, DOGE, USDC, USDT, Pi — harga " +
+      "Coinbase/CoinGecko). BTC/ETH itu crypto, bukan saham. " +
+      "Trading keduanya Simulasi / belum aktif.";
+  }
+  if (/naik|turun|tertinggi|terendah|paling/.test(t) && /saham|crypto|pasar|semua/.test(t)) {
+    const pool = /crypto/.test(t) ? CRYPTOS : (/saham/.test(t) ? STOCKS : COINS);
+    const withP = pool.filter((c) => prices[c.key]);
+    if (!withP.length) return "Harga sedang dimuat. Coba tanya lagi sebentar ya.";
+    const sorted = [...withP].sort((a, b) => prices[b.key].change24h - prices[a.key].change24h);
+    const hi = sorted[0], lo = sorted[sorted.length - 1];
+    return "Dalam 24 jam: paling naik " + hi.sym + " (" +
+      (prices[hi.key].change24h >= 0 ? "+" : "") + prices[hi.key].change24h.toFixed(2) +
+      "%, " + fmtUsd(prices[hi.key].usd) + "), paling turun " + lo.sym + " (" +
+      prices[lo.key].change24h.toFixed(2) + "%, " + fmtUsd(prices[lo.key].usd) +
+      "). Harga referensi nyata, trading Simulasi / belum aktif.";
+  }
+  if (coins.length) {
+    return coins.slice(0, 3).map(d1aiPriceLine).join("\n");
+  }
+  if (/harga|berapa|kurs/.test(t)) {
+    return "Mau harga yang mana? Saham: NVDA, AAPL, MSFT, AMZN, GOOGL, META, " +
+      "TSLA. Crypto: BTC, ETH, SOL, BNB, XRP, DOGE, USDC, USDT, Pi. " +
+      "Contoh: \"harga ETH berapa\".";
+  }
+  if (/menu|fitur|bisa apa|fungsi|aplikasi ini/.test(t)) {
+    return "AgentPay: Beranda (berita saham & BTC), Pasar (saham asli + " +
+      "crypto, harga nyata), Trading (swap/futures simulasi), Pay (cek " +
+      "invoice), Dompet (Pi/USDC/USDT, belum aktif), Lainnya (Earn, " +
+      "Deposit, NFT, Riwayat, Terminal 3, PrivCheck, kontak, FAQ). " +
+      "Semua produk uang Simulasi / belum aktif.";
+  }
+  if (/kontak|hubungi|email|discord/.test(t)) {
+    return "Kontak pengembang ada di Lainnya → Info & kontak (email, X, " +
+      "Discord). Ingat: jangan pernah kirim passphrase, private key, " +
+      "atau seed phrase ke siapa pun.";
+  }
+  return "Saya belum paham pertanyaan itu. Saya bisa bantu soal: harga saham " +
+    "(NVDA, AAPL, …), harga crypto (BTC, ETH, …), berita terbaru, cara " +
+    "cek invoice, dan status fitur AgentPay. Coba tanya salah satunya ya.";
+}
+function d1aiAsk(text) {
+  const clean = String(text || "").trim().slice(0, 300);
+  if (!clean) return;
+  d1aiAddMsg(clean, "user");
+  const typing = d1aiAddMsg("D1 AI mengetik…", "bot typing");
+  setTimeout(() => {
+    if (typing) typing.remove();
+    d1aiAddMsg(d1aiReply(clean), "bot");
+  }, 450);
+}
+if (d1aiFab) d1aiFab.addEventListener("click", () => {
+  if (!d1aiPanel.hidden && !d1aiGreeted) {
+    d1aiGreeted = true;
+    d1aiAddMsg("Halo! Saya D1 AI 🤖 Asisten panduan AgentPay. Tanya harga " +
+      "saham/crypto, berita terbaru, atau cara cek invoice — saya jawab " +
+      "pakai data nyata aplikasi ini.", "bot");
+  }
+});
+const d1aiForm = document.querySelector("#d1ai-form");
+if (d1aiForm) d1aiForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const input = document.querySelector("#d1ai-input");
+  d1aiAsk(input.value);
+  input.value = "";
+});
+document.querySelectorAll("[data-d1ai-ask]").forEach((btn) => {
+  btn.addEventListener("click", () => d1aiAsk(btn.dataset.d1aiAsk));
+});
+
 // Pasar categories stay separated: real US stocks vs crypto (as in the
 // submitted demo), never mixed into one list. Search covers both.
 let pasarCat = "saham";
@@ -346,6 +504,7 @@ async function loadNews() {
     const data = await res.json();
     const items = Array.isArray(data.items) ? data.items : [];
     if (!items.length) throw new Error("empty");
+    newsItems = items;
     box.innerHTML = items.map((n) => {
       const when = n.published_at
         ? new Date(n.published_at).toLocaleString("id-ID",
@@ -567,6 +726,7 @@ setTimeout(() => {
       if (chip) chip.click();
     }
     if (params.get("lainnya")) showLainnya(params.get("lainnya"));
+    if (params.get("d1ai")) { d1aiFab.click(); d1aiAsk(params.get("d1ai")); }
   } else {
     loginScreen.hidden = false;
     if (!window.Pi) {

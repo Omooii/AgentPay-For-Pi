@@ -360,27 +360,28 @@
             </section>
     </div>
 
-    <button type="button" id="d1ai-fab" class="d1ai-fab" aria-label="Buka pembantu D1 AI" aria-expanded="false" aria-controls="d1ai-panel"><span>D1</span><span>AI</span></button>
-    <section id="d1ai-panel" class="d1ai-panel" hidden aria-label="Pembantu D1 AI">
-      <div class="live-head"><h3>D1 AI — Pembantu</h3>
+    <button type="button" id="d1ai-fab" class="d1ai-fab" aria-label="Chat dengan D1 AI" aria-expanded="false" aria-controls="d1ai-panel">
+      <svg class="d1ai-robot" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v2.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="2.6" r="1.3" fill="currentColor"/><rect x="4.5" y="5.2" width="15" height="12" rx="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="10.6" r="1.5" fill="currentColor"/><circle cx="15" cy="10.6" r="1.5" fill="currentColor"/><path d="M9 14.4c1.8 1.2 4.2 1.2 6 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M4.5 10H2.8M21.2 10h-1.7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <span class="d1ai-fab-label">D1 AI</span></button>
+    <section id="d1ai-panel" class="d1ai-panel" hidden aria-label="Chat D1 AI">
+      <div class="live-head"><h3>🤖 D1 AI</h3>
         <button type="button" id="d1ai-close" class="secondary small">Tutup</button></div>
-      <p class="warn">Panduan cepat di dalam aplikasi. Ini bukan AI live yang
-        menjawab bebas — isinya penjelasan fitur AgentPay.</p>
-      <ul class="d1ai-list">
-        <li><strong>Cek invoice (Pay):</strong> periksa merchant, nominal, batas
-          belanja, masa berlaku, dan replay sebelum pembayaran. Pembayaran
-          Pi masih belum aktif.</li>
-        <li><strong>Saham AS (Pasar):</strong> NVDA, AAPL, MSFT, AMZN, GOOGL,
-          META, TSLA — saham asli, harga sesuai quote Nasdaq. Trading
-          Simulasi / belum aktif, tidak ada kepemilikan atau order asli.</li>
-        <li><strong>Crypto (Pasar):</strong> BTC, ETH, SOL, BNB, XRP, DOGE,
-          USDC, USDT, Pi — kategori terpisah dari saham, harga nyata dari
-          Coinbase/CoinGecko. Trading Simulasi / belum aktif.</li>
-        <li><strong>Berita (Beranda):</strong> berita saham dari CNBC Markets
-          dan BTC dari Cointelegraph, ketuk judul untuk membaca aslinya.</li>
-        <li><strong>Dompet:</strong> Pi, USDC, USDT. Saldo tidak ditampilkan,
-          belum aktif.</li>
-      </ul>
+      <p class="warn d1ai-sub">D1 AI — asisten panduan AgentPay. Saya menjawab
+        dari data nyata aplikasi ini (harga saham/crypto, berita, fitur).
+        Pembayaran Pi masih belum aktif.</p>
+      <div id="d1ai-messages" class="d1ai-messages" aria-live="polite"></div>
+      <div class="d1ai-chips" aria-label="Pertanyaan cepat">
+        <button type="button" class="d1ai-chip" data-d1ai-ask="Harga BTC sekarang berapa?">Harga BTC?</button>
+        <button type="button" class="d1ai-chip" data-d1ai-ask="Harga saham NVDA berapa?">Saham NVDA?</button>
+        <button type="button" class="d1ai-chip" data-d1ai-ask="Berita terbaru apa?">Berita terbaru</button>
+        <button type="button" class="d1ai-chip" data-d1ai-ask="Cara cek invoice gimana?">Cek invoice</button>
+        <button type="button" class="d1ai-chip" data-d1ai-ask="Pembayaran Pi sudah aktif belum?">Pembayaran aktif?</button>
+      </div>
+      <form id="d1ai-form" class="d1ai-form">
+        <input id="d1ai-input" type="text" maxlength="300" autocomplete="off"
+          placeholder="Tanya D1 AI… mis. harga ETH" aria-label="Tanya D1 AI">
+        <button type="submit" class="primary small">Kirim</button>
+      </form>
       <div class="d1ai-actions">
         <button type="button" class="secondary small" data-goto="pay">Ke Pay</button>
         <button type="button" class="secondary small" data-goto="pasar">Ke Pasar</button>

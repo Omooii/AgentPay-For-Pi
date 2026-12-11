@@ -73,8 +73,15 @@ test("inside UI matches approved Testnet structure", () => {
   assert.match(inside, /Berita saham/);
   assert.match(appJs, /loadNews/);
   assert.match(inside, /id="d1ai-fab"/);
-  assert.match(inside, /D1 AI — Pembantu/);
-  assert.match(inside, /bukan AI live/);
+  assert.match(inside, /class="d1ai-robot"/, "robot logo on D1 AI button");
+  assert.match(inside, /class="d1ai-fab-label">D1 AI</, "tiny D1 AI label");
+  assert.match(inside, /D1 AI — asisten panduan AgentPay/);
+  assert.match(inside, /id="d1ai-messages"/);
+  assert.match(inside, /id="d1ai-input"/);
+  assert.match(inside, /data-d1ai-ask="Harga BTC sekarang berapa\?"/);
+  assert.match(appJs, /function d1aiReply/);
+  assert.match(appJs, /d1aiPriceLine/);
+  assert.ok(!/api[_-]?key/i.test(appJs), "no API key embedded in client");
 });
 
 test("every feature/balance/money card carries its own Belum aktif label", () => {
