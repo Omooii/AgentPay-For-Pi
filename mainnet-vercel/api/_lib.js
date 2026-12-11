@@ -276,9 +276,22 @@ async function getStockPrices() {
       const usd = Number(String(pd?.lastSalePrice || "").replace(/[^0-9.]/g, ""));
       const change24h = Number(String(pd?.percentageChange || "").replace(/[^0-9.+-]/g, ""));
       if (!Number.isFinite(usd) || usd <= 0) throw new Error("nasdaq bad price");
+      let marketCap = null, volume = null;
+      try {
+        const sr = await fetch(`https://api.nasdaq.com/api/quote/${sym}/summary?assetclass=stocks`,
+          { headers: { Accept: "application/json", "User-Agent": "Mozilla/5.0 AgentPayWallet/0.2" },
+            signal: AbortSignal.timeout(8000) });
+        if (sr.ok) {
+          const sd = (await sr.json())?.data?.summaryData;
+          const mc = Number(String(sd?.MarketCap?.value || "").replace(/[^0-9.]/g, ""));
+          const vol = Number(String(sd?.ShareVolume?.value || "").replace(/[^0-9.]/g, ""));
+          if (Number.isFinite(mc) && mc > 0) marketCap = mc;
+          if (Number.isFinite(vol) && vol > 0) volume = vol;
+        }
+      } catch {}
       return [key, { usd, change24h: Number.isFinite(change24h) ? change24h : 0,
         source: "nasdaq", asOf: pd?.lastTradeTimestamp || null,
-        realtime: pd?.isRealTime === true }];
+        realtime: pd?.isRealTime === true, marketCap, volume }];
     } catch { if (attempt === 1) return [key, null]; }
    }
    return [key, null];
@@ -320,7 +333,14 @@ export async function getPrices() {
     anyStale = true;
   }
   lastGoodPrices = prices;
-  const payload = { ok: true, source: "nasdaq+coinbase+coingecko", stale: anyStale, updated_at: new Date().toISOString(), prices };
+  let usdIdr = null, usdIdrDate = null;
+  try {
+    const fr = await fetch("https://api.frankfurter.dev/v1/latest?base=USD&symbols=IDR",
+      { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(6000) });
+    if (fr.ok) { const fd = await fr.json();
+      if (Number.isFinite(fd?.rates?.IDR) && fd.rates.IDR > 0) { usdIdr = fd.rates.IDR; usdIdrDate = fd.date || null; } }
+  } catch {}
+  const payload = { ok: true, source: "nasdaq+coinbase+coingecko", stale: anyStale, updated_at: new Date().toISOString(), prices, usdIdr, usdIdrDate };
   // Cache even partial results briefly so upstream failure is not hammered.
   priceCache = { at: Date.now(), payload };
   return payload;

@@ -70,7 +70,13 @@ const I18N_EN = {
 "Risiko likuidasi":"Liquidation risk","Keamanan":"Security","Agent tidak pernah meminta passphrase, private key, atau":"The agent never asks for your passphrase, private key, or",
 "seed phrase. Tidak ada saldo ditampilkan dan tidak ada":"seed phrase. No balance is shown and no",
 "dana bergerak pada tahap ini.":"funds move at this stage.",
-"Ke Pay":"To Pay","Ke Pasar":"To Market","Ke Beranda":"To Home"
+"Ke Pay":"To Pay","Ke Pasar":"To Market","Ke Beranda":"To Home",
+"Beli":"Buy","Jual":"Sell","Jenis order":"Order type","Pasar":"Market",
+"Alokasikan (USD) — simulasi":"Allocate (USD) — simulation","Nilai (Rp)":"Value (Rp)",
+"Tersedia":"Available","Saldo tidak ditampilkan":"Balance not shown",
+"Estimasi menerima":"Estimated receive","Biaya layanan":"Service fee","Rute":"Route",
+"Order Terbuka":"Open Orders","Kepemilikan":"Holdings","Strategi":"Strategy",
+"Kapitalisasi Pasar":"Market Cap","Volume":"Volume","Bursa":"Exchange"
 };
 let appLang = "id";
 try { appLang = localStorage.getItem("agentpay-lang") === "en" ? "en" : "id"; } catch (e) {}
@@ -483,6 +489,9 @@ const CRYPTOS = [
 const WALLET_COINS = CRYPTOS.filter((c) => ["pi", "usdc", "usdt"].includes(c.key));
 const COINS = [...STOCKS, ...CRYPTOS];
 let prices = {};
+let usdIdr = null;
+let detailCoin = null;
+let stockSide = "buy";
 let accessToken = null; // memory only, never stored
 const candleCache = {};
 
@@ -563,6 +572,45 @@ document.querySelector("#asset-search").addEventListener("input", (event) => {
   }
 });
 
+
+function fmtBig(v){ if(!Number.isFinite(v)) return "—";
+  if(v>=1e12) return "$"+(v/1e12).toFixed(2)+"T";
+  if(v>=1e9) return "$"+(v/1e9).toFixed(2)+"B";
+  if(v>=1e6) return "$"+(v/1e6).toFixed(2)+"M";
+  return "$"+v.toLocaleString("en-US"); }
+function fmtIdr(v){ return Number.isFinite(v) ? "Rp"+Math.round(v).toLocaleString("id-ID") : "—"; }
+function updateStockEstimate(){
+  if(!detailCoin) return;
+  const q = prices[detailCoin.key];
+  const amt = Number(document.querySelector("#stock-amount").value);
+  const est = document.querySelector("#stock-estimate");
+  const idrEl = document.querySelector("#stock-idr");
+  if(q && Number.isFinite(amt) && amt>0){
+    est.textContent = "≈ " + (amt/q.usd).toFixed(6) + " " + detailCoin.sym + " (simulasi)";
+    idrEl.textContent = usdIdr ? fmtIdr(amt*usdIdr) : "—";
+  } else { est.textContent = "—"; idrEl.textContent = "—"; }
+  document.querySelector("#stock-cta").textContent =
+    (stockSide==="buy" ? (appLang==="en"?"Buy ":"Beli ") : (appLang==="en"?"Sell ":"Jual ")) +
+    detailCoin.sym + " — " + (appLang==="en"?"Simulation / not active yet":"Simulasi / belum aktif");
+}
+document.querySelectorAll("[data-stock-side]").forEach((b)=>b.addEventListener("click",()=>{
+  stockSide=b.dataset.stockSide;
+  document.querySelectorAll("[data-stock-side]").forEach((x)=>x.classList.toggle("active",x===b));
+  updateStockEstimate();
+}));
+document.querySelectorAll("[data-stock-tab]").forEach((b)=>b.addEventListener("click",()=>{
+  document.querySelectorAll("[data-stock-tab]").forEach((x)=>x.classList.toggle("active",x===b));
+  document.querySelector("#stock-tab-empty").textContent =
+    b.dataset.stockTab==="holdings" ? "Tidak ada kepemilikan. Trading Simulasi / belum aktif — tidak ada saham asli yang dimiliki."
+    : b.dataset.stockTab==="strategy" ? "Tidak ada strategi aktif. Simulasi / belum aktif."
+    : "Tidak ada order. Trading Simulasi / belum aktif — tidak ada kepemilikan atau order asli.";
+}));
+document.querySelector("#stock-amount").addEventListener("input",updateStockEstimate);
+document.querySelector("#stock-slider").addEventListener("input",(e)=>{
+  document.querySelector("#stock-amount").value = String(Number(e.target.value)*4);
+  updateStockEstimate();
+});
+
 async function openCoin(key) {
   const coin = COINS.find((c) => c.key === key);
   if (!coin) return;
@@ -572,7 +620,31 @@ async function openCoin(key) {
   document.querySelector("#coin-detail-logo").innerHTML =
     '<span class="coin-fallback">' + coin.sym.slice(0, 2) + '</span>' +
     '<svg class="coin-logo" focusable="false" aria-hidden="true"><use href="#' + (coin.logo || ("coin-" + coin.key)) + '"></use></svg>';
-  document.querySelector("#coin-detail-title").textContent = coin.sym + " · " + coin.name;
+  detailCoin = coin;
+  const isStock = STOCKS.includes(coin);
+  document.querySelector("#stock-trade").hidden = !isStock;
+  document.querySelector("#crypto-detail").hidden = isStock;
+  document.querySelector("#coin-detail-title").textContent = coin.sym;
+  document.querySelector("#coin-detail-company").textContent =
+    coin.name + (isStock ? " · NASDAQ · saham asli AS" : " · Crypto");
+  const dq = prices[coin.key];
+  const priceEl = document.querySelector("#coin-detail-price");
+  const changeEl = document.querySelector("#coin-detail-change");
+  priceEl.textContent = dq ? fmtUsd(dq.usd) : "—";
+  priceEl.className = dq ? (dq.change24h>=0?"up":"down") : "";
+  changeEl.textContent = dq ? (dq.change24h>=0?"+":"")+dq.change24h.toFixed(2)+"%"+(isStock?"":" 24j") : "—";
+  changeEl.className = dq ? (dq.change24h>=0?"up":"down") : "";
+  const stats = [];
+  if (isStock && dq && Number.isFinite(dq.marketCap)) stats.push(["Kapitalisasi Pasar", fmtBig(dq.marketCap)]);
+  if (isStock && dq && Number.isFinite(dq.volume)) stats.push(["Volume", dq.volume.toLocaleString("en-US",{maximumFractionDigits:0})]);
+  if (isStock) stats.push(["Bursa","NASDAQ"]);
+  if (usdIdr && dq) stats.push(["Harga (Rp)", fmtIdr(dq.usd*usdIdr)]);
+  document.querySelector("#coin-detail-stats").innerHTML =
+    stats.map(([k,v])=>'<p><span>'+k+'</span><strong>'+v+'</strong></p>').join("");
+  document.querySelector("#stock-footer").textContent = coin.sym + " Grafik · " +
+    (dq && usdIdr ? fmtIdr(dq.usd*usdIdr) + " · " : "") +
+    "referensi Nasdaq" + (dq && dq.asOf ? " · " + dq.asOf : "") + " · Simulasi / belum aktif";
+  updateStockEstimate();
   const quote = prices[coin.key];
   const quoteWhen = quote && quote.asOf
     ? " (" + new Date(quote.asOf).toLocaleString("id-ID",
@@ -649,6 +721,7 @@ async function loadMarket() {
     const res = await fetch("/api/prices");
     const data = await res.json();
     prices = {};
+    usdIdr = Number.isFinite(data.usdIdr) && data.usdIdr > 0 ? data.usdIdr : null;
     for (const [k, v] of Object.entries(data.prices || {})) {
       if (v && Number.isFinite(v.usd) && v.usd > 0 && Number.isFinite(v.change24h)) prices[k] = v;
     }

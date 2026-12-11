@@ -648,3 +648,16 @@ test("language ID/EN toggle + compact notification bell", () => {
   assert.match(css, /\.topbar\{[^}]*width:100%;min-width:0/);
   assert.match(css, /\.search-box\{[^}]*flex:1 1 auto;min-width:0/);
 });
+
+test("stock detail Bitget-style layout, simulation honest", () => {
+  for (const label of ["Beli","Jual","Jenis order","Alokasikan (USD)","Estimasi menerima",
+    "Biaya layanan","Order Terbuka","Kepemilikan","Strategi","Tidak ada order"]) {
+    assert.ok(inside.includes(label), `missing stock detail label: ${label}`);
+  }
+  assert.match(inside, /id="stock-cta"[^>]*disabled/);
+  assert.match(inside, /Beli — Simulasi \/ belum aktif/);
+  assert.match(appJs, /marketCap/);
+  assert.match(appJs, /usdIdr/);
+  assert.match(appJs, /updateStockEstimate/);
+  assert.ok(!/TSLAon|tokenisasi.*Beli/i.test(inside), "no tokenized stock claim");
+});

@@ -149,22 +149,59 @@
         <h3 id="pasar-list-title">Saham AS Populer</h3>
         <p class="warn" id="pasar-list-note">Saham asli AS, harga referensi nyata dari Nasdaq. Bukan token kripto dan bukan saham tokenisasi. Trading saham <strong>Simulasi / belum aktif</strong> — tidak ada kepemilikan, custody, atau order asli.</p>
         <div class="asset-list" id="asset-list"></div>
-        <div id="coin-detail" class="card" hidden><span class="tag">Simulasi / Belum aktif</span>
-          <div class="live-head"><span id="coin-detail-logo" class="coin-badge coin-badge-detail" aria-hidden="true"></span><h3 id="coin-detail-title">Detail saham</h3>
-            <button type="button" id="coin-detail-close" class="secondary small">Tutup</button></div>
-          <p class="warn" id="coin-detail-note">Saldo tidak ditampilkan.</p>
-          <canvas id="coin-chart" class="price-chart" width="560" height="140" role="img" aria-label="Grafik harga saham referensi"></canvas>
-          <label>Bursa / status
-            <select id="coin-network"></select>
-          </label>
-          <div class="subtabs" role="tablist" aria-label="Terima atau Kirim">
-            <button type="button" class="subtab active" data-coin-mode="receive">Terima</button>
-            <button type="button" class="subtab" data-coin-mode="send">Kirim</button>
+        <div id="coin-detail" class="card stock-detail" hidden><span class="tag">Simulasi / Belum aktif</span>
+          <div class="sd-head">
+            <span id="coin-detail-logo" class="coin-badge coin-badge-detail" aria-hidden="true"></span>
+            <div class="sd-title"><h3 id="coin-detail-title">Detail saham</h3>
+              <small id="coin-detail-company">—</small></div>
+            <div class="sd-price"><strong id="coin-detail-price">—</strong>
+              <small id="coin-detail-change">—</small></div>
+            <button type="button" id="coin-detail-close" class="secondary small">Tutup</button>
           </div>
-          <p class="risk-banner" id="coin-risk-note">⚠️ Risiko: volatilitas &amp; likuiditas — harga bisa berubah cepat, aset tipis rawan slippage. Bukan saran keuangan.</p>
-          <p class="warn" id="coin-mode-note">Simulasi / belum aktif — alamat dan
-            pengiriman asli belum tersedia di kandidat Mainnet ini.</p>
-          <button type="button" class="primary" disabled>Simulasi / belum aktif</button>
+          <p class="warn" id="coin-detail-note">Saldo tidak ditampilkan.</p>
+          <div class="sd-stats" id="coin-detail-stats"></div>
+          <canvas id="coin-chart" class="price-chart" width="560" height="140" role="img" aria-label="Grafik harga saham referensi"></canvas>
+          <div id="stock-trade">
+            <div class="sd-buysell" role="tablist" aria-label="Beli atau Jual">
+              <button type="button" class="sd-side active buy" data-stock-side="buy">Beli</button>
+              <button type="button" class="sd-side" data-stock-side="sell">Jual</button>
+            </div>
+            <label>Jenis order
+              <select id="stock-order-type"><option>Pasar</option><option>Limit (simulasi)</option></select>
+            </label>
+            <label>Alokasikan (USD) — simulasi
+              <input id="stock-amount" type="number" min="0" step="any" value="100" inputmode="decimal">
+            </label>
+            <input id="stock-slider" type="range" min="0" max="100" value="25" aria-label="Geser alokasi simulasi">
+            <div class="sd-rows">
+              <p><span>Nilai (Rp)</span><strong id="stock-idr">—</strong></p>
+              <p><span>Tersedia</span><strong>Saldo tidak ditampilkan</strong></p>
+              <p><span>Estimasi menerima</span><strong id="stock-estimate">—</strong></p>
+              <p><span>Biaya layanan</span><strong>— (simulasi)</strong></p>
+              <p><span>Rute</span><strong>Nasdaq referensi · bukan order asli</strong></p>
+            </div>
+            <p class="risk-banner" id="coin-risk-note">⚠️ Risiko: volatilitas &amp; likuiditas — harga bisa berubah cepat. Bukan saran keuangan.</p>
+            <button type="button" class="primary sd-cta" id="stock-cta" disabled>Beli — Simulasi / belum aktif</button>
+            <div class="subtabs sd-orders" role="tablist" aria-label="Order dan kepemilikan">
+              <button type="button" class="subtab active" data-stock-tab="orders">Order Terbuka</button>
+              <button type="button" class="subtab" data-stock-tab="holdings">Kepemilikan</button>
+              <button type="button" class="subtab" data-stock-tab="strategy">Strategi</button>
+            </div>
+            <p class="warn sd-empty" id="stock-tab-empty">Tidak ada order. Trading Simulasi / belum aktif — tidak ada kepemilikan atau order asli.</p>
+            <p class="warn sd-footer" id="stock-footer">Grafik referensi Nasdaq</p>
+          </div>
+          <div id="crypto-detail" hidden>
+            <label>Bursa / status
+              <select id="coin-network"></select>
+            </label>
+            <div class="subtabs" role="tablist" aria-label="Terima atau Kirim">
+              <button type="button" class="subtab active" data-coin-mode="receive">Terima</button>
+              <button type="button" class="subtab" data-coin-mode="send">Kirim</button>
+            </div>
+            <p class="warn" id="coin-mode-note">Simulasi / belum aktif — alamat dan
+              pengiriman asli belum tersedia di kandidat Mainnet ini.</p>
+            <button type="button" class="primary" disabled>Simulasi / belum aktif</button>
+          </div>
         </div>
       </section>
     </div>

@@ -134,3 +134,20 @@ textarea{resize:vertical;line-height:1.5}
 .notif-badge[hidden]{display:none}
 .notif-item{margin:8px 0;padding:10px 12px;background:rgba(255,255,255,.05);border-radius:12px;line-height:1.45}
 .risk-banner{background:rgba(245,158,11,.14);border:1px solid rgba(245,158,11,.55);color:#fde68a;border-radius:12px;padding:10px 12px;line-height:1.45;font-size:14px}
+
+/* Stock detail (Bitget-inspired layout, AgentPay simulation) */
+.sd-head{display:flex;align-items:center;gap:10px}
+.sd-title{flex:1;min-width:0}.sd-title h3{margin:0}.sd-title small{color:var(--muted)}
+.sd-price{text-align:right}.sd-price strong{display:block;font-size:19px}.sd-price small{font-weight:700}
+.sd-stats{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;margin:10px 0}
+.sd-stats p,.sd-rows p{display:flex;justify-content:space-between;gap:10px;margin:4px 0;font-size:13.5px}
+.sd-stats span,.sd-rows span{color:var(--muted)}
+.sd-buysell{display:flex;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:3px;margin:8px 0}
+.sd-side{flex:1;width:auto;min-height:42px;border:0;background:transparent;color:var(--muted);font-weight:800;border-radius:9px}
+.sd-side.active.buy{background:#10b981;color:#04150d}
+.sd-side.active:not(.buy){background:#e11d48;color:#fff}
+#stock-slider{padding:0;min-height:32px;accent-color:var(--accent)}
+.sd-cta{margin:10px 0}
+.sd-orders{margin-top:6px}
+.sd-empty{text-align:center;padding:16px 0}
+.sd-footer{border-top:1px solid var(--line);padding-top:10px;font-weight:700}
