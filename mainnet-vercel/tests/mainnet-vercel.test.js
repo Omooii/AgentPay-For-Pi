@@ -25,6 +25,7 @@ import privcheckHandler from "../api/privcheck/analyze.js";
 
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const appJs = readFileSync(new URL("../app.js", import.meta.url), "utf8");
+const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
 const loginSection = html.slice(html.indexOf('id="login-screen"'), html.indexOf('id="home-screen"'));
 const inside = html.slice(html.indexOf('id="home-screen"'));
 
@@ -146,10 +147,10 @@ test("honest mainnet: no fake balances/positions/points, money actions disabled"
     assert.ok(!inside.includes(fake), `fake/claim text present: ${fake}`);
   }
   assert.ok(!/\.createPayment\s*\(/.test(appJs), "must not create payments");
-  // localStorage only for notification read timestamp, never balances.
+  // localStorage only for notification read timestamp + language ID/EN, never balances.
   const lsUses = appJs.match(/localStorage\.\w+\([^)]*\)/g) || [];
-  assert.ok(lsUses.length > 0 && lsUses.every((u) => u.includes("NOTIF_READ_KEY")),
-    "localStorage only for notif read state: " + lsUses.join(","));
+  assert.ok(lsUses.length > 0 && lsUses.every((u) => u.includes("NOTIF_READ_KEY") || u.includes("agentpay-lang")),
+    "localStorage only for notif/lang state: " + lsUses.join(","));
   // Swap/Futures/Earn/Deposit/NFT/Terima-Kirim buttons are disabled.
   const disabled = inside.match(/<button[^>]*disabled[^>]*>[^<]*(?:belum aktif|Belum aktif)/g) || [];
   assert.ok(disabled.length >= 6, `expected >=6 disabled money actions, got ${disabled.length}`);
@@ -196,6 +197,7 @@ test("market reference: real stocks from Nasdaq, USDC+Pi CoinGecko, nothing inve
   assert.ok(!/btc: \{ usd:/.test(lib), "no hardcoded crypto price");
   assert.ok(!/usdc: "USDC"/.test(lib), "Coinbase has no USDC-USD product");
   const appJs = readFileSync(new URL("../app.js", import.meta.url), "utf8");
+const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
   assert.ok(!appJs.includes("Harga belum tersedia"), "Pi price is not hardcoded unavailable");
   assert.match(lib, /STOCK_SYMBOLS = \{ nvda: "NVDA"/, "real stock tickers");
   assert.match(lib, /api\.nasdaq\.com\/api\/quote/, "stock prices from Nasdaq");
@@ -632,4 +634,12 @@ test("notification bell + risk warnings, honest in-app only", () => {
   assert.match(inside, /id="coin-risk-note"/);
   assert.match(inside, /Keamanan &amp; peringatan risiko/);
   assert.match(appJs, /Risiko crypto: volatilitas tinggi, likuiditas/);
+});
+
+test("language ID/EN toggle + compact notification bell", () => {
+  assert.match(html, /data-lang-toggle/);
+  assert.match(appJs, /agentpay-lang/);
+  assert.match(appJs, /Payments not active yet/);
+  assert.match(appJs, /Hello! I am D1 AI/);
+  assert.match(css, /\.notif-bell\{[^}]*width:32px;height:32px;font-size:14px/);
 });

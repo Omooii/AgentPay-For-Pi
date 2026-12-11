@@ -16,6 +16,92 @@ const authStatus = document.querySelector("#auth-status");
 const checkStatus = document.querySelector("#check-status");
 const priceStatus = document.querySelector("#price-status");
 
+// ---------- Language ID/EN (persisted, honest labels both languages) ----------
+const I18N_EN = {
+"Bayar dengan Pi, diperiksa agent dulu.":"Pay with Pi, checked by the agent first.",
+"Pi Mainnet Candidate · Pembayaran belum aktif":"Pi Mainnet Candidate · Payments not active yet",
+"Login dengan Pi":"Login with Pi",
+"Buka di Pi Browser, lalu tekan Login.":"Open in Pi Browser, then tap Login.",
+"Agent tidak pernah meminta passphrase, private key, atau seed phrase.":"The agent never asks for your passphrase, private key, or seed phrase.",
+"Tidak ada saldo ditampilkan dan tidak ada dana bergerak pada tahap ini.":"No balance is shown and no funds move at this stage.",
+"Pengguna Pi":"Pi User","Notifikasi":"Notifications","Tandai dibaca":"Mark read",
+"Notifikasi dalam aplikasi · Belum aktif":"In-app notifications · Not active yet",
+"Memuat notifikasi dari data nyata…":"Loading notifications from real data…",
+"Notifikasi dalam aplikasi dari harga & berita nyata — bukan push notification. Pembayaran Pi belum aktif.":"In-app notifications from real prices & news — not push notifications. Pi payments are not active yet.",
+"AgentPay Wallet · Pi Mainnet Candidate · Pembayaran belum aktif":"AgentPay Wallet · Pi Mainnet Candidate · Payments not active yet",
+"Belum aktif":"Not active yet","Rekening AgentPay":"AgentPay Account","Halo,":"Hello,",
+"Saldo Pi tidak ditampilkan":"Pi balance not shown",
+"Pembayaran Mainnet belum aktif. Tidak ada saldo, posisi, poin,":"Mainnet payments are not active yet. No balance, positions, points,",
+"atau merchant asli yang ditampilkan pada tahap kandidat ini.":"or real merchants are shown at this candidate stage.",
+"Tambah dana":"Add funds","Kirim":"Send","Pindai":"Scan","Kartu":"Card","Lainnya":"More",
+"Agent penjaga pembayaran":"Payment guard agent",
+"Merchant, jumlah, batas belanja, kedaluwarsa, dan replay diperiksa":"Merchant, amount, spending limit, expiry, and replay are checked",
+"sebelum pembayaran Pi dibuat.":"before a Pi payment is created.","Cek":"Check","invoice":"invoice",
+"Harga referensi · Belum aktif":"Reference prices · Not active yet","Pergerakan pasar nyata":"Real market movement",
+"Memuat harga pasar nyata…":"Loading real market prices…",
+"Harga pasar nyata hanya referensi. Bukan saldo atau aset milikmu.":"Real market prices are reference only. Not your balance or assets.",
+"Keamanan · Belum aktif":"Security · Not active yet","🛡️ Keamanan & peringatan risiko":"🛡️ Security & risk warnings",
+"Jangan pernah":"Never","bagikan seed phrase, passphrase, private key, atau kode OTP — ke siapa pun, termasuk yang mengaku admin.":"share your seed phrase, passphrase, private key, or OTP code — with anyone, including claimed admins.",
+"Verifikasi merchant & invoice sebelum bayar; waspada link/connect wallet palsu dan janji profit pasti.":"Verify merchant & invoice before paying; beware fake links/wallet connects and guaranteed-profit promises.",
+"Likuiditas tipis = harga mudah dimainkan, slippage besar, rawan honeypot/rug.":"Thin liquidity = prices easily manipulated, large slippage, honeypot/rug risk.",
+"Privasi Terminal 3":"Terminal 3 Privacy","Berita nyata · Belum aktif":"Real news · Not active yet",
+"Berita saham & BTC":"Stock & BTC news","Memuat berita…":"Loading news…",
+"Sumber: CNBC Markets (saham) dan Cointelegraph (BTC).":"Sources: CNBC Markets (stocks) and Cointelegraph (BTC).",
+"Simulasi / Belum aktif":"Simulation / Not active yet","Simulasi / belum aktif":"Simulation / not active yet",
+"Pasar, aset & produk":"Market, assets & products",
+"Harga pasar nyata sebagai referensi. Produk di bawah ini":"Real market prices as reference. Products below are",
+"untuk Mainnet.":"for Mainnet.","Saham AS":"US Stocks","Prediksi":"Predictions",
+"Saham AS Populer":"Popular US Stocks","Tutup":"Close","Detail saham":"Stock detail",
+"Saldo tidak ditampilkan.":"Balance not shown.","Bursa / status":"Exchange / status","Terima":"Receive",
+"Beranda":"Home","Pasar":"Market","Dompet":"Wallet",
+"Dari":"From","Jumlah":"Amount","Ke":"To",
+"Pay — Periksa invoice":"Pay — Check invoice","Periksa invoice":"Check invoice",
+"Merchant (contoh simulasi)":"Merchant (simulation example)","Jumlah (Pi)":"Amount (Pi)",
+"Batas belanja saya (Pi)":"My spending limit (Pi)",
+"Pemeriksaan saja — pembayaran tidak dibuat.":"Check only — no payment is created.",
+"Cara kerja":"How it works","Riwayat":"History","Belum ada transaksi":"No transactions yet",
+"Deposit & withdraw":"Deposit & withdraw","Info & kontak":"Info & contact",
+"Pertanyaan umum":"Common questions","← Semua paket":"← All packages",
+"D1 AI — asisten panduan AgentPay. Saya menjawab":"D1 AI — AgentPay guide assistant. I answer",
+"dari data nyata aplikasi ini (harga saham/crypto, berita, fitur).":"from this app's real data (stock/crypto prices, news, features).",
+"Pembayaran Pi masih belum aktif.":"Pi payments are still not active yet.",
+"Harga BTC?":"BTC price?","Saham NVDA?":"NVDA stock?","Berita terbaru":"Latest news",
+"Cek invoice":"Check invoice","Pembayaran aktif?":"Payments active?","Long TP 50rb?":"Long TP 50k?",
+"Risiko likuidasi":"Liquidation risk","Keamanan":"Security","Agent tidak pernah meminta passphrase, private key, atau":"The agent never asks for your passphrase, private key, or",
+"seed phrase. Tidak ada saldo ditampilkan dan tidak ada":"seed phrase. No balance is shown and no",
+"dana bergerak pada tahap ini.":"funds move at this stage.",
+"Ke Pay":"To Pay","Ke Pasar":"To Market","Ke Beranda":"To Home"
+};
+let appLang = "id";
+try { appLang = localStorage.getItem("agentpay-lang") === "en" ? "en" : "id"; } catch (e) {}
+const i18nOriginals = new WeakMap();
+function applyLang(lang) {
+  appLang = lang === "en" ? "en" : "id";
+  try { localStorage.setItem("agentpay-lang", appLang); } catch (e) {}
+  document.documentElement.lang = appLang;
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode);
+  for (const node of nodes) {
+    if (!i18nOriginals.has(node)) i18nOriginals.set(node, node.nodeValue);
+    const orig = i18nOriginals.get(node);
+    const key = orig.trim();
+    node.nodeValue = appLang === "en" && I18N_EN[key]
+      ? orig.replace(key, I18N_EN[key]) : orig;
+  }
+  document.querySelectorAll("[data-lang-toggle]").forEach((b) => {
+    b.textContent = appLang === "en" ? "EN" : "ID";
+    b.setAttribute("aria-label", appLang === "en" ? "Language: English. Switch to Indonesian" : "Bahasa: Indonesia. Ganti ke English");
+  });
+  const search = document.querySelector("#asset-search");
+  if (search) search.placeholder = appLang === "en" ? "Search stocks / crypto (NVDA, BTC…)" : "Cari saham / crypto (NVDA, BTC…)";
+  const d1Input = document.querySelector("#d1ai-input");
+  if (d1Input) d1Input.placeholder = appLang === "en" ? "Ask D1 AI… e.g. ETH price" : "Tanya D1 AI… mis. harga ETH";
+}
+document.querySelectorAll("[data-lang-toggle]").forEach((b) =>
+  b.addEventListener("click", () => applyLang(appLang === "en" ? "id" : "en")));
+applyLang(appLang);
+
 const inSandbox =
   location.hostname === "localhost" ||
   location.hostname === "127.0.0.1" ||
@@ -336,7 +422,7 @@ function d1aiAsk(text) {
 if (d1aiFab) d1aiFab.addEventListener("click", () => {
   if (!d1aiPanel.hidden && !d1aiGreeted) {
     d1aiGreeted = true;
-    d1aiAddMsg("Halo! Saya D1 AI 🤖 Asisten panduan AgentPay. Tanya harga " +
+    d1aiAddMsg(appLang === "en" ? "Hello! I am D1 AI 🤖 AgentPay guide assistant. Ask about prices, news, invoice checks, or risk. Pi payments are not active yet." : "Halo! Saya D1 AI 🤖 Asisten panduan AgentPay. Tanya harga " +
       "saham/crypto, berita terbaru, atau cara cek invoice — saya jawab " +
       "pakai data nyata aplikasi ini.", "bot");
   }
