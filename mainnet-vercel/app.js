@@ -76,7 +76,10 @@ const I18N_EN = {
 "Tersedia":"Available","Saldo tidak ditampilkan":"Balance not shown",
 "Estimasi menerima":"Estimated receive","Biaya layanan":"Service fee","Rute":"Route",
 "Order Terbuka":"Open Orders","Kepemilikan":"Holdings","Strategi":"Strategy",
-"Kapitalisasi Pasar":"Market Cap","Volume":"Volume","Bursa":"Exchange"
+"Kapitalisasi Pasar":"Market Cap","Volume":"Volume","Bursa":"Exchange",
+"Buka":"Open","Tutup":"Close","Leverage (simulasi)":"Leverage (simulation)",
+"Harga (USD) — referensi":"Price (USD) — reference","Jumlah (USD) — simulasi":"Amount (USD) — simulation",
+"Saldo":"Balance","Posisi (0)":"Positions (0)","Order terbuka (0)":"Open orders (0)","Aset":"Assets"
 };
 let appLang = "id";
 try { appLang = localStorage.getItem("agentpay-lang") === "en" ? "en" : "id"; } catch (e) {}
@@ -150,7 +153,8 @@ function showTrading(mode) {
     btn.classList.toggle("active", active);
     btn.setAttribute("aria-selected", String(active));
   });
-  if (mode === "futures") drawChart(document.querySelector("#fut-chart"), candleCache.nvda);
+  if (mode === "futures") { updateFutures();
+    loadCandles(futKey()).then((c) => drawChart(document.querySelector("#fut-chart"), c)); }
 }
 // Lainnya packages are separated: menu grid first, one panel at a time,
 // so Terminal 3 / PrivCheck open directly without long scrolling.
@@ -715,6 +719,55 @@ async function loadCandles(key) {
   return candleCache[key];
 }
 
+
+// ---------- Futures/Perpetual simulation panel ----------
+function futKey(){ const v=document.querySelector("#fut-pair").value; return v; }
+function updateFutures(){
+  const key=futKey(); const coin=COINS.find(c=>c.key===key); const q=prices[key];
+  document.querySelector("#fut-title").textContent =
+    (coin?coin.sym:key.toUpperCase()) + (STOCKS.includes(coin)?" / USD":"USDT Perp");
+  const pe=document.querySelector("#fut-price"), ce=document.querySelector("#fut-change");
+  pe.textContent=q?fmtUsd(q.usd):"—"; pe.className=q?(q.change24h>=0?"up":"down"):"";
+  ce.textContent=q?(q.change24h>=0?"+":"")+q.change24h.toFixed(2)+"%":"—";
+  ce.className=q?(q.change24h>=0?"up":"down"):"";
+  const lp=document.querySelector("#fut-limit-price");
+  if(q && !lp.dataset.touched) lp.value=q.usd;
+  const amt=Number(document.querySelector("#fut-amount").value);
+  const lev=Number(document.querySelector("#fut-leverage").value.replace("x",""))||1;
+  document.querySelector("#fut-margin").textContent =
+    Number.isFinite(amt)&&amt>0 ? fmtUsd(amt/lev)+" (simulasi)" : "—";
+  document.querySelector("#fut-liq").textContent = q ?
+    "±"+(100/lev).toFixed(1)+"% gerakan berlawanan (kasar, simulasi)" : "—";
+}
+document.querySelector("#fut-pair").addEventListener("change",async()=>{
+  delete document.querySelector("#fut-limit-price").dataset.touched;
+  updateFutures();
+  drawChart(document.querySelector("#fut-chart"), await loadCandles(futKey()));
+});
+document.querySelector("#fut-limit-price").addEventListener("input",e=>{e.target.dataset.touched="1";});
+["#fut-amount","#fut-leverage"].forEach(sel=>
+  document.querySelector(sel).addEventListener("input",updateFutures));
+document.querySelector("#fut-slider").addEventListener("input",e=>{
+  document.querySelector("#fut-amount").value=String(Number(e.target.value)*4);
+  updateFutures();
+});
+document.querySelectorAll("[data-fut-mode]").forEach(b=>b.addEventListener("click",()=>{
+  document.querySelectorAll("[data-fut-mode]").forEach(x=>x.classList.toggle("active",x===b));
+}));
+document.querySelector("#fut-margin-mode").addEventListener("click",e=>{
+  e.target.textContent = e.target.textContent==="Cross" ? "Isolated" : "Cross";
+});
+document.querySelector("#fut-tpsl").addEventListener("change",e=>{
+  document.querySelector("#fut-tpsl-fields").hidden=!e.target.checked;
+});
+document.querySelectorAll("[data-fut-tab]").forEach(b=>b.addEventListener("click",()=>{
+  document.querySelectorAll("[data-fut-tab]").forEach(x=>x.classList.toggle("active",x===b));
+  document.querySelector("#fut-tab-empty").textContent =
+    b.dataset.futTab==="orders" ? "Tidak ada order terbuka. Futures Simulasi / belum aktif."
+    : b.dataset.futTab==="assets" ? "Saldo tidak ditampilkan. Tidak ada aset futures asli."
+    : "Tidak ada posisi. Futures Simulasi / belum aktif — tidak ada posisi atau order asli.";
+}));
+
 async function loadMarket() {
   renderCoins();
   try {
@@ -728,10 +781,12 @@ async function loadMarket() {
     const nvdaQuote = prices.nvda;
     const asOf = nvdaQuote && nvdaQuote.asOf ? " Quote Nasdaq terakhir: " + nvdaQuote.asOf +
       (nvdaQuote.realtime ? " (real-time)." : " (bursa tutup = harga penutupan terakhir).") : "";
+    updateFutures();
     priceStatus.textContent = (data.stale
       ? "Sebagian harga referensi tidak tersedia saat ini."
       : "Harga saham sesuai quote Nasdaq; crypto dari Coinbase/CoinGecko. Hanya referensi, trading belum aktif.") + asOf;
   } catch {
+    updateFutures();
     priceStatus.textContent = "Harga referensi tidak dapat dimuat saat ini.";
   }
   renderCoins();

@@ -661,3 +661,13 @@ test("stock detail Bitget-style layout, simulation honest", () => {
   assert.match(appJs, /updateStockEstimate/);
   assert.ok(!/TSLAon|tokenisasi.*Beli/i.test(inside), "no tokenized stock claim");
 });
+
+test("futures perpetual layout, simulation honest, no fake funding", () => {
+  for (const label of ["BTCUSDT Perp","Buka","Tutup","Cross","Leverage (simulasi)",
+    "Limit Order","TP/SL (simulasi)","Posisi (0)","Order terbuka (0)","Tidak ada posisi",
+    "Long — Simulasi / belum aktif","Risiko likuidasi"]) {
+    assert.ok(inside.includes(label), `missing futures label: ${label}`);
+  }
+  assert.match(inside, /Funding tidak ditampilkan/);
+  assert.match(appJs, /updateFutures/);
+});

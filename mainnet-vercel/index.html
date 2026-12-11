@@ -227,19 +227,61 @@
         </label>
         <button type="button" class="primary" disabled>Swap — Simulasi / belum aktif</button>
       </section>
-      <section id="trading-futures-panel" class="card" hidden><span class="tag">Simulasi / Belum aktif</span>
-        <h2>Futures</h2>
+      <section id="trading-futures-panel" class="card fut-detail" hidden><span class="tag">Simulasi / Belum aktif</span>
+        <div class="sd-head">
+          <div class="sd-title"><h3 id="fut-title">BTCUSDT Perp</h3>
+            <small>Perpetual · harga referensi nyata</small></div>
+          <div class="sd-price"><strong id="fut-price">—</strong>
+            <small id="fut-change">—</small></div>
+        </div>
         <p class="warn"><strong>Simulasi / belum aktif.</strong> Tidak ada posisi,
-          margin, leverage, atau PnL asli. Grafik hanya harga pasar nyata.</p>
+          margin, leverage, atau PnL asli. Funding tidak ditampilkan karena
+          tidak ada data funding nyata di aplikasi ini.</p>
         <p class="risk-banner">⚠️ <strong>Risiko likuidasi:</strong> leverage memperbesar untung DAN rugi. Gerakan berlawanan sekitar 100÷leverage % bisa melikuidasi margin. Long/short di sini Simulasi / belum aktif — bukan saran keuangan.</p>
         <canvas id="fut-chart" class="price-chart" width="560" height="140" role="img" aria-label="Grafik harga futures referensi"></canvas>
         <label>Pair
-          <select id="fut-pair"><option>BTC / USD (referensi)</option><option>ETH / USD (referensi)</option><option>NVDA / USD (referensi)</option><option>AAPL / USD (referensi)</option><option>MSFT / USD (referensi)</option></select>
+          <select id="fut-pair"><option value="btc">BTCUSDT Perp (referensi)</option><option value="eth">ETHUSDT Perp (referensi)</option><option value="sol">SOLUSDT Perp (referensi)</option><option value="nvda">NVDA / USD (referensi)</option><option value="aapl">AAPL / USD (referensi)</option></select>
         </label>
-        <div class="row">
-          <button type="button" class="primary" disabled>Long — belum aktif</button>
-          <button type="button" class="secondary" disabled>Short — belum aktif</button>
+        <div class="sd-buysell" role="tablist" aria-label="Buka atau Tutup posisi">
+          <button type="button" class="sd-side active buy" data-fut-mode="open">Buka</button>
+          <button type="button" class="sd-side" data-fut-mode="close">Tutup</button>
         </div>
+        <div class="fut-controls">
+          <button type="button" class="secondary small" id="fut-margin-mode">Cross</button>
+          <label class="fut-lev">Leverage (simulasi)
+            <select id="fut-leverage"><option>1x</option><option>2x</option><option selected>5x</option><option>10x</option><option>20x</option></select>
+          </label>
+        </div>
+        <label>Jenis order
+          <select id="fut-order-type"><option>Limit Order</option><option>Market Order</option></select>
+        </label>
+        <label>Harga (USD) — referensi
+          <input id="fut-limit-price" type="number" min="0" step="any" inputmode="decimal">
+        </label>
+        <label>Jumlah (USD) — simulasi
+          <input id="fut-amount" type="number" min="0" step="any" value="100" inputmode="decimal">
+        </label>
+        <input id="fut-slider" type="range" min="0" max="100" value="25" aria-label="Geser jumlah simulasi">
+        <label class="fut-check"><input type="checkbox" id="fut-tpsl"> TP/SL (simulasi)</label>
+        <div class="fut-tpsl" id="fut-tpsl-fields" hidden>
+          <label>Take Profit (USD)<input id="fut-tp" type="number" min="0" step="any" inputmode="decimal"></label>
+          <label>Stop Loss (USD)<input id="fut-sl" type="number" min="0" step="any" inputmode="decimal"></label>
+        </div>
+        <div class="sd-rows">
+          <p><span>Saldo</span><strong>Saldo tidak ditampilkan</strong></p>
+          <p><span>Estimasi margin (simulasi)</span><strong id="fut-margin">—</strong></p>
+          <p><span>Estimasi likuidasi kasar</span><strong id="fut-liq">—</strong></p>
+        </div>
+        <div class="row">
+          <button type="button" class="primary fut-long" disabled>Long — Simulasi / belum aktif</button>
+          <button type="button" class="secondary fut-short" disabled>Short — Simulasi / belum aktif</button>
+        </div>
+        <div class="subtabs sd-orders" role="tablist" aria-label="Posisi dan order">
+          <button type="button" class="subtab active" data-fut-tab="positions">Posisi (0)</button>
+          <button type="button" class="subtab" data-fut-tab="orders">Order terbuka (0)</button>
+          <button type="button" class="subtab" data-fut-tab="assets">Aset</button>
+        </div>
+        <p class="warn sd-empty" id="fut-tab-empty">Tidak ada posisi. Futures Simulasi / belum aktif — tidak ada posisi atau order asli.</p>
       </section>
     </div>
 

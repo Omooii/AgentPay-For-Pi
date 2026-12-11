@@ -151,3 +151,12 @@ textarea{resize:vertical;line-height:1.5}
 .sd-orders{margin-top:6px}
 .sd-empty{text-align:center;padding:16px 0}
 .sd-footer{border-top:1px solid var(--line);padding-top:10px;font-weight:700}
+.fut-controls{display:flex;gap:10px;align-items:flex-end}
+.fut-controls .secondary{flex:0 0 auto}
+.fut-lev{flex:1}
+#fut-slider{padding:0;min-height:32px;accent-color:var(--accent)}
+.fut-check{flex-direction:row;align-items:center;gap:8px}
+.fut-check input{width:20px;min-height:20px}
+.fut-tpsl{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fut-long{background:#10b981;color:#04150d}
+.fut-short{border-color:#e11d48;color:#fda4af}
