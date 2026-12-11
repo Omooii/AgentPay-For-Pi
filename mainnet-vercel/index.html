@@ -68,9 +68,16 @@
       <div class="logo small" aria-hidden="true">π</div>
       <label class="search-box"><svg class="icon" aria-hidden="true"><use href="#icon-search"></use></svg>
         <input id="asset-search" type="search" placeholder="Cari saham / crypto (NVDA, BTC…)" aria-label="Cari saham atau crypto"></label>
+      <button type="button" id="notif-bell" class="notif-bell" aria-label="Notifikasi" aria-expanded="false" aria-controls="notif-panel">🔔<span id="notif-badge" class="notif-badge" hidden>0</span></button>
       <span class="user-chip" id="username">Pengguna Pi</span>
     </header>
     <p class="badge">AgentPay Wallet · Pi Mainnet Candidate · Pembayaran belum aktif</p>
+    <section id="notif-panel" class="card" hidden aria-label="Notifikasi"><span class="tag">Notifikasi dalam aplikasi · Belum aktif</span>
+      <div class="live-head"><h2>🔔 Notifikasi</h2>
+        <button type="button" id="notif-read" class="secondary small">Tandai dibaca</button></div>
+      <div id="notif-list" class="notif-list"><p class="warn">Memuat notifikasi dari data nyata…</p></div>
+      <p class="warn">Notifikasi dalam aplikasi dari harga &amp; berita nyata — bukan push notification. Pembayaran Pi belum aktif.</p>
+    </section>
 
     <!-- BERANDA -->
     <div class="tab-panel" data-panel="beranda">
@@ -104,6 +111,18 @@
         <p id="price-status" class="warn">Memuat harga pasar nyata…</p>
         <p class="warn">Harga pasar nyata hanya referensi. Bukan saldo atau aset milikmu.</p>
       </section>
+      <section class="card" aria-label="Keamanan"><span class="tag">Keamanan · Belum aktif</span>
+        <h2>🛡️ Keamanan &amp; peringatan risiko</h2>
+        <ul class="steps">
+          <li><strong>Jangan pernah</strong> bagikan seed phrase, passphrase, private key, atau kode OTP — ke siapa pun, termasuk yang mengaku admin.</li>
+          <li>Verifikasi merchant &amp; invoice sebelum bayar; waspada link/connect wallet palsu dan janji profit pasti.</li>
+          <li>Likuiditas tipis = harga mudah dimainkan, slippage besar, rawan honeypot/rug.</li>
+        </ul>
+        <div class="row">
+          <button type="button" class="secondary small" data-goto="lainnya" data-lainnya-mode="terminal3">Privasi Terminal 3</button>
+          <button type="button" class="secondary small" data-goto="lainnya" data-lainnya-mode="privcheck">PrivCheck</button>
+        </div>
+      </section>
       <section class="card" aria-label="Berita saham dan BTC"><span class="tag">Berita nyata · Belum aktif</span>
         <h2>Berita saham &amp; BTC</h2>
         <div id="news-list" class="news-list"><p class="warn">Memuat berita…</p></div>
@@ -123,6 +142,7 @@
           <button type="button" class="cat-chip" data-cat="perpetual">Perpetual</button>
           <button type="button" class="cat-chip" data-cat="prediksi">Prediksi</button>
         </nav>
+        <p class="risk-banner" role="note">⚠️ <strong>Peringatan risiko:</strong> harga saham/crypto bisa bergerak tajam (volatilitas). Crypto likuiditas tipis rawan slippage &amp; honeypot; saham AS di luar jam bursa = harga penutupan terakhir. Ini referensi saja, bukan saran keuangan. Trading Simulasi / belum aktif.</p>
         <p id="pasar-cat-note" class="warn" hidden></p>
         <h3 id="pasar-list-title">Saham AS Populer</h3>
         <p class="warn" id="pasar-list-note">Saham asli AS, harga referensi nyata dari Nasdaq. Bukan token kripto dan bukan saham tokenisasi. Trading saham <strong>Simulasi / belum aktif</strong> — tidak ada kepemilikan, custody, atau order asli.</p>
@@ -139,6 +159,7 @@
             <button type="button" class="subtab active" data-coin-mode="receive">Terima</button>
             <button type="button" class="subtab" data-coin-mode="send">Kirim</button>
           </div>
+          <p class="risk-banner" id="coin-risk-note">⚠️ Risiko: volatilitas &amp; likuiditas — harga bisa berubah cepat, aset tipis rawan slippage. Bukan saran keuangan.</p>
           <p class="warn" id="coin-mode-note">Simulasi / belum aktif — alamat dan
             pengiriman asli belum tersedia di kandidat Mainnet ini.</p>
           <button type="button" class="primary" disabled>Simulasi / belum aktif</button>
@@ -171,6 +192,7 @@
         <h2>Futures</h2>
         <p class="warn"><strong>Simulasi / belum aktif.</strong> Tidak ada posisi,
           margin, leverage, atau PnL asli. Grafik hanya harga pasar nyata.</p>
+        <p class="risk-banner">⚠️ <strong>Risiko likuidasi:</strong> leverage memperbesar untung DAN rugi. Gerakan berlawanan sekitar 100÷leverage % bisa melikuidasi margin. Long/short di sini Simulasi / belum aktif — bukan saran keuangan.</p>
         <canvas id="fut-chart" class="price-chart" width="560" height="140" role="img" aria-label="Grafik harga futures referensi"></canvas>
         <label>Pair
           <select id="fut-pair"><option>BTC / USD (referensi)</option><option>ETH / USD (referensi)</option><option>NVDA / USD (referensi)</option><option>AAPL / USD (referensi)</option><option>MSFT / USD (referensi)</option></select>
@@ -376,6 +398,9 @@
         <button type="button" class="d1ai-chip" data-d1ai-ask="Berita terbaru apa?">Berita terbaru</button>
         <button type="button" class="d1ai-chip" data-d1ai-ask="Cara cek invoice gimana?">Cek invoice</button>
         <button type="button" class="d1ai-chip" data-d1ai-ask="Pembayaran Pi sudah aktif belum?">Pembayaran aktif?</button>
+        <button type="button" class="d1ai-chip" data-d1ai-ask="Kalau long take profit 50rb apa bisa naik sekarang?">Long TP 50rb?</button>
+        <button type="button" class="d1ai-chip" data-d1ai-ask="Apa risiko likuidasi dan likuiditas?">Risiko likuidasi</button>
+        <button type="button" class="d1ai-chip" data-d1ai-ask="Tips keamanan seed phrase dan scam">Keamanan</button>
       </div>
       <form id="d1ai-form" class="d1ai-form">
         <input id="d1ai-input" type="text" maxlength="300" autocomplete="off"

@@ -149,6 +149,48 @@ function d1aiFindCoins(text) {
     (c.key === "googl" && /\bgoogle\b/.test(t)) ||
     (c.key === "meta" && /\bfacebook\b/.test(t)));
 }
+
+function d1aiParseAmount(t) {
+  const m = t.match(/(\d+(?:[.,]\d+)?)\s*(rb|ribu|jt|juta|k)\b/);
+  if (!m) return null;
+  const n = parseFloat(m[1].replace(",", "."));
+  const mult = /jt|juta/.test(m[2]) ? 1000000 : 1000;
+  return Math.round(n * mult);
+}
+function fmtRp(v) { return "Rp" + v.toLocaleString("id-ID"); }
+function d1aiTradingReply(t, coins) {
+  const coin = coins[0] || COINS.find((c) => c.key === "btc");
+  const p = prices[coin.key];
+  const tpM = t.match(/(?:take profit|tp|profit|untung)\s*(\d+(?:[.,]\d+)?\s*(?:rb|ribu|jt|juta|k)\b)/);
+  const tp = tpM ? d1aiParseAmount(tpM[1]) : (/modal|margin/.test(t) ? null : d1aiParseAmount(t));
+  const marginM = t.match(/(?:modal|margin)\s*(\d+(?:[.,]\d+)?\s*(?:rb|ribu|jt|juta|k)\b)/);
+  const margin = marginM ? d1aiParseAmount(marginM[1]) : 100000;
+  const levM = t.match(/leverage\s*(\d+)|\b(\d+)\s*x\b/);
+  const lev = levM ? parseInt(levM[1] || levM[2], 10) : null;
+  const dir = /\bshort\b/.test(t) ? "short" : "long";
+  const priceBit = p ? " Harga " + coin.sym + " sekarang " + fmtUsd(p.usd) +
+    " (" + (p.change24h >= 0 ? "+" : "") + p.change24h.toFixed(2) + "% 24 jam)." : "";
+  let math = "";
+  if (tp) {
+    math = " Take profit " + fmtRp(tp) + " itu tergantung modal (margin) dan leverage: " +
+      "profit = margin × leverage × gerakan harga %. Dengan margin " + fmtRp(margin) + ": " +
+      "tanpa leverage perlu naik " + (tp / margin * 100).toFixed(1) + "%, leverage 5x perlu " +
+      (tp / margin * 20).toFixed(1) + "%, leverage 10x perlu " + (tp / margin * 10).toFixed(1) +
+      "%. Makin besar leverage, makin kecil gerakan yang dibutuhkan — tapi makin dekat likuidasi.";
+  }
+  if (lev) {
+    math += " Leverage " + lev + "x: gerakan berlawanan sekitar " + (100 / lev).toFixed(1) +
+      "% saja bisa melikuidasi marginmu (belum termasuk fee).";
+  }
+  return "Soal " + dir + (tp ? " take profit " + fmtRp(tp) : "") + ": tidak ada yang bisa " +
+    "menjamin harga " + coin.sym + " naik sekarang — pasar bisa berbalik kapan saja." +
+    priceBit + math +
+    " ⚠️ Peringatan risiko: leverage memperbesar rugi sama besarnya dengan untung, " +
+    "risiko likuidasi nyata, dan likuiditas tipis bikin slippage. Ini bukan saran " +
+    "keuangan. Di AgentPay trading masih Simulasi / belum aktif, jadi tidak ada " +
+    "posisi asli yang dibuka di sini. Mau saya hitungkan dengan modal dan leverage " +
+    "tertentu? Sebutkan saja, mis. 'modal 200rb leverage 5x TP 50rb'.";
+}
 function d1aiReply(raw) {
   const text = String(raw || "").trim();
   const t = text.toLowerCase();
@@ -160,6 +202,49 @@ function d1aiReply(raw) {
   }
   if (/terima kasih|makasih|thanks|mantap|sip\b/.test(t)) {
     return "Sama-sama! Kalau mau cek harga saham/crypto lain atau berita, tanya saja ya.";
+  }
+  if (/apa kabar|gimana kabar|siapa kamu|kamu siapa|jam berapa/.test(t)) {
+    return "Kabar baik, siap membantu 🤖 Saya D1 AI, asisten panduan AgentPay. " +
+      "Tanya harga saham/crypto, berita, risiko trading, keamanan, atau cara cek invoice ya.";
+  }
+  if (/long|short|take profit|\btp\b|stop loss|\bsl\b|leverage|likuidasi|liquid|margin|futures|perpetual|modal/.test(t)) {
+    return d1aiTradingReply(t, coins);
+  }
+  if (/(naik|turun|bullish|bearish).*(besok|nanti|sekarang|bakal|akan|bisa)|bakal (naik|turun)|prediksi|ramalan|target harga/.test(t)) {
+    const coin = coins[0];
+    const base = coin ? d1aiPriceLine(coin) :
+      "BTC dan saham bisa saya cek harganya sekarang dari data nyata di Pasar.";
+    return base + " Soal bakal naik atau turun: tidak ada yang bisa menjamin — " +
+      "harga digerakkan berita, likuiditas, dan sentimen, bisa berbalik cepat. " +
+      "⚠️ Jangan pakai leverage besar mengejar prediksi; risiko likuidasi nyata. " +
+      "Ini bukan saran keuangan, dan trading di AgentPay Simulasi / belum aktif.";
+  }
+  if (/likuiditas|slippage|honeypot|rug|volume tipis|tipis/.test(t)) {
+    return "Likuiditas = seberapa mudah aset dijual tanpa menggerakkan harga. " +
+      "Likuiditas tipis berbahaya: slippage besar (harga eksekusi jauh dari " +
+      "tampilan), harga mudah dimainkan bandar, dan token baru bisa honeypot " +
+      "(bisa beli, tidak bisa jual) atau rug pull. Cek volume, pool, dan " +
+      "kontraknya dulu sebelum masuk. Di AgentPay ini hanya harga referensi, " +
+      "trading Simulasi / belum aktif.";
+  }
+  if (/keamanan|aman|seed|passphrase|private key|otp|scam|penipuan|phishing|connect wallet|drainer|hacker|diretas/.test(t)) {
+    return "🛡️ Keamanan: (1) Jangan pernah bagikan seed phrase, passphrase, " +
+      "private key, atau kode OTP — admin asli tidak akan memintanya. " +
+      "(2) Waspada link palsu, connect wallet sembarangan, dan janji profit pasti. " +
+      "(3) Verifikasi merchant & invoice sebelum bayar (menu Pay). " +
+      "(4) Lapisan privasi ada di Lainnya → Privasi Terminal 3 dan PrivCheck. " +
+      "Pembayaran Pi di sini belum aktif, jangan kirim dana asli ke alamat dari aplikasi ini.";
+  }
+  if (/vault|dompet|wallet|simpan/.test(t) && !/harga/.test(t)) {
+    return "Dompet (vault) ada di menu Dompet: Pi, USDC, USDT dengan harga nyata, " +
+      "tapi saldo tidak ditampilkan dan Terima/Kirim Simulasi / belum aktif. " +
+      "Jangan kirim dana asli ke alamat mana pun dari kandidat ini, dan jangan " +
+      "pernah bagikan seed phrase dompet aslimu.";
+  }
+  if (coins.length >= 2 && /banding|vs|versus|dibanding|mana/.test(t)) {
+    return "Perbandingan harga nyata: " + coins.slice(0, 3).map(d1aiPriceLine).join("\n") +
+      "\nHarga lebih tinggi bukan berarti lebih bagus — cek juga gerakan 24 jam, " +
+      "likuiditas, dan risikonya. Bukan saran keuangan.";
   }
   if (/berita|news|headline/.test(t)) {
     if (!newsItems.length) return "Berita sedang dimuat dari CNBC Markets (saham) " +
@@ -233,9 +318,10 @@ function d1aiReply(raw) {
       "Discord). Ingat: jangan pernah kirim passphrase, private key, " +
       "atau seed phrase ke siapa pun.";
   }
-  return "Saya belum paham pertanyaan itu. Saya bisa bantu soal: harga saham " +
-    "(NVDA, AAPL, …), harga crypto (BTC, ETH, …), berita terbaru, cara " +
-    "cek invoice, dan status fitur AgentPay. Coba tanya salah satunya ya.";
+  return "Biar saya jawab tepat, maksudmu yang mana? Contoh: \"harga BTC berapa\" " +
+    "(harga crypto), \"saham NVDA\" (saham asli), \"long TP 50rb modal 100rb " +
+    "leverage 5x\" (hitung risiko trading), \"berita terbaru\", \"tips keamanan\", " +
+    "atau \"cara cek invoice\". Ketik salah satunya, atau sebut nama asetnya ya.";
 }
 function d1aiAsk(text) {
   const clean = String(text || "").trim().slice(0, 300);
@@ -413,6 +499,9 @@ async function openCoin(key) {
     : "Crypto asli, harga nyata dari " +
       (quote && quote.source === "coingecko" ? "CoinGecko" : "Coinbase") + quoteWhen +
       ". Saldo tidak ditampilkan. Terima/Kirim Simulasi / belum aktif.";
+  document.querySelector("#coin-risk-note").textContent = STOCKS.includes(coin)
+    ? "⚠️ Risiko saham: volatilitas & jam bursa — di luar jam Nasdaq harga adalah penutupan terakhir. Bukan saran keuangan."
+    : "⚠️ Risiko crypto: volatilitas tinggi, likuiditas & slippage, token tipis rawan honeypot. Bukan saran keuangan.";
   const select = document.querySelector("#coin-network");
   select.innerHTML = coin.networks.map((n) => "<option>" + n + "</option>").join("");
   detail.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -487,9 +576,71 @@ async function loadMarket() {
     priceStatus.textContent = "Harga referensi tidak dapat dimuat saat ini.";
   }
   renderCoins();
+  renderNotifications();
   const nvda = await loadCandles("nvda");
   drawChart(document.querySelector("#price-chart"), nvda);
 }
+
+
+// ---------- In-app notifications (bell) from real data, not push ----------
+// Generated from loaded prices/news + security/status reminders. Read state
+// is the only thing kept in localStorage (a timestamp, never balances).
+const NOTIF_READ_KEY = "agentpay-notif-read-at";
+let notifItems = [];
+function buildNotifications() {
+  const items = [];
+  const movers = COINS.filter((c) => prices[c.key] && Math.abs(prices[c.key].change24h) >= 2)
+    .sort((a, b) => Math.abs(prices[b.key].change24h) - Math.abs(prices[a.key].change24h));
+  for (const c of movers.slice(0, 4)) {
+    const p = prices[c.key];
+    items.push({ id: "move-" + c.key, icon: p.change24h >= 0 ? "📈" : "📉",
+      text: c.sym + " " + (p.change24h >= 0 ? "naik +" : "turun ") +
+        p.change24h.toFixed(2) + "% dalam 24 jam, sekarang " + fmtUsd(p.usd) +
+        " (" + (STOCKS.includes(c) ? "saham AS · Nasdaq" : "crypto") + "). " +
+        "Volatilitas tinggi — hati-hati risiko & likuiditas." });
+  }
+  for (const n of newsItems.slice(0, 3)) {
+    items.push({ id: "news-" + n.title.slice(0, 40), icon: "📰",
+      text: "[" + (n.category === "btc" ? "BTC" : "Saham") + "] " + n.title +
+        " (" + n.source + ")" });
+  }
+  items.push({ id: "security", icon: "🛡️",
+    text: "Pengingat keamanan: jangan bagikan seed phrase, passphrase, " +
+      "private key, atau OTP ke siapa pun." });
+  items.push({ id: "status", icon: "ℹ️",
+    text: "Pembayaran Pi belum aktif (kandidat Mainnet). Harga & berita nyata, " +
+      "trading Simulasi — jangan kirim dana asli." });
+  return items;
+}
+function renderNotifications() {
+  notifItems = buildNotifications();
+  const list = document.querySelector("#notif-list");
+  const badge = document.querySelector("#notif-badge");
+  if (!list || !badge) return;
+  const readAt = Number(localStorage.getItem(NOTIF_READ_KEY) || 0);
+  const unread = readAt && Date.now() - readAt < 6 * 3600 * 1000 ? 0 : notifItems.length;
+  badge.textContent = String(unread);
+  badge.hidden = unread === 0;
+  list.innerHTML = "";
+  for (const n of notifItems) {
+    const el = document.createElement("p");
+    el.className = "notif-item";
+    el.textContent = n.icon + " " + n.text;
+    list.appendChild(el);
+  }
+}
+const notifBell = document.querySelector("#notif-bell");
+const notifPanel = document.querySelector("#notif-panel");
+if (notifBell && notifPanel) notifBell.addEventListener("click", () => {
+  notifPanel.hidden = !notifPanel.hidden;
+  notifBell.setAttribute("aria-expanded", String(!notifPanel.hidden));
+  if (!notifPanel.hidden) renderNotifications();
+});
+const notifRead = document.querySelector("#notif-read");
+if (notifRead) notifRead.addEventListener("click", () => {
+  localStorage.setItem(NOTIF_READ_KEY, String(Date.now()));
+  renderNotifications();
+});
 
 // ---------- Terminal 3 privacy session (backend status only) ----------
 // The server key never reaches the browser. Until the backend verifies a
@@ -517,6 +668,7 @@ async function loadNews() {
         "<strong>" + esc(n.title) + "</strong>" +
         "<small>" + esc(n.source) + " · " + when + "</small></a>";
     }).join("");
+    renderNotifications();
     if (status) status.textContent = data.stale
       ? "Berita terakhir yang berhasil dimuat; sumber sedang tidak dapat dijangkau."
       : "Sumber: CNBC Markets (saham) dan Cointelegraph (BTC). Ketuk judul untuk membaca aslinya.";
@@ -727,6 +879,7 @@ setTimeout(() => {
     }
     if (params.get("lainnya")) showLainnya(params.get("lainnya"));
     if (params.get("d1ai")) { d1aiFab.click(); d1aiAsk(params.get("d1ai")); }
+    if (params.get("notif")) notifBell.click();
   } else {
     loginScreen.hidden = false;
     if (!window.Pi) {

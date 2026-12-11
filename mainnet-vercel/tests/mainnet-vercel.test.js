@@ -146,7 +146,10 @@ test("honest mainnet: no fake balances/positions/points, money actions disabled"
     assert.ok(!inside.includes(fake), `fake/claim text present: ${fake}`);
   }
   assert.ok(!/\.createPayment\s*\(/.test(appJs), "must not create payments");
-  assert.ok(!/localStorage/.test(appJs), "no local fake balance storage");
+  // localStorage only for notification read timestamp, never balances.
+  const lsUses = appJs.match(/localStorage\.\w+\([^)]*\)/g) || [];
+  assert.ok(lsUses.length > 0 && lsUses.every((u) => u.includes("NOTIF_READ_KEY")),
+    "localStorage only for notif read state: " + lsUses.join(","));
   // Swap/Futures/Earn/Deposit/NFT/Terima-Kirim buttons are disabled.
   const disabled = inside.match(/<button[^>]*disabled[^>]*>[^<]*(?:belum aktif|Belum aktif)/g) || [];
   assert.ok(disabled.length >= 6, `expected >=6 disabled money actions, got ${disabled.length}`);
@@ -602,4 +605,31 @@ test("privcheck endpoint adds aggregate terminal3 only, no DID/balance", async (
     __resetTerminal3Cache();
     __resetPrivCheckRateLimit();
   }
+});
+
+test("D1 AI smarter: long TP, liquidation, security, liquidity, clarifying fallback", () => {
+  assert.match(appJs, /d1aiTradingReply/);
+  assert.match(appJs, /tidak ada yang bisa " \+\s*"menjamin harga/);
+  assert.match(appJs, /profit = margin × leverage/);
+  assert.match(appJs, /risiko likuidasi nyata/);
+  assert.match(appJs, /bukan saran " \+\s*"keuangan|bukan saran keuangan/);
+  assert.match(appJs, /honeypot/);
+  assert.match(appJs, /Jangan pernah bagikan seed phrase/);
+  assert.match(appJs, /Biar saya jawab tepat, maksudmu yang mana/);
+  assert.ok(!/Saya belum paham pertanyaan itu/.test(appJs), "no dead-end fallback");
+  assert.match(inside, /data-d1ai-ask="Kalau long take profit 50rb apa bisa naik sekarang\?"/);
+});
+
+test("notification bell + risk warnings, honest in-app only", () => {
+  assert.match(inside, /id="notif-bell"/);
+  assert.match(inside, /id="notif-badge"/);
+  assert.match(inside, /id="notif-panel"[^>]*hidden/);
+  assert.match(inside, /bukan push notification/);
+  assert.match(appJs, /buildNotifications/);
+  assert.match(appJs, /change24h\) >= 2/);
+  assert.match(inside, /Peringatan risiko:<\/strong> harga saham\/crypto bisa bergerak tajam/);
+  assert.match(inside, /Risiko likuidasi:<\/strong> leverage memperbesar/);
+  assert.match(inside, /id="coin-risk-note"/);
+  assert.match(inside, /Keamanan &amp; peringatan risiko/);
+  assert.match(appJs, /Risiko crypto: volatilitas tinggi, likuiditas/);
 });
