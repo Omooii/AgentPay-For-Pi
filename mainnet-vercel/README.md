@@ -31,14 +31,18 @@ Terminal 3 backend session is live in **sandbox** mode
   `api.minepi.com/v2/me` and never stored or logged. The invoice
   safety check (merchant, amount, spending limit, expiry, replay
   nonce) requires that verified login.
-- Market list is real US stocks (NVDA, AAPL, MSFT, AMZN, GOOGL, META,
-  TSLA) with local inline-SVG company logos. Prices/candles are real
+- Market (Pasar) has two separated collections side by side, as in the
+  submitted demo: Crypto (BTC, ETH, SOL, BNB, XRP, DOGE, USDC, USDT,
+  Pi) and an added real-US-stock collection (NVDA, AAPL, MSFT, AMZN,
+  GOOGL, META, TSLA), each with local inline-SVG logos; search covers
+  both with per-row category labels. Stock prices/candles are real
   Nasdaq quotes fetched server-side (`/api/prices` + `/api/candles`,
-  quote timestamp shown in UI; market closed = last close), plus
-  CoinGecko for USDC/Pi wallet context and Coinbase for USDT.
-  Stock trading is Simulasi / belum aktif: no ownership, custody, or
-  real orders. Upstream failure returns stale/empty or "harga
-  referensi belum tersedia" instead of invented prices.
+  quote timestamp shown in UI; market closed = last close). Crypto
+  prices are real Coinbase (BTC/ETH/SOL/XRP/DOGE/USDT) and CoinGecko
+  (BNB/USDC/Pi) quotes with source/timestamp. Trading both collections
+  is Simulasi / belum aktif: no ownership, custody, or real orders.
+  Upstream failure returns stale/empty or "harga referensi belum
+  tersedia" instead of invented prices.
 - Terminal 3 privacy session is **backend-only and fail-closed**:
   `GET /api/terminal3/status` reads the key only from the Vercel
   environment variable `T3N_API_KEY` (set by the account owner in

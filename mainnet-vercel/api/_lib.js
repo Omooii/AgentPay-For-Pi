@@ -221,11 +221,14 @@ export function __resetSeenNonces() {
 // CoinGecko is called keyless (cached 120s to respect the shared-IP limit);
 // if COINGECKO_API_KEY is set in the deployment env it is sent server-side
 // as a Pro/Analyst key and never reaches the browser.
-const PRICE_SYMBOLS = { usdt: "USDT" };
+// Crypto is its own Pasar category (separate from real US stocks, as in
+// the submitted demo). Coinbase Exchange products for these; BNB has no
+// Coinbase USD product, so BNB joins USDC + Pi on CoinGecko.
+const PRICE_SYMBOLS = { btc: "BTC", eth: "ETH", sol: "SOL", xrp: "XRP", doge: "DOGE", usdt: "USDT" };
 // Real US stocks (saham asli), reference prices from Nasdaq public quote API.
 // Stooq CSV was checked 11 Dec 2026 and returned 404/403, so it is not used.
 const STOCK_SYMBOLS = { nvda: "NVDA", aapl: "AAPL", msft: "MSFT", amzn: "AMZN", googl: "GOOGL", meta: "META", tsla: "TSLA" };
-const COINGECKO_IDS = { usdc: "usd-coin", pi: "pi-network" };
+const COINGECKO_IDS = { bnb: "binancecoin", usdc: "usd-coin", pi: "pi-network" };
 let priceCache = null;
 let lastGoodPrices = {};
 const candleCache = new Map();
@@ -251,7 +254,9 @@ async function getCoinGeckoPrices() {
     const usd = Number(d?.[id]?.usd);
     const change24h = Number(d?.[id]?.usd_24h_change);
     if (Number.isFinite(usd) && usd > 0) {
-      out[key] = { usd, change24h: Number.isFinite(change24h) ? change24h : 0, source: "coingecko" };
+      const updated = Number(d?.[id]?.last_updated_at);
+      out[key] = { usd, change24h: Number.isFinite(change24h) ? change24h : 0, source: "coingecko",
+        asOf: Number.isFinite(updated) && updated > 0 ? new Date(updated * 1000).toISOString() : null };
     }
   }
   if (!Object.keys(out).length) throw new Error("coingecko bad price");
@@ -286,6 +291,7 @@ export async function getPrices() {
   let anyStale = false;
   const [coinbaseEntries, coingecko, stocks] = await Promise.all([
     Promise.all(Object.entries(PRICE_SYMBOLS).map(async ([key, sym]) => {
+     for (let attempt = 0; attempt < 2; attempt++) {
       try {
         const res = await fetch(`https://api.exchange.coinbase.com/products/${sym}-USD/stats`,
           { headers: { Accept: "application/json", "User-Agent": "AgentPayWallet/0.2" }, signal: AbortSignal.timeout(8000) });
@@ -293,8 +299,11 @@ export async function getPrices() {
         const d = await res.json();
         const usd = Number(d.last), open = Number(d.open);
         if (!Number.isFinite(usd) || usd <= 0) throw new Error("bad price");
-        return [key, { usd, change24h: open > 0 ? (usd / open - 1) * 100 : 0, source: "coinbase" }];
-      } catch { anyStale = true; return [key, null]; }
+        return [key, { usd, change24h: open > 0 ? (usd / open - 1) * 100 : 0, source: "coinbase",
+          asOf: new Date().toISOString() }];
+      } catch { if (attempt === 1) { anyStale = true; return [key, null]; } }
+     }
+     return [key, null];
     })),
     getCoinGeckoPrices().catch(() => { anyStale = true; return {}; }),
     getStockPrices().catch(() => { anyStale = true; return {}; }),

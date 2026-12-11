@@ -108,16 +108,14 @@ if (d1aiClose) d1aiClose.addEventListener("click", () => setD1ai(false));
 if (d1aiPanel) d1aiPanel.querySelectorAll("[data-goto]").forEach((btn) =>
   btn.addEventListener("click", () => setD1ai(false)));
 
+// Pasar categories stay separated: real US stocks vs crypto (as in the
+// submitted demo), never mixed into one list. Search covers both.
+let pasarCat = "saham";
 document.querySelectorAll("[data-cat]").forEach((btn) => {
   btn.addEventListener("click", () => {
+    pasarCat = btn.dataset.cat;
     document.querySelectorAll("[data-cat]").forEach((b) => b.classList.toggle("active", b === btn));
-    const note = document.querySelector("#pasar-cat-note");
-    if (btn.dataset.cat === "saham") {
-      note.hidden = true;
-    } else {
-      note.hidden = false;
-      note.textContent = "Kategori " + btn.textContent + ": Simulasi / belum aktif di kandidat Mainnet ini.";
-    }
+    renderCoins();
   });
 });
 document.querySelectorAll("[data-coin-mode]").forEach((btn) => {
@@ -141,12 +139,19 @@ const STOCKS = [
   { key: "meta", sym: "META", name: "Meta Platforms", logo: "stock-meta", networks: ["NASDAQ · saham asli AS · referensi saja (belum aktif)"] },
   { key: "tsla", sym: "TSLA", name: "Tesla", logo: "stock-tsla", networks: ["NASDAQ · saham asli AS · referensi saja (belum aktif)"] },
 ];
-const WALLET_COINS = [
-  { key: "pi", sym: "Pi", name: "Pi Network", logo: "coin-pi", networks: ["Pi Mainnet (belum aktif)"] },
+const CRYPTOS = [
+  { key: "btc", sym: "BTC", name: "Bitcoin", logo: "coin-btc", networks: ["Bitcoin (belum aktif)"] },
+  { key: "eth", sym: "ETH", name: "Ethereum", logo: "coin-eth", networks: ["Ethereum (belum aktif)"] },
+  { key: "sol", sym: "SOL", name: "Solana", logo: "coin-sol", networks: ["Solana (belum aktif)"] },
+  { key: "bnb", sym: "BNB", name: "BNB Chain", logo: "coin-bnb", networks: ["BNB Chain (belum aktif)"] },
+  { key: "xrp", sym: "XRP", name: "XRP", logo: "coin-xrp", networks: ["XRPL (belum aktif)"] },
+  { key: "doge", sym: "DOGE", name: "Dogecoin", logo: "coin-doge", networks: ["Dogecoin (belum aktif)"] },
   { key: "usdc", sym: "USDC", name: "USD Coin", logo: "coin-usdc", networks: ["Ethereum (belum aktif)"] },
   { key: "usdt", sym: "USDT", name: "Tether USD", logo: "coin-usdt", networks: ["Ethereum (belum aktif)", "BNB Chain (belum aktif)"] },
+  { key: "pi", sym: "Pi", name: "Pi Network", logo: "coin-pi", networks: ["Pi Mainnet (belum aktif)"] },
 ];
-const COINS = [...STOCKS, ...WALLET_COINS];
+const WALLET_COINS = CRYPTOS.filter((c) => ["pi", "usdc", "usdt"].includes(c.key));
+const COINS = [...STOCKS, ...CRYPTOS];
 let prices = {};
 let accessToken = null; // memory only, never stored
 const candleCache = {};
@@ -166,7 +171,8 @@ function coinRow(coin, walletMode) {
       ? "<strong>" + fmtUsd(p.usd) + "</strong><small class=\"" + (p.change24h >= 0 ? "up" : "down") + "\">" +
         (p.change24h >= 0 ? "+" : "") + p.change24h.toFixed(2) + "% 24j</small>"
       : "<strong>—</strong><small>Harga referensi belum tersedia</small>";
-  const sub = walletMode ? "Saldo tidak ditampilkan · Belum aktif" : coin.name + " · Saham AS · Simulasi / belum aktif";
+  const sub = walletMode ? "Saldo tidak ditampilkan · Belum aktif"
+    : coin.name + (STOCKS.includes(coin) ? " · Saham AS" : " · Crypto") + " · Simulasi / belum aktif";
   return '<button type="button" class="asset-row" data-coin="' + coin.key + '">' +
     coinLogoHtml(coin) +
     '<span class="asset-main"><strong>' + coin.sym + "</strong><small>" + sub + "</small></span>" +
@@ -174,8 +180,44 @@ function coinRow(coin, walletMode) {
 }
 function renderCoins() {
   const q = (document.querySelector("#asset-search").value || "").trim().toLowerCase();
-  const list = STOCKS.filter((c) => !q || c.sym.toLowerCase().includes(q) || c.name.toLowerCase().includes(q));
-  document.querySelector("#asset-list").innerHTML = list.map((c) => coinRow(c, false)).join("");
+  const match = (c) => !q || c.sym.toLowerCase().includes(q) || c.name.toLowerCase().includes(q);
+  const title = document.querySelector("#pasar-list-title");
+  const listNote = document.querySelector("#pasar-list-note");
+  const catNote = document.querySelector("#pasar-cat-note");
+  let list;
+  if (q) {
+    // Search covers both categories; each row is labelled Saham AS/Crypto.
+    list = COINS.filter(match);
+    title.textContent = "Hasil pencarian saham & crypto";
+    listNote.innerHTML = "Saham asli AS (Nasdaq) dan crypto (Coinbase/CoinGecko) " +
+      "terpisah kategorinya. Trading <strong>Simulasi / belum aktif</strong>.";
+    catNote.hidden = true;
+  } else if (pasarCat === "crypto") {
+    list = CRYPTOS;
+    title.textContent = "Crypto Populer";
+    listNote.innerHTML = "Crypto asli, harga referensi nyata dari Coinbase/CoinGecko. " +
+      "Bukan saham. Trading crypto <strong>Simulasi / belum aktif</strong> — " +
+      "tidak ada kepemilikan, custody, atau order asli.";
+    catNote.hidden = true;
+  } else if (pasarCat === "saham") {
+    list = STOCKS;
+    title.textContent = "Saham AS Populer";
+    listNote.innerHTML = "Saham asli AS, harga referensi nyata dari Nasdaq. Bukan token kripto " +
+      "dan bukan saham tokenisasi. Trading saham <strong>Simulasi / belum aktif</strong> — " +
+      "tidak ada kepemilikan, custody, atau order asli.";
+    catNote.hidden = true;
+  } else {
+    list = [];
+    title.textContent = pasarCat === "perpetual" ? "Perpetual" : "Prediksi";
+    listNote.innerHTML = "Kategori ini <strong>Simulasi / belum aktif</strong> " +
+      "di kandidat Mainnet ini.";
+    catNote.hidden = false;
+    catNote.textContent = "Belum ada produk " + title.textContent +
+      " asli yang ditampilkan. Lihat Saham AS atau Crypto untuk harga referensi nyata.";
+  }
+  document.querySelector("#asset-list").innerHTML =
+    list.map((c) => coinRow(c, false)).join("") ||
+    (q ? '<p class="warn">Tidak ada saham/crypto yang cocok.</p>' : "");
   document.querySelector("#wallet-list").innerHTML = WALLET_COINS.map((c) => coinRow(c, true)).join("");
   document.querySelector("#market-summary").innerHTML =
     STOCKS.filter((c) => ["nvda", "aapl", "msft"].includes(c.key)).map((c) => coinRow(c, false)).join("");
@@ -201,11 +243,18 @@ async function openCoin(key) {
     '<span class="coin-fallback">' + coin.sym.slice(0, 2) + '</span>' +
     '<svg class="coin-logo" focusable="false" aria-hidden="true"><use href="#' + (coin.logo || ("coin-" + coin.key)) + '"></use></svg>';
   document.querySelector("#coin-detail-title").textContent = coin.sym + " · " + coin.name;
+  const quote = prices[coin.key];
+  const quoteWhen = quote && quote.asOf
+    ? " (" + new Date(quote.asOf).toLocaleString("id-ID",
+        { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" }) + " WIB)"
+    : "";
   document.querySelector("#coin-detail-note").textContent = STOCKS.includes(coin)
     ? "Saham asli AS, harga sesuai quote Nasdaq" +
-      (prices[coin.key] && prices[coin.key].asOf ? " (" + prices[coin.key].asOf + ")" : "") +
+      (quote && quote.asOf ? " (" + quote.asOf + ")" : "") +
       ". Trading Simulasi / belum aktif — tidak ada kepemilikan atau order asli."
-    : "Saldo tidak ditampilkan. Terima/Kirim Simulasi / belum aktif.";
+    : "Crypto asli, harga nyata dari " +
+      (quote && quote.source === "coingecko" ? "CoinGecko" : "Coinbase") + quoteWhen +
+      ". Saldo tidak ditampilkan. Terima/Kirim Simulasi / belum aktif.";
   const select = document.querySelector("#coin-network");
   select.innerHTML = coin.networks.map((n) => "<option>" + n + "</option>").join("");
   detail.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -275,7 +324,7 @@ async function loadMarket() {
       (nvdaQuote.realtime ? " (real-time)." : " (bursa tutup = harga penutupan terakhir).") : "";
     priceStatus.textContent = (data.stale
       ? "Sebagian harga referensi tidak tersedia saat ini."
-      : "Harga saham sesuai quote Nasdaq; Pi/USDC dari CoinGecko. Hanya referensi, trading belum aktif.") + asOf;
+      : "Harga saham sesuai quote Nasdaq; crypto dari Coinbase/CoinGecko. Hanya referensi, trading belum aktif.") + asOf;
   } catch {
     priceStatus.textContent = "Harga referensi tidak dapat dimuat saat ini.";
   }
@@ -513,6 +562,10 @@ setTimeout(() => {
     const tab = params.get("tab");
     if (tab && TABS.includes(tab)) showTab(tab);
     if (params.get("trading")) showTrading(params.get("trading"));
+    if (params.get("cat")) {
+      const chip = document.querySelector('[data-cat="' + params.get("cat") + '"]');
+      if (chip) chip.click();
+    }
     if (params.get("lainnya")) showLainnya(params.get("lainnya"));
   } else {
     loginScreen.hidden = false;
