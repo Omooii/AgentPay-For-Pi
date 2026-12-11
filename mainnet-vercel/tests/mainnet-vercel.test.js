@@ -697,7 +697,7 @@ test("chart controls: timeframe + candle/line on every chart, persisted", () => 
     assert.match(inside, new RegExp(`data-chart-controls="${cid}"`), `controls for ${cid}`);
     assert.match(inside, new RegExp(`id="${cid}-note"`), `note for ${cid}`);
   }
-  for (const tf of ["15m", "1h", "4h", "1d", "1w"]) {
+  for (const tf of ["5m", "15m", "1j", "4j", "1H", "1M"]) {
     assert.equal(inside.split(`data-chart-tf="${tf}"`).length - 1, 3, `tf ${tf} on 3 charts`);
   }
   assert.equal(inside.split('data-chart-type="candle"').length - 1, 3);
@@ -717,5 +717,29 @@ test("candles API timeframes: real sources, aggregation, honest fallback", async
   assert.match(lib, /actualTimeframe/);
   assert.equal(await getCandles("XXXX", "4h"), null);
   const bad = await getCandles("BTC", "bogus-tf").catch(() => null);
-  if (bad) assert.equal(bad.timeframe, "1h", "unknown tf defaults to 1h");
+  if (bad) assert.equal(bad.timeframe, "1j", "unknown tf defaults to 1j");
+});
+
+test("Bitget-style candle menu: 4 real stats, indicators, Beli/Jual simulation", () => {
+  for (const label of ["Kap. pasar", "Total 24j", "Tertinggi 24j", "Terendah 24j"]) {
+    assert.match(appJs, new RegExp(label.replace(".", "\\.")));
+  }
+  assert.match(appJs, /Memuat data nyata/); // honest loading, no placeholder numbers
+  assert.match(appJs, /renderDetailStats/);
+  const lib = readFileSync(new URL("../api/_lib.js", import.meta.url), "utf8");
+  assert.match(lib, /include_market_cap=true&include_24hr_vol=true/);
+  assert.match(lib, /TodayHighLow/); // Nasdaq real high/low
+  assert.match(lib, /high24/);
+  for (const ind of ["EMA", "MA", "BOLL", "VWAP", "SAR", "MACD", "RSI", "VOL", "KDJ"]) {
+    assert.match(inside, new RegExp(`data-ind="${ind}"`), `indicator ${ind}`);
+  }
+  for (const fn of ["emaSeries", "smaSeries", "rsiSeries", "macdSeries",
+    "bollSeries", "vwapSeries", "sarSeries", "kdjSeries"]) {
+    assert.match(appJs, new RegExp(`function ${fn}`), fn);
+  }
+  assert.match(appJs, /data belum cukup/); // insufficient-data label
+  assert.match(inside, /Beli — Simulasi/);
+  assert.match(inside, /Jual — Simulasi/);
+  assert.match(css, /\.sd-stats\{grid-template-columns:repeat\(4,1fr\)/);
+  assert.match(css, /\.ind-btn\{width:auto/); // never full-width
 });

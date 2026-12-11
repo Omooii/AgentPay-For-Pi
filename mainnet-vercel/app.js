@@ -502,12 +502,17 @@ const candleCache = {};
 // timeframe 15m/1H/4H/1D/1W + Candle/Garis toggle on every chart
 // (Beranda NVDA, token/stock detail, futures). One shared preference,
 // persisted; real data only via /api/candles?tf= with honest fallback label.
-const CHART_TFS = ["15m", "1h", "4h", "1d", "1w"];
-let chartPref = { tf: "1h", type: "candle" };
+// Bitget-style menu (Tatang screenshot 11 Dec 22:42): 5m 15m 1j(jam) 4j
+// 1H(hari) 1M(bulan). Old saved prefs migrate (1h->1j, 4h->4j, 1d->1H, 1w->1M).
+const CHART_TFS = ["5m", "15m", "1j", "4j", "1H", "1M"];
+const INDICATORS = ["EMA", "MA", "BOLL", "VWAP", "SAR", "MACD", "RSI", "VOL", "KDJ"];
+let chartPref = { tf: "1j", type: "candle", inds: ["EMA", "VOL", "RSI"] };
 try {
   const saved = JSON.parse(localStorage.getItem("agentpay-chart-pref") || "{}");
-  if (CHART_TFS.includes(saved.tf)) chartPref.tf = saved.tf;
+  const migrated = { "1h": "1j", "4h": "4j", "1d": "1H", "1w": "1M" }[saved.tf] || saved.tf;
+  if (CHART_TFS.includes(migrated)) chartPref.tf = migrated;
   if (saved.type === "line" || saved.type === "candle") chartPref.type = saved.type;
+  if (Array.isArray(saved.inds)) chartPref.inds = saved.inds.filter((i) => INDICATORS.includes(i));
 } catch (e) {}
 const chartSlots = {
   "price-chart": { key: "nvda" },
@@ -525,6 +530,11 @@ function syncChartControls() {
     b.classList.toggle("active", active);
     b.setAttribute("aria-pressed", String(active));
   });
+  document.querySelectorAll("[data-ind]").forEach((b) => {
+    const active = chartPref.inds.includes(b.dataset.ind);
+    b.classList.toggle("active", active);
+    b.setAttribute("aria-pressed", String(active));
+  });
 }
 function setChartPref(patch) {
   chartPref = { ...chartPref, ...patch };
@@ -536,21 +546,32 @@ document.querySelectorAll("[data-chart-tf]").forEach((b) =>
   b.addEventListener("click", () => setChartPref({ tf: b.dataset.chartTf })));
 document.querySelectorAll("[data-chart-type]").forEach((b) =>
   b.addEventListener("click", () => setChartPref({ type: b.dataset.chartType })));
+document.querySelectorAll("[data-ind]").forEach((b) =>
+  b.addEventListener("click", () => {
+    const ind = b.dataset.ind;
+    const inds = chartPref.inds.includes(ind)
+      ? chartPref.inds.filter((i) => i !== ind) : [...chartPref.inds, ind];
+    setChartPref({ inds });
+  }));
 syncChartControls();
 async function renderChart(canvasId) {
   const slot = chartSlots[canvasId];
   const canvas = document.querySelector("#" + canvasId);
   if (!slot || !canvas || !slot.key) return;
   const key = slot.key, tf = chartPref.tf;
+  const note0 = document.querySelector("#" + canvasId + "-note");
+  if (note0 && !candleCache[key + ":" + tf]) note0.textContent = "Memuat data nyata…";
   const data = await loadCandles(key, tf);
   if (slot.key !== key || chartPref.tf !== tf) return; // superseded
-  drawChart(canvas, data.candles, chartPref.type);
+  drawChart(canvas, data.candles, chartPref.type,
+    canvasId === "coin-chart" ? chartPref.inds : []);
+  if (canvasId === "coin-chart") renderIndLegend(data.candles);
   const note = document.querySelector("#" + canvasId + "-note");
   if (note) {
     const src = { coinbase: "Coinbase", coingecko: "CoinGecko", nasdaq: "Nasdaq" }[data.source] || "";
     note.textContent = !data.candles.length
       ? "Grafik " + tf.toUpperCase() + " belum tersedia dari sumber nyata saat ini."
-      : (chartPref.type === "candle" ? "Candle " : "Garis ") + tf.toUpperCase() +
+      : (chartPref.type === "candle" ? "Candle " : "Garis ") + tf +
         (src ? " · " + src : "") +
         (data.fallback ? " · timeframe ini belum tersedia untuk aset ini, ditampilkan " +
           String(data.actualTimeframe || "intraday").toUpperCase() + " nyata" : "") +
@@ -732,6 +753,31 @@ document.querySelector("#lintas-flip").addEventListener("click",()=>{
 });
 fillLintas();
 
+// Prominent 4-stat row under the price (Bitget-style, Tatang 22:42):
+// Kap. pasar / Total 24j / Tertinggi 24j / Terendah 24j — real data only
+// (CoinGecko market cap+volume, Coinbase/Nasdaq 24h high-low). Until the
+// real quote arrives it says "Memuat data nyata…", never placeholder numbers.
+function renderDetailStats(coin, dq) {
+  const isStock = STOCKS.includes(coin);
+  const priceEl = document.querySelector("#coin-detail-price");
+  const changeEl = document.querySelector("#coin-detail-change");
+  const idrEl = document.querySelector("#coin-detail-idr");
+  priceEl.textContent = dq ? fmtUsd(dq.usd) : "Memuat data nyata…";
+  priceEl.className = dq ? (dq.change24h >= 0 ? "up" : "down") : "loading-note";
+  if (idrEl) idrEl.textContent = dq && usdIdr ? fmtIdr(dq.usd * usdIdr) : "";
+  changeEl.textContent = dq
+    ? (dq.change24h >= 0 ? "+" : "") + dq.change24h.toFixed(2) + "%" + (isStock ? "" : " 24j")
+    : "";
+  changeEl.className = dq ? (dq.change24h >= 0 ? "up" : "down") : "";
+  const stat = (label, val) =>
+    '<div class="sd-stat"><span>' + label + "</span><strong>" +
+    (dq ? val : "Memuat…") + "</strong></div>";
+  document.querySelector("#coin-detail-stats").innerHTML =
+    stat("Kap. pasar", Number.isFinite(dq?.marketCap) ? fmtBig(dq.marketCap) : "—") +
+    stat("Total 24j", Number.isFinite(dq?.volume24Usd) ? fmtBig(dq.volume24Usd) : "—") +
+    stat("Tertinggi 24j", Number.isFinite(dq?.high24) ? fmtUsd(dq.high24) : "—") +
+    stat("Terendah 24j", Number.isFinite(dq?.low24) ? fmtUsd(dq.low24) : "—");
+}
 async function openCoin(key) {
   const coin = COINS.find((c) => c.key === key);
   if (!coin) return;
@@ -749,19 +795,7 @@ async function openCoin(key) {
   document.querySelector("#coin-detail-company").textContent =
     coin.name + (isStock ? " · NASDAQ · saham asli AS" : " · Crypto");
   const dq = prices[coin.key];
-  const priceEl = document.querySelector("#coin-detail-price");
-  const changeEl = document.querySelector("#coin-detail-change");
-  priceEl.textContent = dq ? fmtUsd(dq.usd) : "—";
-  priceEl.className = dq ? (dq.change24h>=0?"up":"down") : "";
-  changeEl.textContent = dq ? (dq.change24h>=0?"+":"")+dq.change24h.toFixed(2)+"%"+(isStock?"":" 24j") : "—";
-  changeEl.className = dq ? (dq.change24h>=0?"up":"down") : "";
-  const stats = [];
-  if (isStock && dq && Number.isFinite(dq.marketCap)) stats.push(["Kapitalisasi Pasar", fmtBig(dq.marketCap)]);
-  if (isStock && dq && Number.isFinite(dq.volume)) stats.push(["Volume", dq.volume.toLocaleString("en-US",{maximumFractionDigits:0})]);
-  if (isStock) stats.push(["Bursa","NASDAQ"]);
-  if (usdIdr && dq) stats.push(["Harga (Rp)", fmtIdr(dq.usd*usdIdr)]);
-  document.querySelector("#coin-detail-stats").innerHTML =
-    stats.map(([k,v])=>'<p><span>'+k+'</span><strong>'+v+'</strong></p>').join("");
+  renderDetailStats(coin, dq);
   document.querySelector("#stock-footer").textContent = coin.sym + " Grafik · " +
     (dq && usdIdr ? fmtIdr(dq.usd*usdIdr) + " · " : "") +
     (isStock ? "referensi Nasdaq" : "harga nyata Coinbase/CoinGecko") +
@@ -819,55 +853,307 @@ document.querySelectorAll("[data-crypto-tab]").forEach((b)=>b.addEventListener("
     : "Belum ada transaksi "+detailCoin.sym+". Saldo tidak ditampilkan — Simulasi / belum aktif.";
 }));
 
-function drawChart(canvas, candles, type) {
+// Indicators computed from real candles only; insufficient data -> null
+// series and an honest legend label, never invented values.
+function emaSeries(values, period) {
+  if (values.length < period) return null;
+  const k = 2 / (period + 1), out = new Array(values.length).fill(null);
+  let ema = values.slice(0, period).reduce((a, b) => a + b, 0) / period;
+  out[period - 1] = ema;
+  for (let i = period; i < values.length; i++) { ema = values[i] * k + ema * (1 - k); out[i] = ema; }
+  return out;
+}
+function smaSeries(values, period) {
+  if (values.length < period) return null;
+  const out = new Array(values.length).fill(null);
+  let sum = 0;
+  for (let i = 0; i < values.length; i++) {
+    sum += values[i];
+    if (i >= period) sum -= values[i - period];
+    if (i >= period - 1) out[i] = sum / period;
+  }
+  return out;
+}
+function rsiSeries(closes, period = 14) {
+  if (closes.length < period + 1) return null;
+  const out = new Array(closes.length).fill(null);
+  let gain = 0, loss = 0;
+  for (let i = 1; i <= period; i++) {
+    const d = closes[i] - closes[i - 1];
+    if (d > 0) gain += d; else loss -= d;
+  }
+  gain /= period; loss /= period;
+  out[period] = loss === 0 ? 100 : 100 - 100 / (1 + gain / loss);
+  for (let i = period + 1; i < closes.length; i++) {
+    const d = closes[i] - closes[i - 1];
+    gain = (gain * (period - 1) + Math.max(d, 0)) / period;
+    loss = (loss * (period - 1) + Math.max(-d, 0)) / period;
+    out[i] = loss === 0 ? 100 : 100 - 100 / (1 + gain / loss);
+  }
+  return out;
+}
+function macdSeries(closes) {
+  const fast = emaSeries(closes, 12), slow = emaSeries(closes, 26);
+  if (!fast || !slow) return null;
+  const macd = closes.map((_, i) => fast[i] !== null && slow[i] !== null ? fast[i] - slow[i] : null);
+  const vals = macd.filter((v) => v !== null);
+  const sig = emaSeries(vals, 9);
+  if (!sig) return null;
+  const signal = new Array(closes.length).fill(null);
+  let j = 0;
+  macd.forEach((v, i) => { if (v !== null) signal[i] = sig[j++]; });
+  return { macd, signal };
+}
+function bollSeries(closes, period = 20, mult = 2) {
+  const mid = smaSeries(closes, period);
+  if (!mid) return null;
+  const upper = new Array(closes.length).fill(null), lower = new Array(closes.length).fill(null);
+  for (let i = period - 1; i < closes.length; i++) {
+    const slice = closes.slice(i - period + 1, i + 1);
+    const sd = Math.sqrt(slice.reduce((a, v) => a + (v - mid[i]) ** 2, 0) / period);
+    upper[i] = mid[i] + mult * sd; lower[i] = mid[i] - mult * sd;
+  }
+  return { mid, upper, lower };
+}
+function vwapSeries(candles) {
+  if (!candles.some((c) => c.v > 0)) return null;
+  let pv = 0, vol = 0;
+  return candles.map((c) => {
+    const typical = ((Number.isFinite(c.h) ? c.h : c.c) + (Number.isFinite(c.l) ? c.l : c.c) + c.c) / 3;
+    pv += typical * (c.v || 0); vol += c.v || 0;
+    return vol > 0 ? pv / vol : null;
+  });
+}
+function sarSeries(candles) {
+  if (candles.length < 5) return null;
+  const out = new Array(candles.length).fill(null);
+  let up = candles[1].c >= candles[0].c, af = 0.02;
+  let ep = up ? candles[0].h : candles[0].l, sar = up ? candles[0].l : candles[0].h;
+  for (let i = 1; i < candles.length; i++) {
+    sar = sar + af * (ep - sar);
+    const c = candles[i];
+    if (up) {
+      if (c.l < sar) { up = false; sar = ep; ep = c.l; af = 0.02; }
+      else if (c.h > ep) { ep = c.h; af = Math.min(af + 0.02, 0.2); }
+    } else {
+      if (c.h > sar) { up = true; sar = ep; ep = c.h; af = 0.02; }
+      else if (c.l < ep) { ep = c.l; af = Math.min(af + 0.02, 0.2); }
+    }
+    out[i] = sar;
+  }
+  return out;
+}
+function kdjSeries(candles, period = 9) {
+  if (candles.length < period) return null;
+  const K = new Array(candles.length).fill(null), D = new Array(candles.length).fill(null),
+    J = new Array(candles.length).fill(null);
+  let k = 50, d = 50;
+  for (let i = period - 1; i < candles.length; i++) {
+    const slice = candles.slice(i - period + 1, i + 1);
+    const hi = Math.max(...slice.map((c) => Number.isFinite(c.h) ? c.h : c.c));
+    const lo = Math.min(...slice.map((c) => Number.isFinite(c.l) ? c.l : c.c));
+    const rsv = hi === lo ? 50 : (candles[i].c - lo) / (hi - lo) * 100;
+    k = 2 / 3 * k + 1 / 3 * rsv; d = 2 / 3 * d + 1 / 3 * k;
+    K[i] = k; D[i] = d; J[i] = 3 * k - 2 * d;
+  }
+  return { K, D, J };
+}
+function lastVal(series) {
+  if (!series) return null;
+  for (let i = series.length - 1; i >= 0; i--) if (series[i] !== null) return series[i];
+  return null;
+}
+function fmtInd(v) {
+  return v === null || !Number.isFinite(v) ? "data belum cukup"
+    : v.toLocaleString("en-US", { maximumFractionDigits: v < 10 ? 4 : 2 });
+}
+function renderIndLegend(candles) {
+  const el = document.querySelector("#coin-ind-legend");
+  if (!el) return;
+  if (!candles || candles.length < 2) { el.textContent = "Memuat data nyata…"; return; }
+  const closes = candles.map((c) => c.c), vols = candles.map((c) => c.v || 0);
+  const parts = [], missing = [];
+  const add = (label, val, color) => {
+    if (val === null) missing.push(label);
+    else parts.push('<span style="color:' + color + '">' + label + ":" + fmtInd(val) + "</span>");
+  };
+  if (chartPref.inds.includes("EMA")) {
+    add("EMA5", lastVal(emaSeries(closes, 5)), "#f5c542");
+    add("EMA10", lastVal(emaSeries(closes, 10)), "#f472b6");
+    add("EMA20", lastVal(emaSeries(closes, 20)), "#38bdf8");
+  }
+  if (chartPref.inds.includes("MA")) {
+    add("MA5", lastVal(smaSeries(closes, 5)), "#f5c542");
+    add("MA10", lastVal(smaSeries(closes, 10)), "#f472b6");
+    add("MA20", lastVal(smaSeries(closes, 20)), "#38bdf8");
+  }
+  if (chartPref.inds.includes("VOL")) {
+    if (vols.some((v) => v > 0)) {
+      add("VOL", vols[vols.length - 1], "#c9bfe8");
+      add("MA5", lastVal(smaSeries(vols, 5)), "#f5c542");
+      add("MA10", lastVal(smaSeries(vols, 10)), "#f472b6");
+    } else missing.push("VOL (volume per candle tidak tersedia dari sumber ini)");
+  }
+  if (chartPref.inds.includes("RSI")) add("RSI(14)", lastVal(rsiSeries(closes)), "#f5c542");
+  if (chartPref.inds.includes("MACD")) {
+    const m = macdSeries(closes);
+    add("MACD", m ? lastVal(m.macd) : null, "#38bdf8");
+    if (m) add("Signal", lastVal(m.signal), "#f472b6");
+  }
+  if (chartPref.inds.includes("KDJ")) {
+    const kdj = kdjSeries(candles);
+    add("K", kdj ? lastVal(kdj.K) : null, "#f5c542");
+    if (kdj) { add("D", lastVal(kdj.D), "#38bdf8"); add("J", lastVal(kdj.J), "#f472b6"); }
+  }
+  if (chartPref.inds.includes("BOLL")) {
+    const b = bollSeries(closes);
+    add("BOLL atas", b ? lastVal(b.upper) : null, "#38bdf8");
+    if (b) add("BOLL bawah", lastVal(b.lower), "#f472b6");
+  }
+  if (chartPref.inds.includes("VWAP")) add("VWAP", lastVal(vwapSeries(candles)), "#a78bfa");
+  if (chartPref.inds.includes("SAR")) add("SAR", lastVal(sarSeries(candles)), "#34d399");
+  el.innerHTML = parts.join(" ") +
+    (missing.length ? ' <span class="ind-missing">' + missing.join(", ") +
+      ": data belum cukup di timeframe ini</span>" : "");
+}
+
+function drawChart(canvas, candles, type, inds = []) {
   if (!canvas) return;
   const ctx = canvas.getContext("2d");
   const W = canvas.width, H = canvas.height;
   ctx.clearRect(0, 0, W, H);
-  ctx.strokeStyle = "#3d2f63";
-  ctx.lineWidth = 1;
-  for (let i = 1; i < 4; i++) {
-    ctx.beginPath(); ctx.moveTo(0, (H / 4) * i); ctx.lineTo(W, (H / 4) * i); ctx.stroke();
-  }
   if (!candles || candles.length < 2) {
     ctx.fillStyle = "#c9bfe8";
     ctx.font = "600 22px system-ui";
     ctx.textAlign = "center";
-    ctx.fillText("Grafik belum tersedia", W / 2, H / 2);
+    ctx.fillText("Memuat data nyata…", W / 2, H / 2);
     return;
   }
+  const closes = candles.map((c) => c.c);
   const highs = candles.map((c) => Number.isFinite(c.h) ? c.h : c.c);
   const lows = candles.map((c) => Number.isFinite(c.l) ? c.l : c.c);
+  const vols = candles.map((c) => c.v || 0);
+  const hasVol = vols.some((v) => v > 0);
+  // Sub-panels (Bitget-style): VOL / RSI / MACD / KDJ under the price panel.
+  const panels = [];
+  if (inds.includes("VOL") && hasVol) panels.push("VOL");
+  if (inds.includes("RSI") && rsiSeries(closes)) panels.push("RSI");
+  if (inds.includes("MACD") && macdSeries(closes)) panels.push("MACD");
+  if (inds.includes("KDJ") && kdjSeries(candles)) panels.push("KDJ");
+  const panelH = panels.length ? Math.floor(H * 0.16) : 0;
+  const priceH = H - panelH * panels.length;
   const min = Math.min(...lows), max = Math.max(...highs);
-  const pad = (max - min) * 0.1 || max * 0.01 || 1;
-  const y = (v) => H - 14 - ((v - (min - pad)) / ((max + pad) - (min - pad))) * (H - 28);
-  const stepX = (W - 20) / candles.length;
+  const pad = (max - min) * 0.08 || max * 0.01 || 1;
+  const y = (v) => priceH - 12 - ((v - (min - pad)) / ((max + pad) - (min - pad))) * (priceH - 24);
+  const stepX = (W - 16) / candles.length;
+  const xAt = (i) => 8 + stepX * (i + 0.5);
+  ctx.strokeStyle = "#3d2f63"; ctx.lineWidth = 1;
+  for (let i = 1; i < 4; i++) {
+    ctx.beginPath(); ctx.moveTo(0, (priceH / 4) * i); ctx.lineTo(W, (priceH / 4) * i); ctx.stroke();
+  }
+  // Price axis labels (real max/min/last).
+  ctx.fillStyle = "#9d8fc7"; ctx.font = "600 17px system-ui"; ctx.textAlign = "right";
+  ctx.fillText(fmtInd(max), W - 4, 20);
+  ctx.fillText(fmtInd(min), W - 4, priceH - 6);
+  const drawLine = (series, color, width = 2, yFn = y) => {
+    if (!series) return;
+    ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineJoin = "round";
+    ctx.beginPath(); let started = false;
+    series.forEach((v, i) => {
+      if (v === null || !Number.isFinite(v)) return;
+      if (!started) { ctx.moveTo(xAt(i), yFn(v)); started = true; }
+      else ctx.lineTo(xAt(i), yFn(v));
+    });
+    ctx.stroke();
+  };
   if (type === "candle") {
     const bodyW = Math.max(2, Math.min(14, stepX * 0.62));
     candles.forEach((c, i) => {
-      const x = 10 + stepX * (i + 0.5);
+      const x = xAt(i);
       const o = Number.isFinite(c.o) ? c.o : c.c;
       const upCandle = c.c >= o;
-      ctx.strokeStyle = upCandle ? "#34d399" : "#fb7185";
-      ctx.fillStyle = upCandle ? "#34d399" : "#fb7185";
+      ctx.strokeStyle = upCandle ? "#22d3ee" : "#f472b6";
+      ctx.fillStyle = upCandle ? "#22d3ee" : "#f472b6";
       ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.moveTo(x, y(highs[i])); ctx.lineTo(x, y(lows[i])); ctx.stroke();
       const top = y(Math.max(o, c.c)), bottom = y(Math.min(o, c.c));
       ctx.fillRect(x - bodyW / 2, top, bodyW, Math.max(2, bottom - top));
     });
-    return;
+  } else {
+    const up = closes[closes.length - 1] >= closes[0];
+    drawLine(closes, up ? "#34d399" : "#fb7185", 3);
   }
-  const closes = candles.map((c) => c.c);
-  const up = closes[closes.length - 1] >= closes[0];
-  ctx.strokeStyle = up ? "#34d399" : "#fb7185";
-  ctx.lineWidth = 3;
-  ctx.lineJoin = "round";
-  ctx.beginPath();
-  closes.forEach((v, i) => {
-    const x = 10 + (i / (closes.length - 1)) * (W - 20);
-    if (i === 0) ctx.moveTo(x, y(v)); else ctx.lineTo(x, y(v));
+  // Overlays computed from the same real candles.
+  if (inds.includes("EMA")) {
+    drawLine(emaSeries(closes, 5), "#f5c542");
+    drawLine(emaSeries(closes, 10), "#f472b6");
+    drawLine(emaSeries(closes, 20), "#38bdf8");
+  }
+  if (inds.includes("MA")) {
+    drawLine(smaSeries(closes, 5), "#f5c542");
+    drawLine(smaSeries(closes, 10), "#f472b6");
+    drawLine(smaSeries(closes, 20), "#38bdf8");
+  }
+  if (inds.includes("BOLL")) {
+    const b = bollSeries(closes);
+    if (b) { drawLine(b.upper, "#38bdf8", 1.5); drawLine(b.mid, "#c9bfe8", 1.5); drawLine(b.lower, "#f472b6", 1.5); }
+  }
+  if (inds.includes("VWAP")) drawLine(vwapSeries(candles), "#a78bfa", 2);
+  if (inds.includes("SAR")) {
+    const sar = sarSeries(candles);
+    if (sar) {
+      ctx.fillStyle = "#34d399";
+      sar.forEach((v, i) => { if (v !== null) { ctx.beginPath(); ctx.arc(xAt(i), y(v), 2.2, 0, 7); ctx.fill(); } });
+    }
+  }
+  // Sub-panels.
+  panels.forEach((name, pi) => {
+    const top = priceH + pi * panelH, bottom = top + panelH - 6;
+    ctx.strokeStyle = "#3d2f63"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(0, top); ctx.lineTo(W, top); ctx.stroke();
+    ctx.fillStyle = "#9d8fc7"; ctx.font = "700 16px system-ui"; ctx.textAlign = "left";
+    ctx.fillText(name === "RSI" ? "RSI(14)" : name, 6, top + 18);
+    const scale = (vals, lo, hi) => (v) =>
+      bottom - ((v - lo) / ((hi - lo) || 1)) * (bottom - top - 22);
+    if (name === "VOL") {
+      const vmax = Math.max(...vols) || 1;
+      const yv = scale(vols, 0, vmax);
+      const bodyW = Math.max(2, Math.min(14, stepX * 0.62));
+      candles.forEach((c, i) => {
+        const o = Number.isFinite(c.o) ? c.o : c.c;
+        ctx.fillStyle = c.c >= o ? "rgba(34,211,238,.55)" : "rgba(244,114,182,.55)";
+        ctx.fillRect(xAt(i) - bodyW / 2, yv(vols[i]), bodyW, Math.max(1, bottom - yv(vols[i])));
+      });
+      drawLine(smaSeries(vols, 5), "#f5c542", 1.5, yv);
+      drawLine(smaSeries(vols, 10), "#f472b6", 1.5, yv);
+    } else if (name === "RSI") {
+      const rsi = rsiSeries(closes), yr = scale(rsi, 0, 100);
+      ctx.strokeStyle = "#3d2f63";
+      [30, 70].forEach((lv) => { ctx.beginPath(); ctx.moveTo(0, yr(lv)); ctx.lineTo(W, yr(lv)); ctx.stroke(); });
+      drawLine(rsi, "#f5c542", 2, yr);
+    } else if (name === "MACD") {
+      const m = macdSeries(closes);
+      const vals = [...m.macd, ...m.signal].filter((v) => v !== null);
+      const ym = scale(vals, Math.min(...vals, 0), Math.max(...vals, 0));
+      ctx.strokeStyle = "#3d2f63";
+      ctx.beginPath(); ctx.moveTo(0, ym(0)); ctx.lineTo(W, ym(0)); ctx.stroke();
+      const bodyW = Math.max(2, Math.min(10, stepX * 0.5));
+      m.macd.forEach((v, i) => {
+        if (v === null || m.signal[i] === null) return;
+        const hist = v - m.signal[i];
+        ctx.fillStyle = hist >= 0 ? "rgba(52,211,153,.6)" : "rgba(251,113,133,.6)";
+        ctx.fillRect(xAt(i) - bodyW / 2, Math.min(ym(0), ym(hist)), bodyW,
+          Math.max(1, Math.abs(ym(hist) - ym(0))));
+      });
+      drawLine(m.macd, "#38bdf8", 2, ym);
+      drawLine(m.signal, "#f472b6", 2, ym);
+    } else if (name === "KDJ") {
+      const kdj = kdjSeries(candles), yk = scale(kdj.K, 0, 100);
+      drawLine(kdj.K, "#f5c542", 2, yk);
+      drawLine(kdj.D, "#38bdf8", 2, yk);
+      drawLine(kdj.J, "#f472b6", 1.5, yk);
+    }
   });
-  ctx.stroke();
 }
 
 async function loadCandles(key, tf) {
@@ -957,6 +1243,11 @@ async function loadMarket() {
   }
   renderCoins();
   renderNotifications();
+  if (!Object.keys(prices).length) setTimeout(loadMarket, 12000); // retry until real data arrives
+  if (detailCoin && !document.querySelector("#coin-detail").hidden) {
+    renderDetailStats(detailCoin, prices[detailCoin.key]);
+    updateStockEstimate();
+  }
 renderChart("price-chart");
 }
 
@@ -1259,6 +1550,7 @@ setTimeout(() => {
     if (params.get("lainnya")) showLainnya(params.get("lainnya"));
     if (params.get("d1ai")) { d1aiFab.click(); d1aiAsk(params.get("d1ai")); }
     if (params.get("notif")) notifBell.click();
+    if (params.get("coin")) openCoin(params.get("coin"));
   } else {
     loginScreen.hidden = false;
     if (!window.Pi) {

@@ -175,3 +175,25 @@ textarea{resize:vertical;line-height:1.5}
 .chart-btn.active{background:var(--accent);color:var(--accent-text);border-color:var(--accent)}
 .chart-sep{flex:0 0 auto;width:1px;height:18px;background:var(--line);margin:0 1px}
 .chart-note{flex:1 1 100%;color:var(--muted);font-size:11px;line-height:1.35;overflow-wrap:anywhere}
+
+/* Bitget-style candle menu (Tatang 11 Dec 22:42) */
+.sd-stats{grid-template-columns:repeat(4,1fr);gap:6px}
+.sd-stat{display:flex;flex-direction:column;gap:2px;min-width:0}
+.sd-stat span{color:var(--muted);font-size:11px;white-space:nowrap}
+.sd-stat strong{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sd-price strong{font-size:26px}
+.loading-note{font-size:15px!important;color:var(--muted)}
+.ind-legend{font-size:12px;font-weight:700;margin:8px 0 2px;line-height:1.5;word-break:break-word}
+.ind-missing{color:var(--muted);font-weight:600}
+.ind-row{display:flex;gap:4px;align-items:center;overflow-x:auto;padding:6px 0;scrollbar-width:none}
+.ind-row::-webkit-scrollbar{display:none}
+.ind-btn{width:auto;flex:0 0 auto;min-height:34px;padding:4px 10px;border-radius:10px;background:transparent;color:var(--muted);border:1px solid transparent;font-weight:800;font-size:13px}
+.ind-btn.active{color:var(--text);border-color:var(--line);background:var(--card2)}
+.sd-buysell-big{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 6px}
+.sd-big{width:100%;min-height:52px;border-radius:999px;border:0;font-weight:800;font-size:16px;color:#06202b;opacity:.85}
+.sd-big.buy{background:#22d3ee}.sd-big.sell{background:#f472b6}
+.coin-chart{margin-bottom:2px}
+
+.sd-head{flex-wrap:wrap}
+.sd-price{margin-left:auto;min-width:0}
+.sd-price small{display:block;white-space:nowrap}
