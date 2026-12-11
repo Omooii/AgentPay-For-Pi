@@ -682,3 +682,12 @@ test("lintas swap replaces prediksi, simulation honest", () => {
   assert.match(appJs, /updateLintas/);
   assert.match(appJs, /lintasChains/);
 });
+
+test("crypto token tap opens overlay detail with actions", () => {
+  for (const label of ["Deposit","Transfer","Trading","Riwayat transaksi","Info token","Belum ada transaksi"]) {
+    assert.ok(inside.includes(label), `missing crypto detail label: ${label}`);
+  }
+  assert.match(readFileSync(new URL("../styles.css", import.meta.url), "utf8"), /#coin-detail\{position:fixed/);
+  assert.match(appJs, /data-crypto-action/);
+  assert.match(appJs, /from\.value=detailCoin\.key/);
+});

@@ -705,7 +705,11 @@ async function openCoin(key) {
     stats.map(([k,v])=>'<p><span>'+k+'</span><strong>'+v+'</strong></p>').join("");
   document.querySelector("#stock-footer").textContent = coin.sym + " Grafik · " +
     (dq && usdIdr ? fmtIdr(dq.usd*usdIdr) + " · " : "") +
-    "referensi Nasdaq" + (dq && dq.asOf ? " · " + dq.asOf : "") + " · Simulasi / belum aktif";
+    (isStock ? "referensi Nasdaq" : "harga nyata Coinbase/CoinGecko") +
+    (dq && dq.asOf ? " · " + dq.asOf : "") + " · Simulasi / belum aktif";
+  const ct=document.querySelector("#crypto-tab-empty");
+  if(ct) ct.textContent="Belum ada transaksi "+coin.sym+". Saldo tidak ditampilkan — Simulasi / belum aktif.";
+  document.querySelectorAll("[data-crypto-tab]").forEach((b)=>b.classList.toggle("active",b.dataset.cryptoTab==="history"));
   updateStockEstimate();
   const quote = prices[coin.key];
   const quoteWhen = quote && quote.asOf
@@ -724,13 +728,37 @@ async function openCoin(key) {
     : "⚠️ Risiko crypto: volatilitas tinggi, likuiditas & slippage, token tipis rawan honeypot. Bukan saran keuangan.";
   const select = document.querySelector("#coin-network");
   select.innerHTML = coin.networks.map((n) => "<option>" + n + "</option>").join("");
-  detail.scrollIntoView({ behavior: "smooth", block: "start" });
+  detail.scrollTop=0;
   const candles = await loadCandles(key);
   drawChart(document.querySelector("#coin-chart"), candles);
 }
 document.querySelector("#coin-detail-close").addEventListener("click", () => {
   document.querySelector("#coin-detail").hidden = true;
 });
+document.querySelectorAll("[data-crypto-action]").forEach((b)=>b.addEventListener("click",()=>{
+  if(!detailCoin) return;
+  if(b.dataset.cryptoAction==="trading"){
+    document.querySelector("#coin-detail").hidden=true;
+    pasarCat="lintas";
+    document.querySelectorAll("[data-cat]").forEach((x)=>x.classList.toggle("active",x.dataset.cat==="lintas"));
+    const from=document.querySelector("#lintas-from");
+    if(from){ from.value=detailCoin.key; fillLintasChains(); }
+    showTab("pasar"); renderCoins(); updateLintas();
+  } else {
+    document.querySelector("#coin-mode-note").textContent =
+      (b.dataset.cryptoAction==="deposit"?"Deposit ":"Transfer ")+detailCoin.sym+
+      ": Simulasi / belum aktif — alamat dan pengiriman asli belum tersedia di kandidat Mainnet ini.";
+  }
+}));
+document.querySelectorAll("[data-crypto-tab]").forEach((b)=>b.addEventListener("click",()=>{
+  document.querySelectorAll("[data-crypto-tab]").forEach((x)=>x.classList.toggle("active",x===b));
+  const el=document.querySelector("#crypto-tab-empty");
+  if(!detailCoin||!el) return;
+  el.textContent = b.dataset.cryptoTab==="info"
+    ? detailCoin.name+" ("+detailCoin.sym+") · Crypto · chain: "+detailCoin.networks.join(", ")+
+      ". Harga referensi nyata, saldo tidak ditampilkan, Simulasi / belum aktif."
+    : "Belum ada transaksi "+detailCoin.sym+". Saldo tidak ditampilkan — Simulasi / belum aktif.";
+}));
 
 function drawChart(canvas, candles) {
   if (!canvas) return;

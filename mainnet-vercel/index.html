@@ -222,16 +222,20 @@
             <p class="warn sd-footer" id="stock-footer">Grafik referensi Nasdaq</p>
           </div>
           <div id="crypto-detail" hidden>
-            <label>Bursa / status
+            <label>Chain / jaringan
               <select id="coin-network"></select>
             </label>
-            <div class="subtabs" role="tablist" aria-label="Terima atau Kirim">
-              <button type="button" class="subtab active" data-coin-mode="receive">Terima</button>
-              <button type="button" class="subtab" data-coin-mode="send">Kirim</button>
+            <div class="crypto-actions">
+              <button type="button" class="secondary" data-crypto-action="deposit">Deposit</button>
+              <button type="button" class="secondary" data-crypto-action="transfer">Transfer</button>
+              <button type="button" class="primary" data-crypto-action="trading">Trading</button>
             </div>
-            <p class="warn" id="coin-mode-note">Simulasi / belum aktif — alamat dan
-              pengiriman asli belum tersedia di kandidat Mainnet ini.</p>
-            <button type="button" class="primary" disabled>Simulasi / belum aktif</button>
+            <p class="warn" id="coin-mode-note">Deposit/Transfer Simulasi / belum aktif — alamat dan pengiriman asli belum tersedia.</p>
+            <div class="subtabs" role="tablist" aria-label="Riwayat atau info token">
+              <button type="button" class="subtab active" data-crypto-tab="history">Riwayat transaksi</button>
+              <button type="button" class="subtab" data-crypto-tab="info">Info token</button>
+            </div>
+            <p class="warn sd-empty" id="crypto-tab-empty">Belum ada transaksi. Saldo tidak ditampilkan — Simulasi / belum aktif.</p>
           </div>
         </div>
       </section>
