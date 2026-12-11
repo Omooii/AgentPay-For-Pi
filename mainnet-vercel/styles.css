@@ -106,3 +106,11 @@ textarea{resize:vertical;line-height:1.5}
 .d1ai-panel h3{margin:0}
 .d1ai-list{margin:8px 0;padding-left:18px;display:grid;gap:8px;font-size:14px;line-height:1.4}
 .d1ai-actions{display:flex;gap:8px;flex-wrap:wrap}
+
+/* Lainnya: separated package grid, one panel at a time (no long scroll) */
+.lainnya-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.lainnya-item{min-height:72px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;text-align:left;background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
+.lainnya-item strong{font-size:15px}
+.lainnya-item small{color:var(--muted);font-size:12px;line-height:1.35}
+.lainnya-item:active{border-color:var(--accent)}
+.lainnya-back{align-self:flex-start}

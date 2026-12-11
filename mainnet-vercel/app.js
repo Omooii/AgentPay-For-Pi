@@ -60,12 +60,16 @@ function showTrading(mode) {
   });
   if (mode === "futures") drawChart(document.querySelector("#fut-chart"), candleCache.nvda);
 }
+// Lainnya packages are separated: menu grid first, one panel at a time,
+// so Terminal 3 / PrivCheck open directly without long scrolling.
+const LAINNYA_PACKAGES = ["earn", "deposit", "nft", "riwayat",
+  "terminal3", "privcheck", "kontak", "faq"];
 function showLainnya(mode) {
+  const open = LAINNYA_PACKAGES.includes(mode) ? mode : null;
+  document.querySelector("#lainnya-menu").hidden = open !== null;
+  document.querySelector("#lainnya-back").hidden = open === null;
   document.querySelectorAll("[data-lainnya-panel]").forEach((panel) => {
-    panel.hidden = panel.dataset.lainnyaPanel !== mode;
-  });
-  document.querySelectorAll("[data-lainnya-tab]").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.lainnyaTab === mode);
+    panel.hidden = panel.dataset.lainnyaPanel !== open;
   });
 }
 document.querySelectorAll("[data-tab]").forEach((btn) => {
@@ -74,15 +78,22 @@ document.querySelectorAll("[data-tab]").forEach((btn) => {
 document.querySelectorAll("[data-goto]").forEach((btn) => {
   btn.addEventListener("click", () => {
     if (btn.dataset.tradingMode) showTrading(btn.dataset.tradingMode);
-    if (btn.dataset.lainnyaMode) showLainnya(btn.dataset.lainnyaMode);
+    if (btn.dataset.goto === "lainnya") showLainnya(btn.dataset.lainnyaMode || null);
     showTab(btn.dataset.goto);
   });
 });
 document.querySelectorAll("[data-trading-tab]").forEach((btn) => {
   btn.addEventListener("click", () => showTrading(btn.dataset.tradingTab));
 });
-document.querySelectorAll("[data-lainnya-tab]").forEach((btn) => {
-  btn.addEventListener("click", () => showLainnya(btn.dataset.lainnyaTab));
+document.querySelectorAll("[data-lainnya-open]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    showLainnya(btn.dataset.lainnyaOpen);
+    window.scrollTo({ top: 0 });
+  });
+});
+document.querySelector("#lainnya-back").addEventListener("click", () => {
+  showLainnya(null);
+  window.scrollTo({ top: 0 });
 });
 const d1aiFab = document.querySelector("#d1ai-fab");
 const d1aiPanel = document.querySelector("#d1ai-panel");

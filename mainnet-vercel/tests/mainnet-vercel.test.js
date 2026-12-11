@@ -107,6 +107,24 @@ test("FAQ and 2026 copyright live in Lainnya, inside only, honest status", () =>
   assert.match(lainnya, /© 2026 AgentPay\. Hak cipta dilindungi\./);
 });
 
+test("Lainnya packages separated: grid menu, one panel at a time, Terminal 3 direct", () => {
+  const lainnya = inside.slice(inside.indexOf('data-panel="lainnya"'),
+    inside.indexOf('id="d1ai-fab"'));
+  assert.match(lainnya, /id="lainnya-menu"/);
+  assert.match(lainnya, /class="lainnya-grid"/);
+  assert.match(lainnya, /id="lainnya-back"[^>]*hidden/);
+  for (const pkg of ["earn", "deposit", "nft", "riwayat",
+    "terminal3", "privcheck", "kontak", "faq"]) {
+    assert.match(lainnya, new RegExp(`data-lainnya-open="${pkg}"`), `menu ${pkg}`);
+    assert.match(lainnya, new RegExp(`data-lainnya-panel="${pkg}" hidden`), `panel ${pkg} starts hidden`);
+  }
+  // No stacked always-visible Terminal 3 / PrivCheck / contact / FAQ sections.
+  assert.ok(!/data-lainnya-tab/.test(lainnya), "old subtab stack removed");
+  assert.match(appJs, /LAINNYA_PACKAGES/);
+  assert.match(appJs, /showLainnya\(btn\.dataset\.lainnyaOpen\)/);
+  assert.match(appJs, /showLainnya\(null\)/);
+});
+
 test("honest mainnet: no fake balances/positions/points, money actions disabled", () => {
   assert.match(html, /Mainnet Candidate/);
   assert.match(html, /Pembayaran belum aktif/);

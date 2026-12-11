@@ -221,130 +221,136 @@
       </section>
     </div>
 
-    <!-- LAINNYA -->
+    <!-- LAINNYA: paket terpisah, satu panel sekali buka -->
     <div class="tab-panel" data-panel="lainnya" hidden>
-      <section class="card"><span class="tag">Simulasi / Belum aktif</span>
+      <section class="card" id="lainnya-menu"><span class="tag">Simulasi / Belum aktif</span>
         <h2><svg class="icon icon-h" aria-hidden="true"><use href="#icon-more"></use></svg>Lainnya</h2>
-        <p class="warn">Earn dan Deposit ada di sini, terpisah dari Dompet.
-          Semua produk di bawah <strong>Simulasi / belum aktif</strong>.</p>
-        <nav class="subtabs" role="tablist" aria-label="Pilih Earn, Deposit, NFT, atau Riwayat">
-          <button type="button" class="subtab active" data-lainnya-tab="earn">Earn</button>
-          <button type="button" class="subtab" data-lainnya-tab="deposit">Deposit</button>
-          <button type="button" class="subtab" data-lainnya-tab="nft">NFT</button>
-          <button type="button" class="subtab" data-lainnya-tab="riwayat">Riwayat</button>
+        <p class="warn">Pilih paket di bawah — tiap paket terbuka terpisah,
+          tanpa scroll panjang. Semua produk uang di sini
+          <strong>Simulasi / belum aktif</strong>.</p>
+        <nav class="lainnya-grid" aria-label="Paket Lainnya">
+          <button type="button" class="lainnya-item" data-lainnya-open="earn"><strong>Earn</strong><small>Simulasi / belum aktif</small></button>
+          <button type="button" class="lainnya-item" data-lainnya-open="deposit"><strong>Deposit</strong><small>Simulasi / belum aktif</small></button>
+          <button type="button" class="lainnya-item" data-lainnya-open="nft"><strong>NFT</strong><small>Simulasi / belum aktif</small></button>
+          <button type="button" class="lainnya-item" data-lainnya-open="riwayat"><strong>Riwayat</strong><small>Belum ada transaksi</small></button>
+          <button type="button" class="lainnya-item" data-lainnya-open="terminal3"><strong>Privasi Terminal 3</strong><small>Identitas / DID backend</small></button>
+          <button type="button" class="lainnya-item" data-lainnya-open="privcheck"><strong>PrivCheck</strong><small>Cek dokumen privat</small></button>
+          <button type="button" class="lainnya-item" data-lainnya-open="kontak"><strong>Info &amp; kontak</strong><small>Email · X · Discord</small></button>
+          <button type="button" class="lainnya-item" data-lainnya-open="faq"><strong>FAQ</strong><small>Pertanyaan umum</small></button>
         </nav>
-        <section class="card" data-lainnya-panel="earn"><span class="tag">Simulasi / Belum aktif</span>
-          <h3>Earn</h3>
-          <p class="warn">Simulasi / belum aktif. Tidak ada stake, imbal hasil, reward,
-            atau poin asli yang dijanjikan.</p>
-          <button type="button" class="primary" disabled>Earn — belum aktif</button>
-        </section>
-        <section class="card" data-lainnya-panel="deposit" hidden><span class="tag">Simulasi / Belum aktif</span>
-          <h3>Deposit &amp; withdraw</h3>
-          <p class="warn">Simulasi / belum aktif. Jangan kirim dana asli ke
-            alamat mana pun dari kandidat ini.</p>
-          <button type="button" class="primary" disabled>Deposit — belum aktif</button>
-        </section>
-        <section class="card" data-lainnya-panel="nft" hidden><span class="tag">Simulasi / Belum aktif</span>
-          <h3>NFT</h3>
-          <p class="warn">Simulasi / belum aktif. Tidak ada NFT asli, koleksi,
-            atau mint yang ditampilkan.</p>
-          <button type="button" class="primary" disabled>NFT — belum aktif</button>
-        </section>
-        <section class="card" data-lainnya-panel="riwayat" hidden><span class="tag">Simulasi / Belum aktif</span>
-          <h3>Riwayat</h3>
-          <p class="warn">Belum ada riwayat transaksi Mainnet. Pembayaran belum aktif.</p>
-        </section>
       </section>
-      <section class="card" aria-label="Privasi Terminal 3"><span class="tag" id="t3-tag">Belum aktif</span>
-        <h2>Privasi Terminal 3</h2>
-        <p class="warn" id="t3-status" role="status" aria-live="polite">Memeriksa sesi privasi Terminal 3 di server…</p>
-        <p class="warn">Terminal 3 hanya untuk identitas/privasi (DID) di backend.
-          Ini <strong>bukan</strong> pembayaran: pembayaran Pi tetap
-          <strong>belum aktif</strong>, tidak ada saldo atau dana yang bergerak.</p>
-      </section>
-      <section class="card" aria-label="PrivCheck demo pendukung"><span class="tag">Demo pendukung · Pembayaran belum aktif</span>
-        <h2>PrivCheck — cek dokumen privat</h2>
-        <p class="warn">Demo pendukung di dalam AgentPay: teks disamarkan
-          (email, telepon, ID, secret) lalu dinilai di server AgentPay dan
-          diberi sidik jari SHA-256. Teks <strong>tidak disimpan</strong>,
-          <strong>tidak dikirim ke Terminal 3</strong>, dan penyamaran hanya
-          best-effort, bukan jaminan. Jangan tempel passphrase, private key,
-          seed phrase, atau dokumen asli yang sensitif — pakai contoh dummy.
-          Pembayaran Pi tetap <strong>belum aktif</strong>.</p>
-        <label>Jenis teks
-          <select id="privcheck-type">
-            <option value="document">Dokumen</option>
-            <option value="resume">Resume / CV</option>
-          </select>
-        </label>
-        <label>Teks contoh (maks 8.000 karakter)
-          <textarea id="privcheck-text" rows="7" maxlength="8000"
-            placeholder="Tempel teks contoh dummy di sini…"></textarea>
-        </label>
-        <div class="row">
-          <button type="button" class="secondary" id="privcheck-sample">Isi contoh dummy</button>
-          <button type="button" class="primary" id="privcheck-run">Cek dengan PrivCheck</button>
-        </div>
-        <p class="status" id="privcheck-status" role="status" aria-live="polite"></p>
-        <pre class="privcheck-result" id="privcheck-result" hidden></pre>
-      </section>
-      <section class="contact-panel" aria-labelledby="contact-title">
-        <h2 id="contact-title">Info &amp; kontak</h2>
-        <p class="warn">Hubungi untuk pertanyaan tentang aplikasi. Jangan pernah
-          mengirim passphrase, private key, atau seed phrase.</p>
-        <ul class="contact-list">
-          <li>
-            <span class="contact-label">Email</span>
-            <a href="mailto:yahikoshi9@gmail.com">yahikoshi9@gmail.com</a>
-          </li>
-          <li>
-            <span class="contact-label">X</span>
-            <a href="https://x.com/boone_tatang" target="_blank" rel="noopener noreferrer">@boone_tatang</a>
-          </li>
-          <li>
-            <span class="contact-label">Discord</span>
-            <span class="contact-value"><code id="discord-username">abitatang</code>
-              <button id="copy-discord" type="button" class="secondary small">Salin</button></span>
-          </li>
-        </ul>
-        <p id="contact-status" class="status" role="status" aria-live="polite"></p>
-      </section>
-      <section class="contact-panel faq-panel" aria-labelledby="faq-title">
-        <h2 id="faq-title">FAQ</h2>
-        <details>
-          <summary>Apakah pembayaran Pi sudah aktif?</summary>
-          <p>Belum. AgentPay saat ini kandidat Mainnet: login Pi dan cek
-            invoice tersedia, tetapi pembayaran Pi asli, saldo, Earn, Deposit,
-            dan NFT <strong>belum aktif</strong>. Jangan kirim dana asli ke
-            alamat mana pun dari aplikasi ini.</p>
-        </details>
-        <details>
-          <summary>Apa fungsi cek invoice di menu Pay?</summary>
-          <p>Cek invoice memeriksa merchant, nominal, batas belanja, masa
-            berlaku, dan pemakaian ulang (replay) sebelum pembayaran. Ini
-            pemeriksaan keamanan, bukan pembayaran.</p>
-        </details>
-        <details>
-          <summary>Apakah PrivCheck menyimpan teks saya?</summary>
-          <p>Tidak. Teks contoh disamarkan dan dinilai di server AgentPay,
-            tidak disimpan, dan tidak dikirim ke Terminal 3. Penyamaran hanya
-            best-effort — jangan tempel passphrase, private key, seed phrase,
-            atau dokumen asli yang sensitif.</p>
-        </details>
-        <details>
-          <summary>Apa itu Privasi Terminal 3?</summary>
-          <p>Lapisan identitas/privasi (DID) di backend AgentPay. Ini bukan
-            pembayaran dan tidak menggerakkan saldo atau dana.</p>
-        </details>
-        <details>
-          <summary>Bagaimana cara menghubungi pengembang?</summary>
-          <p>Pakai email, X, atau Discord di bagian Info &amp; kontak di atas.
-            Jangan pernah mengirim passphrase, private key, atau seed phrase
-            kepada siapa pun.</p>
-        </details>
-        <p class="copyright">© 2026 AgentPay. Hak cipta dilindungi.</p>
-      </section>
+      <button type="button" class="secondary small lainnya-back" id="lainnya-back" hidden>← Semua paket</button>
+      <section class="card" data-lainnya-panel="earn" hidden><span class="tag">Simulasi / Belum aktif</span>
+                <h3>Earn</h3>
+                <p class="warn">Simulasi / belum aktif. Tidak ada stake, imbal hasil, reward,
+                  atau poin asli yang dijanjikan.</p>
+                <button type="button" class="primary" disabled>Earn — belum aktif</button>
+              </section>
+      <section class="card" data-lainnya-panel="deposit" hidden><span class="tag">Simulasi / Belum aktif</span>
+                <h3>Deposit &amp; withdraw</h3>
+                <p class="warn">Simulasi / belum aktif. Jangan kirim dana asli ke
+                  alamat mana pun dari kandidat ini.</p>
+                <button type="button" class="primary" disabled>Deposit — belum aktif</button>
+              </section>
+      <section class="card" data-lainnya-panel="nft" hidden><span class="tag">Simulasi / Belum aktif</span>
+                <h3>NFT</h3>
+                <p class="warn">Simulasi / belum aktif. Tidak ada NFT asli, koleksi,
+                  atau mint yang ditampilkan.</p>
+                <button type="button" class="primary" disabled>NFT — belum aktif</button>
+              </section>
+      <section class="card" data-lainnya-panel="riwayat" hidden><span class="tag">Simulasi / Belum aktif</span>
+                <h3>Riwayat</h3>
+                <p class="warn">Belum ada riwayat transaksi Mainnet. Pembayaran belum aktif.</p>
+              </section>
+      <section data-lainnya-panel="terminal3" hidden class="card" aria-label="Privasi Terminal 3"><span class="tag" id="t3-tag">Belum aktif</span>
+              <h2>Privasi Terminal 3</h2>
+              <p class="warn" id="t3-status" role="status" aria-live="polite">Memeriksa sesi privasi Terminal 3 di server…</p>
+              <p class="warn">Terminal 3 hanya untuk identitas/privasi (DID) di backend.
+                Ini <strong>bukan</strong> pembayaran: pembayaran Pi tetap
+                <strong>belum aktif</strong>, tidak ada saldo atau dana yang bergerak.</p>
+            </section>
+      <section data-lainnya-panel="privcheck" hidden class="card" aria-label="PrivCheck demo pendukung"><span class="tag">Demo pendukung · Pembayaran belum aktif</span>
+              <h2>PrivCheck — cek dokumen privat</h2>
+              <p class="warn">Demo pendukung di dalam AgentPay: teks disamarkan
+                (email, telepon, ID, secret) lalu dinilai di server AgentPay dan
+                diberi sidik jari SHA-256. Teks <strong>tidak disimpan</strong>,
+                <strong>tidak dikirim ke Terminal 3</strong>, dan penyamaran hanya
+                best-effort, bukan jaminan. Jangan tempel passphrase, private key,
+                seed phrase, atau dokumen asli yang sensitif — pakai contoh dummy.
+                Pembayaran Pi tetap <strong>belum aktif</strong>.</p>
+              <label>Jenis teks
+                <select id="privcheck-type">
+                  <option value="document">Dokumen</option>
+                  <option value="resume">Resume / CV</option>
+                </select>
+              </label>
+              <label>Teks contoh (maks 8.000 karakter)
+                <textarea id="privcheck-text" rows="7" maxlength="8000"
+                  placeholder="Tempel teks contoh dummy di sini…"></textarea>
+              </label>
+              <div class="row">
+                <button type="button" class="secondary" id="privcheck-sample">Isi contoh dummy</button>
+                <button type="button" class="primary" id="privcheck-run">Cek dengan PrivCheck</button>
+              </div>
+              <p class="status" id="privcheck-status" role="status" aria-live="polite"></p>
+              <pre class="privcheck-result" id="privcheck-result" hidden></pre>
+            </section>
+      <section data-lainnya-panel="kontak" hidden class="contact-panel" aria-labelledby="contact-title">
+              <h2 id="contact-title">Info &amp; kontak</h2>
+              <p class="warn">Hubungi untuk pertanyaan tentang aplikasi. Jangan pernah
+                mengirim passphrase, private key, atau seed phrase.</p>
+              <ul class="contact-list">
+                <li>
+                  <span class="contact-label">Email</span>
+                  <a href="mailto:yahikoshi9@gmail.com">yahikoshi9@gmail.com</a>
+                </li>
+                <li>
+                  <span class="contact-label">X</span>
+                  <a href="https://x.com/boone_tatang" target="_blank" rel="noopener noreferrer">@boone_tatang</a>
+                </li>
+                <li>
+                  <span class="contact-label">Discord</span>
+                  <span class="contact-value"><code id="discord-username">abitatang</code>
+                    <button id="copy-discord" type="button" class="secondary small">Salin</button></span>
+                </li>
+              </ul>
+              <p id="contact-status" class="status" role="status" aria-live="polite"></p>
+            </section>
+      <section data-lainnya-panel="faq" hidden class="contact-panel faq-panel" aria-labelledby="faq-title">
+              <h2 id="faq-title">FAQ</h2>
+              <details>
+                <summary>Apakah pembayaran Pi sudah aktif?</summary>
+                <p>Belum. AgentPay saat ini kandidat Mainnet: login Pi dan cek
+                  invoice tersedia, tetapi pembayaran Pi asli, saldo, Earn, Deposit,
+                  dan NFT <strong>belum aktif</strong>. Jangan kirim dana asli ke
+                  alamat mana pun dari aplikasi ini.</p>
+              </details>
+              <details>
+                <summary>Apa fungsi cek invoice di menu Pay?</summary>
+                <p>Cek invoice memeriksa merchant, nominal, batas belanja, masa
+                  berlaku, dan pemakaian ulang (replay) sebelum pembayaran. Ini
+                  pemeriksaan keamanan, bukan pembayaran.</p>
+              </details>
+              <details>
+                <summary>Apakah PrivCheck menyimpan teks saya?</summary>
+                <p>Tidak. Teks contoh disamarkan dan dinilai di server AgentPay,
+                  tidak disimpan, dan tidak dikirim ke Terminal 3. Penyamaran hanya
+                  best-effort — jangan tempel passphrase, private key, seed phrase,
+                  atau dokumen asli yang sensitif.</p>
+              </details>
+              <details>
+                <summary>Apa itu Privasi Terminal 3?</summary>
+                <p>Lapisan identitas/privasi (DID) di backend AgentPay. Ini bukan
+                  pembayaran dan tidak menggerakkan saldo atau dana.</p>
+              </details>
+              <details>
+                <summary>Bagaimana cara menghubungi pengembang?</summary>
+                <p>Pakai email, X, atau Discord di paket Info &amp; kontak.
+                  Jangan pernah mengirim passphrase, private key, atau seed phrase
+                  kepada siapa pun.</p>
+              </details>
+              <p class="copyright">© 2026 AgentPay. Hak cipta dilindungi.</p>
+            </section>
     </div>
 
     <button type="button" id="d1ai-fab" class="d1ai-fab" aria-label="Buka pembantu D1 AI" aria-expanded="false" aria-controls="d1ai-panel"><span>D1</span><span>AI</span></button>
