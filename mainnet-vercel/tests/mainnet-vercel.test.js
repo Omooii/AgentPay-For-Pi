@@ -641,5 +641,10 @@ test("language ID/EN toggle + compact notification bell", () => {
   assert.match(appJs, /agentpay-lang/);
   assert.match(appJs, /Payments not active yet/);
   assert.match(appJs, /Hello! I am D1 AI/);
-  assert.match(css, /\.notif-bell\{[^}]*width:32px;height:32px;font-size:14px/);
+  assert.match(css, /\.notif-bell\{[^}]*width:32px;height:32px;min-height:32px;font-size:14px/);
+  // Regression: generic button{width:100%} must not stretch the EN toggle.
+  assert.match(css, /\.lang-toggle\{[^}]*width:44px;min-width:44px;max-width:44px;[^}]*flex:0 0 44px/);
+  assert.match(css, /html,body\{[^}]*overflow-x:hidden/);
+  assert.match(css, /\.topbar\{[^}]*width:100%;min-width:0/);
+  assert.match(css, /\.search-box\{[^}]*flex:1 1 auto;min-width:0/);
 });
