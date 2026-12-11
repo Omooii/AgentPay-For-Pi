@@ -84,6 +84,19 @@ document.querySelectorAll("[data-trading-tab]").forEach((btn) => {
 document.querySelectorAll("[data-lainnya-tab]").forEach((btn) => {
   btn.addEventListener("click", () => showLainnya(btn.dataset.lainnyaTab));
 });
+const d1aiFab = document.querySelector("#d1ai-fab");
+const d1aiPanel = document.querySelector("#d1ai-panel");
+function setD1ai(open) {
+  if (!d1aiFab || !d1aiPanel) return;
+  d1aiPanel.hidden = !open;
+  d1aiFab.setAttribute("aria-expanded", String(open));
+}
+if (d1aiFab) d1aiFab.addEventListener("click", () => setD1ai(d1aiPanel.hidden));
+const d1aiClose = document.querySelector("#d1ai-close");
+if (d1aiClose) d1aiClose.addEventListener("click", () => setD1ai(false));
+if (d1aiPanel) d1aiPanel.querySelectorAll("[data-goto]").forEach((btn) =>
+  btn.addEventListener("click", () => setD1ai(false)));
+
 document.querySelectorAll("[data-cat]").forEach((btn) => {
   btn.addEventListener("click", () => {
     document.querySelectorAll("[data-cat]").forEach((b) => b.classList.toggle("active", b === btn));

@@ -67,6 +67,9 @@ test("inside UI matches approved Testnet structure", () => {
   assert.match(inside, /id="news-list"/);
   assert.match(inside, /Berita saham/);
   assert.match(appJs, /loadNews/);
+  assert.match(inside, /id="d1ai-fab"/);
+  assert.match(inside, /D1 AI — Pembantu/);
+  assert.match(inside, /bukan AI live/);
 });
 
 test("every feature/balance/money card carries its own Belum aktif label", () => {

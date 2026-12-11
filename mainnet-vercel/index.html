@@ -347,6 +347,31 @@
       </section>
     </div>
 
+    <button type="button" id="d1ai-fab" class="d1ai-fab" aria-label="Buka pembantu D1 AI" aria-expanded="false" aria-controls="d1ai-panel"><span>D1</span><span>AI</span></button>
+    <section id="d1ai-panel" class="d1ai-panel" hidden aria-label="Pembantu D1 AI">
+      <div class="live-head"><h3>D1 AI — Pembantu</h3>
+        <button type="button" id="d1ai-close" class="secondary small">Tutup</button></div>
+      <p class="warn">Panduan cepat di dalam aplikasi. Ini bukan AI live yang
+        menjawab bebas — isinya penjelasan fitur AgentPay.</p>
+      <ul class="d1ai-list">
+        <li><strong>Cek invoice (Pay):</strong> periksa merchant, nominal, batas
+          belanja, masa berlaku, dan replay sebelum pembayaran. Pembayaran
+          Pi masih belum aktif.</li>
+        <li><strong>Saham AS (Pasar):</strong> NVDA, AAPL, MSFT, AMZN, GOOGL,
+          META, TSLA — saham asli, harga sesuai quote Nasdaq. Trading
+          Simulasi / belum aktif, tidak ada kepemilikan atau order asli.</li>
+        <li><strong>Berita (Beranda):</strong> berita saham dari CNBC Markets
+          dan BTC dari Cointelegraph, ketuk judul untuk membaca aslinya.</li>
+        <li><strong>Dompet:</strong> Pi, USDC, USDT. Saldo tidak ditampilkan,
+          belum aktif.</li>
+      </ul>
+      <div class="d1ai-actions">
+        <button type="button" class="secondary small" data-goto="pay">Ke Pay</button>
+        <button type="button" class="secondary small" data-goto="pasar">Ke Pasar</button>
+        <button type="button" class="secondary small" data-goto="beranda">Ke Beranda</button>
+      </div>
+    </section>
+
     <nav class="bottom-nav" aria-label="Navigasi bawah">
       <button type="button" data-tab="beranda" class="active"><svg class="icon" aria-hidden="true"><use href="#icon-home"></use></svg>Beranda</button>
       <button type="button" data-tab="pasar"><svg class="icon" aria-hidden="true"><use href="#icon-chart"></use></svg>Pasar</button>

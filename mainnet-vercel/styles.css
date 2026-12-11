@@ -99,3 +99,10 @@ textarea{resize:vertical;line-height:1.5}
 .news-item strong{font-size:14px;line-height:1.35}
 .news-item small{color:var(--muted)}
 .news-cat{justify-self:start;font-size:11px;font-weight:800;letter-spacing:.04em;color:var(--accent)}
+
+/* D1 AI helper: small round button above bottom nav, never covering it */
+.d1ai-fab{position:fixed;right:max(14px,calc(50% - 226px));bottom:calc(88px + env(safe-area-inset-bottom));z-index:11;width:52px;height:52px;border-radius:50%;border:2px solid var(--accent);background:var(--card);color:var(--accent);font-weight:800;font-size:13px;line-height:1.05;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(0,0,0,.45);cursor:pointer}
+.d1ai-panel{position:fixed;right:max(14px,calc(50% - 226px));bottom:calc(150px + env(safe-area-inset-bottom));z-index:11;width:min(320px,calc(100vw - 28px));max-height:55dvh;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;box-shadow:0 10px 28px rgba(0,0,0,.5)}
+.d1ai-panel h3{margin:0}
+.d1ai-list{margin:8px 0;padding-left:18px;display:grid;gap:8px;font-size:14px;line-height:1.4}
+.d1ai-actions{display:flex;gap:8px;flex-wrap:wrap}
