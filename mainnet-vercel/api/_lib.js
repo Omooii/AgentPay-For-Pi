@@ -567,3 +567,135 @@ export async function getNews() {
   newsCache = { at: Date.now(), payload };
   return payload;
 }
+
+// ---------- Testnet / futures / Polymarket (real public data, read-only) ----------
+// Pi Testnet Horizon (api.testnet.minepi.com) is a public read API: given a
+// PUBLIC testnet address (G..., never a seed/passphrase) it returns that
+// account's TESTNET balance + transaction history. Test Pi has no cash
+// value; nothing here creates a payment or touches Mainnet.
+// Futures data: OKX public SWAP API (funding, mark/index via premium,
+// open interest, 24h volume) — Binance fapi is geo-blocked from many
+// regions, OKX public endpoints answered live when checked 23 Dec 2026.
+// Polymarket: Gamma public API (active markets, Yes/No prices = implied
+// probability, volume/liquidity). Read-only reference; no trading here.
+const FUTURES_SYMBOLS = { btc:"BTC", eth:"ETH", sol:"SOL", xrp:"XRP", doge:"DOGE", bnb:"BNB" };
+let polymarketCache = null; const futuresCache = new Map(); let piLedgerCache = null;
+
+export function isPiTestnetAccount(v){ return typeof v==="string" && /^G[A-Z2-7]{55}$/.test(v.trim()); }
+export function parsePiTestnetTx(r){
+  if(!r || typeof r.hash!=="string") return null;
+  return { hash:r.hash, ledger:Number(r.ledger)||null,
+    created_at:r.created_at||null, successful:r.successful===true,
+    fee_charged:r.fee_charged??null, operation_count:Number(r.operation_count)||null,
+    memo_type:r.memo_type||null };
+}
+export async function getPiTestnet(accountRaw){
+  const account = typeof accountRaw==="string" ? accountRaw.trim() : "";
+  const base = { ok:true, network:"pi-testnet", source:"api.testnet.minepi.com",
+    payments_enabled:false, updated_at:new Date().toISOString() };
+  if(account && !isPiTestnetAccount(account))
+    return { ...base, ok:false, error:"invalid_account",
+      note:"Alamat publik Pi Testnet harus diawali G dan 56 karakter. Jangan masukkan seed/passphrase." };
+  try{
+    if(!account){
+      if(piLedgerCache && Date.now()-piLedgerCache.at<30000) return piLedgerCache.payload;
+      const res = await fetch("https://api.testnet.minepi.com/ledgers?limit=1&order=desc",
+        { headers:{Accept:"application/json"}, signal:AbortSignal.timeout(8000) });
+      if(!res.ok) throw new Error("horizon");
+      const rec = (await res.json())?._embedded?.records?.[0];
+      const payload = { ...base, account:null, balances:[], transactions:[],
+        latest_ledger: rec ? { sequence:Number(rec.sequence)||null, closed_at:rec.closed_at||null,
+          transaction_count:Number(rec.successful_transaction_count)||0 } : null,
+        note:"Masukkan alamat publik Pi Testnet (G...) untuk riwayat transaksi testnet. Test Pi tidak bernilai uang." };
+      piLedgerCache = { at:Date.now(), payload }; return payload;
+    }
+    const [accRes, txRes] = await Promise.all([
+      fetch(`https://api.testnet.minepi.com/accounts/${account}`,
+        { headers:{Accept:"application/json"}, signal:AbortSignal.timeout(8000) }),
+      fetch(`https://api.testnet.minepi.com/accounts/${account}/transactions?limit=10&order=desc`,
+        { headers:{Accept:"application/json"}, signal:AbortSignal.timeout(8000) }),
+    ]);
+    if(accRes.status===404) return { ...base, account, found:false, balances:[], transactions:[],
+      note:"Akun tidak ditemukan di Pi Testnet (belum terdanai testnet). Bukan saldo Mainnet." };
+    if(!accRes.ok || !txRes.ok) throw new Error("horizon");
+    const acc = await accRes.json(); const tx = await txRes.json();
+    const balances = (Array.isArray(acc.balances)?acc.balances:[]).map(b=>({
+      asset: b.asset_type==="native" ? "Test Pi" : (b.asset_code||b.asset_type||"?"),
+      balance: String(b.balance??"0") }));
+    const transactions = (tx?._embedded?.records||[]).map(parsePiTestnetTx).filter(Boolean);
+    return { ...base, account, found:true, balances, transactions,
+      note:"Saldo & riwayat Pi TESTNET saja — Test Pi tidak bernilai uang, bukan saldo Mainnet." };
+  }catch{
+    return { ...base, ok:false, stale:true, account:account||null, balances:[], transactions:[],
+      note:"Pi Testnet API tidak dapat dihubungi saat ini. Tidak ada data yang dikarang." };
+  }
+}
+
+export function parseOkxFutures(symbol, ticker, funding, oi){
+  const t=ticker?.data?.[0], f=funding?.data?.[0], o=oi?.data?.[0];
+  if(!t) return null;
+  const num=(v)=>{ const n=Number(v); return Number.isFinite(n)?n:null; };
+  return { symbol, instId:`${symbol}-USDT-SWAP`, source:"okx",
+    last:num(t.last), bid:num(t.bidPx), ask:num(t.askPx),
+    high24h:num(t.high24h), low24h:num(t.low24h),
+    change24h: num(t.open24h)>0 && num(t.last) ? (num(t.last)/num(t.open24h)-1)*100 : null,
+    volume24hUsd: num(t.volCcy24h) && num(t.last) ? num(t.volCcy24h)*num(t.last) : null,
+    fundingRate: f?num(f.fundingRate):null,
+    nextFundingTime: f&&num(f.nextFundingTime)?new Date(num(f.nextFundingTime)).toISOString():null,
+    premium: f?num(f.premium):null,
+    openInterestUsd: o?num(o.oiUsd):null, openInterestCoin: o?num(o.oiCcy):null };
+}
+export async function getFutures(symbolRaw){
+  const key=String(symbolRaw||"btc").toLowerCase(); const symbol=FUTURES_SYMBOLS[key];
+  if(!symbol) return { ok:true, source:"okx", stale:true, futures:null,
+    note:"Futures data nyata hanya untuk crypto (BTC/ETH/SOL/XRP/DOGE/BNB). Saham: referensi Nasdaq saja." };
+  const cached=futuresCache.get(key);
+  if(cached && Date.now()-cached.at<30000) return cached.payload;
+  try{
+    const inst=`${symbol}-USDT-SWAP`;
+    const get=async(u)=>{ const r=await fetch(u,{headers:{Accept:"application/json","User-Agent":"AgentPayWallet/0.3"},signal:AbortSignal.timeout(8000)}); if(!r.ok) throw new Error("okx"); return r.json(); };
+    const [ticker,funding,oi]=await Promise.all([
+      get(`https://www.okx.com/api/v5/market/ticker?instId=${inst}`),
+      get(`https://www.okx.com/api/v5/public/funding-rate?instId=${inst}`).catch(()=>null),
+      get(`https://www.okx.com/api/v5/public/open-interest?instId=${inst}`).catch(()=>null)]);
+    const futures=parseOkxFutures(symbol,ticker,funding,oi);
+    if(!futures) throw new Error("okx bad");
+    const payload={ ok:true, source:"okx", stale:false, updated_at:new Date().toISOString(), futures,
+      note:"Data futures nyata OKX (referensi). Trading di AgentPay tetap Simulasi / belum aktif." };
+    futuresCache.set(key,{at:Date.now(),payload}); return payload;
+  }catch{
+    if(cached) return { ...cached.payload, stale:true };
+    return { ok:true, source:"okx", stale:true, futures:null,
+      note:"Data futures OKX tidak dapat dimuat saat ini. Tidak dikarang." };
+  }
+}
+
+export function parsePolymarket(rows){
+  const parseArr=(v)=>{ try{ const a=typeof v==="string"?JSON.parse(v):v; return Array.isArray(a)?a:[]; }catch{ return []; } };
+  return (Array.isArray(rows)?rows:[]).map(m=>{
+    const outcomes=parseArr(m.outcomes), prices=parseArr(m.outcomePrices).map(Number);
+    if(!m.question || !outcomes.length) return null;
+    return { id:String(m.id||""), question:String(m.question).slice(0,200),
+      slug:m.slug||null, endDate:m.endDate||null,
+      outcomes:outcomes.map((o,i)=>({ name:String(o), price:Number.isFinite(prices[i])?prices[i]:null })),
+      volume24hr:Number(m.volume24hr)||null, liquidity:Number(m.liquidity)||null };
+  }).filter(Boolean);
+}
+export async function getPolymarket(){
+  if(polymarketCache && Date.now()-polymarketCache.at<120000) return polymarketCache.payload;
+  try{
+    const res=await fetch("https://gamma-api.polymarket.com/markets?limit=8&active=true&closed=false&order=volume24hr&ascending=false",
+      { headers:{Accept:"application/json","User-Agent":"AgentPayWallet/0.3"}, signal:AbortSignal.timeout(8000) });
+    if(!res.ok) throw new Error("gamma");
+    const markets=parsePolymarket(await res.json());
+    if(!markets.length) throw new Error("gamma empty");
+    const payload={ ok:true, source:"polymarket-gamma", stale:false,
+      updated_at:new Date().toISOString(), markets,
+      note:"Harga Polymarket = probabilitas tersirat pasar prediksi (referensi). Bukan saran, tidak ada trading di sini." };
+    polymarketCache={at:Date.now(),payload}; return payload;
+  }catch{
+    if(polymarketCache) return { ...polymarketCache.payload, stale:true };
+    return { ok:true, source:"polymarket-gamma", stale:true, markets:[],
+      note:"Polymarket tidak dapat dimuat saat ini. Tidak dikarang." };
+  }
+}

@@ -291,6 +291,12 @@ function d1aiReply(raw) {
   const text = String(raw || "").trim();
   const t = text.toLowerCase();
   const coins = d1aiFindCoins(text);
+  // General-assistant topics (jualan, hitung, caption, scam link, kredit…)
+  // win over the trading/market intents below.
+  if (window.D1AI && /caption|ide (bisnis|usaha)|usaha apa|bisnis apa|jualan apa|rencana bisnis|business plan|proposal usaha|strategi jualan|laporan penjualan|rekap penjualan|surat lamaran|resep|masak|belajar|pelajaran|motivasi|semangat|menyerah|hitung|https?:\/\/|www\.|kredit|premium|langganan|harga jual|untung berapa|tanya apa|bisa apa aja|airdrop|potensial|potential|tugas harian|quest|garapan|testnet|faucet|puisi|pantun|coding|resep|terjemah|kenapa|mengapa|bagaimana|siapa|kapan|cuaca|sakit|obat/.test(t)) {
+    const brain = window.D1AI.brainReply(text);
+    if (brain) return brain;
+  }
   if (/^(halo|hai|hei|hello|hi|assalamualaikum|pagi|siang|sore|malam)\b/.test(t) && !coins.length) {
     return "Halo! Saya D1 AI 🤖 Tanya saja, misalnya: \"harga BTC berapa\", " +
       "\"saham NVDA\", \"berita terbaru\", atau \"cara cek invoice\". " +
@@ -305,6 +311,15 @@ function d1aiReply(raw) {
   }
   if (/long|short|take profit|\btp\b|stop loss|\bsl\b|leverage|likuidasi|liquid|margin|futures|perpetual|modal/.test(t)) {
     return d1aiTradingReply(t, coins);
+  }
+  if (/tren|trending|topik.*(ramai|naik|hangat)|bakal ramai|prediksi topik/.test(t) && window.D1AI) {
+    const items = COINS.filter((c) => prices[c.key]).map((c) => ({
+      sym: c.sym, name: c.name, change24h: prices[c.key].change24h,
+      newsMentions: newsItems.filter((n) =>
+        (n.title || "").toLowerCase().includes(c.sym.toLowerCase()) ||
+        (n.title || "").toLowerCase().includes(c.name.toLowerCase())).length
+    }));
+    return window.D1AI.trendReply(items);
   }
   if (/(naik|turun|bullish|bearish).*(besok|nanti|sekarang|bakal|akan|bisa)|bakal (naik|turun)|prediksi|ramalan|target harga/.test(t)) {
     const coin = coins[0];
@@ -414,27 +429,145 @@ function d1aiReply(raw) {
       "Discord). Ingat: jangan pernah kirim passphrase, private key, " +
       "atau seed phrase ke siapa pun.";
   }
+  if (window.D1AI) {
+    const brain = window.D1AI.brainReply(text);
+    if (brain) return brain;
+  }
   return "Biar saya jawab tepat, maksudmu yang mana? Contoh: \"harga BTC berapa\" " +
     "(harga crypto), \"saham NVDA\" (saham asli), \"long TP 50rb modal 100rb " +
     "leverage 5x\" (hitung risiko trading), \"berita terbaru\", \"tips keamanan\", " +
     "atau \"cara cek invoice\". Ketik salah satunya, atau sebut nama asetnya ya.";
 }
+// ---------- D1 AI credits / premium (local state, honest simulation) ----------
+// Credits live on this device only until Pi payments + server accounts are
+// active. Buy/Premium grants below are labelled simulation preview: no Pi
+// moves. The same grant hooks will run after a verified Pi U2A payment.
+const D1AI_STORE_KEY = "agentpay-d1ai-v1";
+let d1aiState = window.D1AI ? window.D1AI.createState() : null;
+try {
+  const saved = JSON.parse(localStorage.getItem(D1AI_STORE_KEY) || "null");
+  if (saved && window.D1AI) d1aiState = window.D1AI.normalizeState(saved);
+} catch { /* private mode: keep in-memory state */ }
+function d1aiSave() {
+  try { localStorage.setItem(D1AI_STORE_KEY, JSON.stringify(d1aiState)); } catch {}
+}
+function d1aiRenderCredits(statusText) {
+  if (!d1aiState || !window.D1AI) return;
+  const bal = document.querySelector("#d1ai-credit-balance");
+  if (bal) bal.textContent = d1aiState.credits.toLocaleString("id-ID");
+  const premium = window.D1AI.isPremium(d1aiState);
+  const badge = document.querySelector("#d1ai-premium-badge");
+  if (badge) {
+    badge.hidden = !premium;
+    if (premium) badge.textContent = "⭐ Premium s.d. " +
+      new Date(d1aiState.premiumUntil).toLocaleDateString("id-ID",
+        { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" });
+  }
+  const claim = document.querySelector("#d1ai-claim");
+  if (claim) {
+    const can = window.D1AI.canClaim(d1aiState);
+    claim.disabled = !can;
+    claim.textContent = can ? "Klaim gratis +20" : "Sudah diklaim hari ini";
+  }
+  const hist = document.querySelector("#d1ai-history");
+  if (hist) hist.replaceChildren(...[...d1aiState.history].reverse().slice(0, 10)
+    .map((h) => {
+      const li = document.createElement("li");
+      li.textContent = new Date(h.at).toLocaleDateString("id-ID",
+        { day: "numeric", month: "short", timeZone: "Asia/Jakarta" }) +
+        " — " + h.note + (h.credits ? " (+" + h.credits + ")" : "");
+      return li;
+    }));
+  if (statusText !== undefined) {
+    const st = document.querySelector("#d1ai-credit-status");
+    if (st) st.textContent = statusText;
+  }
+}
+const d1aiClaimBtn = document.querySelector("#d1ai-claim");
+if (d1aiClaimBtn) d1aiClaimBtn.addEventListener("click", () => {
+  const r = window.D1AI.claimFree(d1aiState);
+  d1aiSave();
+  d1aiRenderCredits(r.ok
+    ? "✅ +" + r.granted + " kredit gratis masuk. Saldo " + r.credits + " kredit."
+    : r.reason);
+  if (r.ok) d1aiAddMsg("Kredit gratis +" + r.granted + " masuk 🪙 Saldo sekarang " +
+    r.credits + " kredit. Silakan tanya apa saja!", "bot");
+});
+document.querySelectorAll("[data-d1ai-pack]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const pack = window.D1AI.PACKS.find((p) => p.id === btn.dataset.d1aiPack);
+    if (!pack) return;
+    if (!window.confirm("Simulasi pratinjau: beli " + pack.label + " seharga " +
+        pack.pricePi + " Pi?\n\nPembayaran Pi belum aktif, jadi tidak ada Pi " +
+        "yang berpindah. Kredit simulasi akan masuk untuk mencoba fitur.")) return;
+    const r = window.D1AI.grantPack(d1aiState, pack.id, { simulated: true });
+    d1aiSave();
+    d1aiRenderCredits(r.ok
+      ? "🧪 Simulasi: +" + pack.credits + " kredit masuk (Pi belum berpindah). Saldo " + r.credits + "."
+      : r.reason);
+  });
+});
+const d1aiPremiumBtn = document.querySelector("#d1ai-premium-buy");
+if (d1aiPremiumBtn) d1aiPremiumBtn.addEventListener("click", () => {
+  if (!window.confirm("Simulasi pratinjau: Premium 30 hari seharga 25 Pi?\n\n" +
+      "Pembayaran Pi belum aktif, jadi tidak ada Pi yang berpindah. Premium " +
+      "simulasi aktif 30 hari: chat tanpa batas + jawaban mendalam.")) return;
+  const r = window.D1AI.grantPremium(d1aiState, { simulated: true });
+  d1aiSave();
+  d1aiRenderCredits("🧪 Simulasi: Premium aktif s.d. " +
+    new Date(r.premiumUntil).toLocaleDateString("id-ID",
+      { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Jakarta" }) +
+    " (Pi belum berpindah). Chat tanpa batas!");
+  d1aiAddMsg("⭐ Premium (simulasi) aktif! Chat tanpa batas + jawaban mendalam. Tanya apa saja.", "bot");
+});
+const d1aiOpenHome = document.querySelector("#d1ai-open-home");
+if (d1aiOpenHome) d1aiOpenHome.addEventListener("click", () => {
+  setD1ai(true);
+  d1aiRenderCredits();
+});
+d1aiRenderCredits();
+
 function d1aiAsk(text) {
   const clean = String(text || "").trim().slice(0, 300);
   if (!clean) return;
   d1aiAddMsg(clean, "user");
-  const typing = d1aiAddMsg("D1 AI mengetik…", "bot typing");
-  setTimeout(() => {
-    if (typing) typing.remove();
-    d1aiAddMsg(d1aiReply(clean), "bot");
-  }, 450);
+  if (d1aiState && window.D1AI) {
+    const spend = window.D1AI.spendForChat(d1aiState, clean);
+    if (!spend.ok) {
+      d1aiSave(); d1aiRenderCredits(spend.reason);
+      d1aiAddMsg("🪙 " + spend.reason, "bot");
+      return;
+    }
+    d1aiSave();
+    d1aiRenderCredits(spend.premium
+      ? "⭐ Premium: pertanyaan ini tanpa potong kredit."
+      : "Terpakai " + spend.cost + " kredit. Sisa " + d1aiState.credits + " kredit.");
+  }
+  // Think/search first, then answer one by one (airdrop list = one
+  // bubble per project). Credit was already deducted once above.
+  const steps = (window.D1AI && window.D1AI.isAirdropPotentialQuery(clean.toLowerCase()))
+    ? window.D1AI.airdropHotSteps()
+    : ["🤔 Berpikir… 🔎 memeriksa data aplikasi…", d1aiReply(clean)];
+  let i = 0;
+  const nextStep = () => {
+    if (i >= steps.length) return;
+    const typing = d1aiAddMsg("D1 AI mengetik…", "bot typing");
+    setTimeout(() => {
+      if (typing) typing.remove();
+      d1aiAddMsg(steps[i], "bot");
+      i += 1;
+      if (i < steps.length) setTimeout(nextStep, 550);
+    }, i === 0 ? 500 : 650);
+  };
+  nextStep();
 }
 if (d1aiFab) d1aiFab.addEventListener("click", () => {
   if (!d1aiPanel.hidden && !d1aiGreeted) {
     d1aiGreeted = true;
-    d1aiAddMsg(appLang === "en" ? "Hello! I am D1 AI 🤖 AgentPay guide assistant. Ask about prices, news, invoice checks, or risk. Pi payments are not active yet." : "Halo! Saya D1 AI 🤖 Asisten panduan AgentPay. Tanya harga " +
-      "saham/crypto, berita terbaru, atau cara cek invoice — saya jawab " +
-      "pakai data nyata aplikasi ini.", "bot");
+    d1aiRenderCredits();
+    d1aiAddMsg(appLang === "en" ? "Hello! I am D1 AI 🤖 Ask me anything: prices, selling captions, profit math, business ideas, scam-link checks. Claim free credits daily above. Pi payments are not active yet." : "Halo! Saya D1 AI 🤖 Bisa tanya apa saja: harga nyata, " +
+      "caption jualan, hitung untung, ide usaha, cek link penipuan, belajar, " +
+      "resep. Klaim kredit gratis +20 tiap hari di panel atas ya.", "bot");
   }
 });
 const d1aiForm = document.querySelector("#d1ai-form");
@@ -575,7 +708,9 @@ async function renderChart(canvasId) {
         (src ? " · " + src : "") +
         (data.fallback ? " · timeframe ini belum tersedia untuk aset ini, ditampilkan " +
           String(data.actualTimeframe || "intraday").toUpperCase() + " nyata" : "") +
-        (data.stale ? " · data terakhir (stale)" : "");
+        (data.stale ? " · data terakhir (stale)" : "") +
+        (data.candles.length ? (() => { const c = data.candles[data.candles.length-1];
+          return " · O " + fmtInd(c.o) + " H " + fmtInd(c.h) + " L " + fmtInd(c.l) + " C " + fmtInd(c.c); })() : "");
   }
 }
 
@@ -629,6 +764,11 @@ function renderCoins() {
       "dan bukan saham tokenisasi. Trading saham <strong>Simulasi / belum aktif</strong> — " +
       "tidak ada kepemilikan, custody, atau order asli.";
     catNote.hidden = true;
+  } else if (pasarCat === "polymarket") {
+    list = [];
+    title.textContent = "Polymarket — Pasar Prediksi";
+    listNote.innerHTML = "Data nyata Polymarket (probabilitas tersirat). <strong>Referensi saja</strong> — tidak ada trading di AgentPay.";
+    catNote.hidden = true;
   } else if (pasarCat === "lintas") {
     list = [];
     title.textContent = "Lintas Swap Crypto";
@@ -645,6 +785,9 @@ function renderCoins() {
   }
   document.querySelector("#lintas-swap").hidden = !(pasarCat === "lintas" && !q);
   if (pasarCat === "lintas") updateLintas();
+  const polyPanel = document.querySelector("#polymarket-panel");
+  if (polyPanel) polyPanel.hidden = !(pasarCat === "polymarket" && !q);
+  if (pasarCat === "polymarket" && !q) loadPolymarket();
   document.querySelector("#asset-list").innerHTML =
     list.map((c) => coinRow(c, false)).join("") ||
     (q ? '<p class="warn">Tidak ada saham/crypto yang cocok.</p>' : "");
@@ -1233,12 +1376,12 @@ async function loadMarket() {
     const nvdaQuote = prices.nvda;
     const asOf = nvdaQuote && nvdaQuote.asOf ? " Quote Nasdaq terakhir: " + nvdaQuote.asOf +
       (nvdaQuote.realtime ? " (real-time)." : " (bursa tutup = harga penutupan terakhir).") : "";
-    updateFutures(); updateLintas();
+    updateFutures(); updateLintas(); updateSwap(); loadFuturesData();
     priceStatus.textContent = (data.stale
       ? "Sebagian harga referensi tidak tersedia saat ini."
       : "Harga saham sesuai quote Nasdaq; crypto dari Coinbase/CoinGecko. Hanya referensi, trading belum aktif.") + asOf;
   } catch {
-    updateFutures(); updateLintas();
+    updateFutures(); updateLintas(); updateSwap(); loadFuturesData();
     priceStatus.textContent = "Harga referensi tidak dapat dimuat saat ini.";
   }
   renderCoins();
@@ -1532,6 +1675,143 @@ document.querySelector("#exception-save").addEventListener("click",()=>{
  document.querySelector("#exception-queue").append(li);
 });
 
+
+// ---------- Agentic Wallet prototype (simulation, non-custodial) ----------
+// Agent proposes, user rules + approves. No keys, no WD, no payment created.
+const AGW_KEY = "agentpay-agentic-v1";
+let agwState = window.AgenticWallet ? window.AgenticWallet.createState() : null;
+try {
+  const savedAgw = JSON.parse(localStorage.getItem(AGW_KEY) || "null");
+  if (savedAgw && window.AgenticWallet) agwState = window.AgenticWallet.normalizeState(savedAgw);
+} catch {}
+function agwSave() { try { localStorage.setItem(AGW_KEY, JSON.stringify(agwState)); } catch {} }
+function agwRender(statusText) {
+  if (!agwState) return;
+  const p = agwState.policy;
+  const set = (id, v) => { const el = document.querySelector(id); if (el) el.value = v; };
+  const en = document.querySelector("#agw-enabled"); if (en) en.checked = p.enabled;
+  set("#agw-per-tx", p.perTxLimitPi); set("#agw-daily", p.dailyLimitPi); set("#agw-daily-usd", p.dailyLimitUsd);
+  set("#agw-approval", p.approvalAbovePi); set("#agw-allowlist", p.allowlist.join(", "));
+  const st = document.querySelector("#agw-status");
+  if (st) st.textContent = statusText || (p.emergencyStop
+    ? "⛔ Emergency stop aktif. Agent mati."
+    : p.enabled
+      ? "Aktif (simulasi): batas harian $" + p.dailyLimitUsd + " (bawaan $10/hari), terpakai $" +
+        (agwState.spentTodayUsd || 0).toFixed(2) + " / " + agwState.spentTodayPi +
+        " Pi hari ini. WD diblokir."
+      : "Agentic Wallet mati secara bawaan.");
+  const list = document.querySelector("#agw-intents");
+  if (list) {
+    list.replaceChildren(...agwState.intents.slice().reverse().map((i) => {
+      const li = document.createElement("li");
+      li.textContent = i.merchant + " · " + i.amountPi + " Pi" +
+        (Number.isFinite(i.amountUsd) ? " (≈$" + i.amountUsd.toFixed(2) + ")" : "") +
+        " · " + i.status +
+        " — " + (i.reasons || []).join("; ");
+      if (i.status === "needs_approval" || i.status === "auto_eligible") {
+        const ok = document.createElement("button");
+        ok.type = "button"; ok.className = "primary small"; ok.textContent = "Setujui (simulasi)";
+        ok.addEventListener("click", () => {
+          const r = window.AgenticWallet.decideIntent(agwState, i.id, true);
+          agwSave(); agwRender(r.ok ? "Disetujui sebagai simulasi — Pi belum berpindah." : r.reason);
+        });
+        const no = document.createElement("button");
+        no.type = "button"; no.className = "secondary small"; no.textContent = "Tolak";
+        no.addEventListener("click", () => {
+          window.AgenticWallet.decideIntent(agwState, i.id, false);
+          agwSave(); agwRender("Usulan agent ditolak.");
+        });
+        li.append(" ", ok, " ", no);
+      }
+      return li;
+    }));
+  }
+  const audit = document.querySelector("#agw-audit");
+  if (audit) audit.replaceChildren(...agwState.audit.slice().reverse().map((e) => {
+    const li = document.createElement("li");
+    li.textContent = new Date(e.at).toLocaleString("id-ID") + " · " + e.event + " · " + e.detail;
+    return li;
+  }));
+}
+const agwSaveBtn = document.querySelector("#agw-save");
+if (agwSaveBtn && agwState) agwSaveBtn.addEventListener("click", () => {
+  const dailyLimitUsd = Number(document.querySelector("#agw-daily-usd").value);
+  let approveHigherDailyLimitUsd = false;
+  if (dailyLimitUsd > window.AgenticWallet.DEFAULT_DAILY_LIMIT_USD) {
+    approveHigherDailyLimitUsd = confirm(
+      "⚠️ PERINGATAN RISIKO: kamu menaikkan batas Agentic Wallet di atas bawaan $10/hari menjadi $" +
+      dailyLimitUsd + "/hari. Agent bisa mengusulkan transaksi lebih besar dan risiko kerugian naik. " +
+      "WD tetap diblokir. Setujui kenaikan ini?");
+    if (!approveHigherDailyLimitUsd) {
+      agwRender("Kenaikan di atas $10/hari dibatalkan. Batas tetap $" + agwState.policy.dailyLimitUsd + "/hari.");
+      return;
+    }
+  }
+  window.AgenticWallet.setPolicy(agwState, {
+    dailyLimitUsd, approveHigherDailyLimitUsd,
+    enabled: document.querySelector("#agw-enabled").checked,
+    emergencyStop: false,
+    perTxLimitPi: Number(document.querySelector("#agw-per-tx").value),
+    dailyLimitPi: Number(document.querySelector("#agw-daily").value),
+    approvalAbovePi: Number(document.querySelector("#agw-approval").value),
+    allowlist: document.querySelector("#agw-allowlist").value.split(",")
+  });
+  agwSave(); agwRender("Aturan tersimpan. Agent tidak bisa mengubah aturan ini.");
+});
+const agwStopBtn = document.querySelector("#agw-stop");
+if (agwStopBtn && agwState) agwStopBtn.addEventListener("click", () => {
+  window.AgenticWallet.emergencyStop(agwState);
+  agwSave(); agwRender("⛔ Emergency stop: agent dimatikan, usulan pending dibatalkan.");
+});
+const agwProposeBtn = document.querySelector("#agw-propose");
+if (agwProposeBtn && agwState) agwProposeBtn.addEventListener("click", () => {
+  const intent = window.AgenticWallet.proposeIntent(agwState, {
+    merchant: document.querySelector("#agw-merchant").value,
+    amountPi: Number(document.querySelector("#agw-amount").value),
+    piPriceUsd: prices.pi ? prices.pi.usd : null,
+    purpose: document.querySelector("#agw-purpose").value
+  });
+  agwSave();
+  agwRender("Usulan agent: " + intent.status + " — " + intent.reasons.join("; "));
+});
+agwRender();
+
+
+const agwProBtn = document.querySelector("#agw-pro-buy");
+function agwRenderPro() {
+  const el = document.querySelector("#agw-pro-status");
+  if (!el || !agwState) return;
+  el.textContent = window.AgenticWallet.isPro(agwState)
+    ? "⭐ Agentic Pro aktif (simulasi) sampai " +
+      new Date(agwState.proUntil).toLocaleDateString("id-ID") + "."
+    : "Paket Gratis. Pro membuka template berulang.";
+}
+if (agwProBtn && agwState) agwProBtn.addEventListener("click", () => {
+  if (!confirm("Simulasi pratinjau: pembayaran Pi belum aktif, tidak ada Pi yang berpindah. Aktifkan Pro simulasi?")) return;
+  window.AgenticWallet.grantPro(agwState, { simulated: true });
+  agwSave(); agwRenderPro(); agwRender("Agentic Pro simulasi aktif — Pi belum berpindah.");
+});
+agwRenderPro();
+document.querySelectorAll("[data-agw-tool]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    if (!agwState || !window.AgenticWallet) return;
+    const merchant = document.querySelector("#agw-merchant").value;
+    const amountPi = Number(document.querySelector("#agw-amount").value);
+    const purpose = document.querySelector("#agw-purpose").value;
+    // Tools run as the AGENT actor, so user-only/forbidden tools must block.
+    const r = window.AgenticWallet.runTool(agwState, btn.dataset.agwTool, {
+      merchant, amountPi, purpose, people: 2,
+      piPriceUsd: prices.pi ? prices.pi.usd : null,
+      text: "Merchant: " + merchant + " Total " + amountPi + " Pi " + purpose,
+      perTxLimitPi: 100
+    }, "agent");
+    agwSave(); agwRender();
+    const out = document.querySelector("#agw-tool-out");
+    if (out) out.textContent = (r.ok ? "✓ " : "✕ Diblokir: ") +
+      JSON.stringify(r.ok ? r.result : r.reason, null, 1).slice(0, 900);
+  });
+});
+
 // Brief loading, then the single login screen.
 // Local preview for screenshot QA only: ?preview=1&tab=pasar on localhost.
 const params = new URLSearchParams(location.search);
@@ -1560,3 +1840,117 @@ setTimeout(() => {
     }
   }
 }, 700);
+
+// ---------- Swap quote (simulation, real market prices) ----------
+function swapKey(sym){ return String(sym||"").toLowerCase() === "pi" ? "pi" : String(sym||"").toLowerCase(); }
+function updateSwap(){
+  const from=document.querySelector("#swap-from"), to=document.querySelector("#swap-to");
+  if(!from||!to) return;
+  const pf=prices[swapKey(from.value)], pt=prices[swapKey(to.value)];
+  const amt=Number(document.querySelector("#swap-amount")?.value);
+  const rate=document.querySelector("#swap-rate"), est=document.querySelector("#swap-estimate");
+  if(pf&&pt){
+    rate.textContent="1 "+from.value+" ≈ "+(pf.usd/pt.usd).toLocaleString("en-US",{maximumFractionDigits:6})+" "+to.value;
+    est.textContent=Number.isFinite(amt)&&amt>0 ?
+      "≈ "+(amt*pf.usd/pt.usd).toLocaleString("en-US",{maximumFractionDigits:6})+" "+to.value+" (simulasi)" : "—";
+  } else { rate.textContent="Memuat harga nyata…"; est.textContent="—"; }
+}
+["#swap-from","#swap-to","#swap-amount"].forEach(sel=>{
+  const el=document.querySelector(sel); if(el) el.addEventListener("input",updateSwap); });
+const swapFlip=document.querySelector("#swap-flip");
+if(swapFlip) swapFlip.addEventListener("click",()=>{
+  const f=document.querySelector("#swap-from"), t=document.querySelector("#swap-to");
+  const tmp=f.value; f.value=t.value; t.value=tmp; updateSwap(); });
+
+// ---------- Futures real data (OKX public, reference only) ----------
+let futDataKey=null;
+async function loadFuturesData(){
+  const key=futKey(); if(futDataKey===key) return; futDataKey=key;
+  const set=(id,v)=>{ const el=document.querySelector(id); if(el) el.textContent=v; };
+  try{
+    const res=await fetch("/api/futures?symbol="+encodeURIComponent(key));
+    const d=await res.json(); const f=d.futures;
+    if(futKey()!==key) return;
+    if(!f){ set("#fut-funding","—"); set("#fut-next-funding","—"); set("#fut-oi","—");
+      set("#fut-vol","—"); set("#fut-bidask","—");
+      const n=document.querySelector("#fut-chart-note");
+      if(n && d.note) n.textContent=d.note; return; }
+    set("#fut-funding", f.fundingRate!==null ? (f.fundingRate*100).toFixed(4)+"% / 8j (OKX)" : "—");
+    set("#fut-next-funding", f.nextFundingTime ? new Date(f.nextFundingTime).toLocaleString("id-ID")+" WIB" : "—");
+    set("#fut-oi", f.openInterestUsd!==null ? fmtBig(f.openInterestUsd)+" (OKX)" : "—");
+    set("#fut-vol", f.volume24hUsd!==null ? fmtBig(f.volume24hUsd)+" (OKX)" : "—");
+    set("#fut-bidask", (f.bid!==null&&f.ask!==null) ? fmtUsd(f.bid)+" / "+fmtUsd(f.ask) : "—");
+  }catch{ futDataKey=null; set("#fut-funding","Tidak dapat dimuat (tidak dikarang)"); }
+}
+document.querySelector("#fut-pair").addEventListener("change",()=>{ futDataKey=null; loadFuturesData(); });
+
+// ---------- Polymarket (Gamma public API, reference only) ----------
+let polymarketLoaded=false;
+async function loadPolymarket(){
+  if(polymarketLoaded) return; polymarketLoaded=true;
+  const list=document.querySelector("#polymarket-list");
+  const status=document.querySelector("#polymarket-status");
+  try{
+    const res=await fetch("/api/polymarket"); const d=await res.json();
+    const markets=Array.isArray(d.markets)?d.markets:[];
+    list.replaceChildren();
+    if(!markets.length){ const p=document.createElement("p"); p.className="warn";
+      p.textContent=d.note||"Polymarket belum tersedia."; list.appendChild(p); }
+    for(const m of markets){
+      const row=document.createElement("div"); row.className="asset-row poly-row";
+      const main=document.createElement("span"); main.className="asset-main";
+      const q=document.createElement("strong"); q.textContent=m.question;
+      const sub=document.createElement("small");
+      sub.textContent="Vol 24j "+(m.volume24hr?fmtBig(m.volume24hr):"—")+
+        " · Likuiditas "+(m.liquidity?fmtBig(m.liquidity):"—")+
+        (m.endDate?" · Berakhir "+new Date(m.endDate).toLocaleDateString("id-ID"):"");
+      main.append(q,sub);
+      const odds=document.createElement("span"); odds.className="asset-price";
+      odds.textContent=m.outcomes.map(o=>o.name+" "+(o.price!==null?Math.round(o.price*100)+"%":"—")).join(" · ");
+      row.append(main,odds); list.appendChild(row);
+    }
+    status.textContent=(d.stale?"Data terakhir (stale). ":"")+(d.note||"Sumber: Polymarket Gamma API.");
+  }catch{ polymarketLoaded=false;
+    status.textContent="Polymarket tidak dapat dimuat saat ini. Tidak dikarang."; }
+}
+
+// ---------- Pi Testnet history (public Horizon API, read-only) ----------
+async function loadPiTestnetLedger(){
+  const el=document.querySelector("#pi-testnet-ledger"); if(!el) return;
+  try{
+    const d=await (await fetch("/api/pi-testnet")).json();
+    el.textContent=d.latest_ledger ?
+      "Ledger Pi Testnet terakhir: #"+d.latest_ledger.sequence.toLocaleString("id-ID")+
+      " · "+new Date(d.latest_ledger.closed_at).toLocaleString("id-ID")+" WIB · Testnet hidup." :
+      (d.note||"Pi Testnet API belum menjawab.");
+  }catch{ el.textContent="Pi Testnet API tidak dapat dihubungi saat ini."; }
+}
+async function loadPiTestnetAccount(){
+  const input=document.querySelector("#pi-testnet-account");
+  const status=document.querySelector("#pi-testnet-status");
+  const box=document.querySelector("#pi-testnet-result");
+  const account=(input.value||"").trim();
+  box.replaceChildren();
+  if(!/^G[A-Z2-7]{55}$/.test(account)){
+    status.textContent="Alamat harus publik Testnet diawali G, 56 karakter. Jangan masukkan seed/passphrase.";
+    return;
+  }
+  status.textContent="Memuat riwayat Pi Testnet…";
+  try{
+    const res=await fetch("/api/pi-testnet?account="+encodeURIComponent(account));
+    const d=await res.json();
+    status.textContent=d.note||"";
+    const add=(text)=>{ const p=document.createElement("p"); p.className="warn"; p.textContent=text; box.appendChild(p); };
+    if(d.found===false){ add("Akun belum terdanai di Pi Testnet."); return; }
+    for(const b of d.balances||[]) add("Saldo TESTNET: "+b.balance+" "+b.asset+" (tidak bernilai uang, bukan Mainnet)");
+    if(!(d.transactions||[]).length) add("Belum ada transaksi Testnet untuk alamat ini.");
+    for(const tx of d.transactions||[]){
+      add((tx.successful?"✅":"❌")+" Ledger #"+tx.ledger+" · "+
+        new Date(tx.created_at).toLocaleString("id-ID")+" WIB · fee "+tx.fee_charged+
+        " · "+tx.operation_count+" operasi · hash "+String(tx.hash).slice(0,12)+"…");
+    }
+  }catch{ status.textContent="Pi Testnet API tidak dapat dihubungi. Tidak ada data dikarang."; }
+}
+const piTestnetBtn=document.querySelector("#pi-testnet-load");
+if(piTestnetBtn) piTestnetBtn.addEventListener("click",loadPiTestnetAccount);
+loadPiTestnetLedger();

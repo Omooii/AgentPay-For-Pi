@@ -143,14 +143,18 @@ test("honest mainnet: no fake balances/positions/points, money actions disabled"
   assert.match(html, /Pembayaran belum aktif/);
   assert.match(inside, /Saldo Pi tidak ditampilkan/);
   assert.match(inside, /Saldo tidak ditampilkan/);
+  // Test Pi is allowed ONLY inside the labelled Pi Testnet card (real
+  // testnet data, no cash value); everywhere else it stays banned.
+  const outsideTestnet = inside.replace(/<section class="card" aria-label="Pi Testnet[\s\S]*?<\/section>/, "");
   for (const fake of ["100.00", "Test Pi", "SIM", "APY", "PnL asli yang", "0 fees"]) {
-    assert.ok(!inside.includes(fake), `fake/claim text present: ${fake}`);
+    assert.ok(!outsideTestnet.includes(fake), `fake/claim text present: ${fake}`);
   }
   assert.ok(!/\.createPayment\s*\(/.test(appJs), "must not create payments");
-  // localStorage only for notif read timestamp + language + chart pref, never balances.
+  // localStorage only for notif/lang/chart + D1 AI app credits (not money,
+  // no cash value, labelled simulation), never Pi balances.
   const lsUses = appJs.match(/localStorage\.\w+\([^)]*\)/g) || [];
-  assert.ok(lsUses.length > 0 && lsUses.every((u) => u.includes("NOTIF_READ_KEY") || u.includes("agentpay-lang") || u.includes("agentpay-chart-pref")),
-    "localStorage only for notif/lang/chart state: " + lsUses.join(","));
+  assert.ok(lsUses.length > 0 && lsUses.every((u) => u.includes("NOTIF_READ_KEY") || u.includes("agentpay-lang") || u.includes("agentpay-chart-pref") || u.includes("D1AI_STORE_KEY") || u.includes("AGW_KEY")),
+    "localStorage only for notif/lang/chart/d1ai-credits/agentic-policy state: " + lsUses.join(","));
   // Swap/Futures/Earn/Deposit/NFT/Terima-Kirim buttons are disabled.
   const disabled = inside.match(/<button[^>]*disabled[^>]*>[^<]*(?:belum aktif|Belum aktif)/g) || [];
   assert.ok(disabled.length >= 6, `expected >=6 disabled money actions, got ${disabled.length}`);
@@ -668,7 +672,7 @@ test("futures perpetual layout, simulation honest, no fake funding", () => {
     "Long — Simulasi / belum aktif","Risiko likuidasi"]) {
     assert.ok(inside.includes(label), `missing futures label: ${label}`);
   }
-  assert.match(inside, /Funding tidak ditampilkan/);
+  assert.match(inside, /data futures nyata OKX/); assert.match(inside,/id="fut-funding"/);
   assert.match(appJs, /updateFutures/);
 });
 
@@ -753,4 +757,281 @@ test("Pi midpoint feedback: original logo, invoice reasons, expired/duplicate, e
  const [,dup]=checkInvoice(base); assert.equal(dup.code,"duplicate"); assert.equal(dup.exception_review.eligible,true);
  const [,exp]=checkInvoice({...base,nonce:"fb-2",expires_at:Math.floor(Date.now()/1000)-1}); assert.equal(exp.code,"expired");
  assert.match(appJs,/2 Kedaluwarsa/); assert.match(appJs,/3 Duplikat/);
+});
+
+import "../d1ai-core.js";
+const D1AI = globalThis.D1AI;
+
+test("D1 AI credits: welcome, daily free claim once, spend, insufficient", () => {
+  const s = D1AI.createState();
+  assert.equal(s.credits, D1AI.WELCOME_CREDITS);
+  const now = Date.parse("2026-12-23T01:00:00Z");
+  const c1 = D1AI.claimFree(s, now);
+  assert.equal(c1.ok, true); assert.equal(c1.granted, 20);
+  assert.equal(D1AI.claimFree(s, now + 3600e3).ok, false); // same Jakarta day
+  assert.equal(D1AI.claimFree(s, now + 24 * 3600e3).ok, true); // next day
+  const before = s.credits;
+  const spend = D1AI.spendForChat(s, "harga BTC berapa", now);
+  assert.equal(spend.ok, true); assert.equal(spend.cost, 1);
+  assert.equal(s.credits, before - 1);
+  const deep = D1AI.spendForChat(s, "ide usaha modal kecil", now);
+  assert.equal(deep.cost, 5);
+  s.credits = 0;
+  const no = D1AI.spendForChat(s, "halo", now);
+  assert.equal(no.ok, false); assert.match(no.reason, /Klaim kredit gratis/);
+});
+
+test("D1 AI buy packs + premium grant logic (simulation-labelled, no Pi)", () => {
+  const s = D1AI.createState();
+  const r = D1AI.grantPack(s, "pack-300", { simulated: true });
+  assert.equal(r.ok, true); assert.equal(s.credits, D1AI.WELCOME_CREDITS + 300);
+  assert.match(s.history.at(-1).note, /simulasi pratinjau, Pi belum berpindah/);
+  assert.equal(D1AI.grantPack(s, "nope").ok, false);
+  const now = Date.parse("2026-12-23T01:00:00Z");
+  D1AI.grantPremium(s, { simulated: true, now });
+  assert.equal(D1AI.isPremium(s, now + 29 * 86400e3), true);
+  assert.equal(D1AI.isPremium(s, now + 31 * 86400e3), false);
+  s.credits = 0;
+  const free = D1AI.spendForChat(s, "rencana bisnis kopi", now + 1000);
+  assert.equal(free.ok, true); assert.equal(free.cost, 0); // premium unlimited
+  // UI honesty: simulation + no-WD labels present, no payment creation
+  assert.match(inside, /Klaim gratis \+20/);
+  assert.match(inside, /simulasi pratinjau/);
+  assert.match(inside, /tidak bisa ditarik \(WD\)/);
+  assert.match(inside, /Premium 30 hari/);
+  assert.match(html, /d1ai-core\.js/);
+});
+
+test("D1 AI brain: math, margin, caption, business, scam link, credits FAQ", () => {
+  assert.equal(D1AI.evalMath("250*12"), 3000);
+  assert.equal(D1AI.evalMath("(10+5)/3"), 5);
+  assert.equal(D1AI.evalMath("1;process.exit()"), null);
+  assert.match(D1AI.brainReply("hitung 250 x 12"), /3\.000/);
+  assert.match(D1AI.brainReply("modal 8000 jual 12000 untung berapa"), /Rp4\.000/);
+  assert.match(D1AI.brainReply("buatkan caption kopi susu"), /Caption jualan/);
+  assert.match(D1AI.brainReply("ide usaha modal kecil apa?"), /Ide usaha/);
+  assert.match(D1AI.brainReply("cek link ini https://pi-network-claim.xyz/bonus"), /mencurigakan/);
+  assert.match(D1AI.brainReply("kredit premium itu apa?"), /tidak bisa ditarik/);
+  assert.match(D1AI.brainReply("bisa tanya apa aja?"), /tanya apa saja/);
+  assert.equal(D1AI.classify("rencana bisnis kopi").kind, "deep");
+  assert.equal(D1AI.classify("harga BTC").kind, "basic");
+});
+
+test("D1 AI brain: airdrop tasks + general chat; every chat deducts credit", () => {
+  assert.match(D1AI.brainReply("cara garap tugas airdrop harian gimana"), /wallet khusus tugas/);
+  assert.match(D1AI.brainReply("airdrop ini minta deposit dulu biar bisa klaim"), /TIDAK pernah bayar di depan/);
+  assert.match(D1AI.brainReply("cek eligibility airdrop gimana"), /situs resmi/);
+  // "airdrop potential" must give a useful priority list + checklist,
+  // never the generic clarification fallback
+  for (const q of ["Ada airdrop potential", "airdrop potensial apa yang wajib dikerjakan",
+                   "rekomendasi garapan airdrop apa saja"]) {
+    const a = D1AI.brainReply(q);
+    assert.match(a, /kurasi airdrop 23 Des 2026/);
+    assert.match(a, /GAEA/);
+    assert.match(a, /25 Des 2026 22\.30 WIB/);
+    assert.match(a, /StandX DUSD/);
+    assert.match(a, /FLOP Network/);
+    assert.match(a, /poin\s+belum tentu jadi uang|poin BUKAN jaminan/);
+    assert.doesNotMatch(a, /Biar saya jawab tepat/);
+  }
+  assert.match(html, /d1ai-core\.js\?v=/); // cache-bust so phones get new brain
+  // think/search, then one-by-one; stale curation says none honestly
+  const steps = D1AI.airdropHotSteps(Date.parse("2026-12-23T02:00:00Z"));
+  assert.match(steps[0], /Berpikir/);
+  assert.match(steps[1], /Mencari info/);
+  assert.ok(steps.length > 10);
+  assert.match(steps[3], /GAMA/);
+  const none = D1AI.airdropHotSteps(Date.parse("2027-06-01T00:00:00Z"));
+  assert.match(none.at(-1), /Tidak ada airdrop potensial/);
+  assert.equal(D1AI.isAirdropPotentialQuery("ada airdrop potential"), true);
+  assert.match(appJs, /airdropHotSteps\(\)/);
+  assert.match(appJs, /nextStep/);
+  assert.match(appJs, /airdrop\|potensial\|potential/);
+  assert.match(D1AI.brainReply("apa itu blockchain"), /buku catatan/);
+  assert.match(D1AI.brainReply("buatkan pantun"), /Pantun/);
+  assert.match(D1AI.brainReply("kenapa langit biru"), /Pertanyaan bagus/);
+  // every chat deducts: basic 1 each time, including repeat questions
+  const s = D1AI.createState(); s.credits = 3;
+  assert.equal(D1AI.spendForChat(s, "halo").ok, true);
+  assert.equal(D1AI.spendForChat(s, "halo lagi").ok, true);
+  assert.equal(D1AI.spendForChat(s, "tugas airdrop apa").ok, true);
+  assert.equal(s.credits, 0);
+  assert.equal(D1AI.spendForChat(s, "satu lagi").ok, false);
+  assert.match(appJs, /spendForChat\(d1aiState, clean\)/);
+});
+
+test("D1 AI trending prediction: grounded scoring, honest uncertainty", () => {
+  const ranked = D1AI.scoreTrends([
+    { sym: "BTC", name: "Bitcoin", change24h: 6, newsMentions: 3 },
+    { sym: "ETH", name: "Ethereum", change24h: -4, newsMentions: 1 },
+    { sym: "DOGE", name: "Dogecoin", change24h: 0.1, newsMentions: 0 }
+  ]);
+  assert.equal(ranked[0].sym, "BTC");
+  assert.ok(ranked[0].score > ranked[1].score);
+  assert.equal(ranked[0].direction, "naik");
+  assert.equal(ranked.find((r) => r.sym === "ETH").direction, "turun");
+  const reply = D1AI.trendReply([
+    { sym: "BTC", name: "Bitcoin", change24h: 6, newsMentions: 3 }]);
+  assert.match(reply, /skor tren \d+\/100/);
+  assert.match(reply, /BUKAN ramalan pasti/);
+  assert.match(reply, /keyakinan/);
+  assert.match(D1AI.trendReply([]), /belum bisa menilai/);
+  assert.equal(D1AI.classify("prediksi tren topik").kind, "deep");
+  assert.match(appJs, /trendReply\(items\)/);
+  assert.match(inside, /Prediksi tren/);
+});
+
+import "../agentic-core.js";
+const AGW = globalThis.AgenticWallet;
+
+test("Agentic Wallet: off by default, limits, allowlist, approval, no WD", () => {
+  const s = AGW.createState();
+  const now = Date.parse("2026-12-23T02:00:00Z");
+  // Off by default: even a small allowlisted intent is blocked.
+  let i = AGW.proposeIntent(s, { merchant: "Warung Contoh", amountPi: 0.3, piPriceUsd: 0.05, purpose: "invoice" }, now);
+  assert.equal(i.status, "blocked");
+  AGW.setPolicy(s, { enabled: true, perTxLimitPi: 1, dailyLimitPi: 1.5,
+    approvalAbovePi: 0.5, allowlist: ["Warung Contoh"] }, now);
+  i = AGW.proposeIntent(s, { merchant: "Warung Contoh", amountPi: 0.3, piPriceUsd: 0.05, purpose: "invoice" }, now);
+  assert.equal(i.status, "auto_eligible");
+  i = AGW.proposeIntent(s, { merchant: "Warung Contoh", amountPi: 0.8, piPriceUsd: 0.05, purpose: "invoice" }, now);
+  assert.equal(i.status, "needs_approval");
+  const approved = AGW.decideIntent(s, i.id, true, now);
+  assert.equal(approved.ok, true);
+  assert.equal(s.spentTodayPi, 0.8);
+  // Over per-tx, unknown merchant, WD purpose: all blocked.
+  assert.equal(AGW.proposeIntent(s, { merchant: "Warung Contoh", amountPi: 5, piPriceUsd: 0.05, purpose: "invoice" }, now).status, "blocked");
+  assert.equal(AGW.proposeIntent(s, { merchant: "Toko Asing", amountPi: 0.3, piPriceUsd: 0.05, purpose: "invoice" }, now).status, "blocked");
+  const wd = AGW.proposeIntent(s, { merchant: "Warung Contoh", amountPi: 0.3, piPriceUsd: 0.05, purpose: "WD ke USDT" }, now);
+  assert.equal(wd.status, "blocked");
+  assert.match(wd.reasons.join(" "), /tidak pernah diizinkan/);
+  // Daily cap enforced at proposal and approval.
+  const big = AGW.proposeIntent(s, { merchant: "Warung Contoh", amountPi: 0.8, piPriceUsd: 0.05, purpose: "invoice" }, now);
+  assert.equal(big.status, "blocked"); // spent 0.8 + 0.8 > daily 1.5
+});
+
+test("Agentic Wallet: expiry, reject, emergency stop, ceilings, UI honest", () => {
+  const s = AGW.createState();
+  const now = Date.parse("2026-12-23T02:00:00Z");
+  AGW.setPolicy(s, { enabled: true, perTxLimitPi: 9999, dailyLimitPi: 99999,
+    approvalAbovePi: 0.5, allowlist: ["Warung Contoh"] }, now);
+  assert.equal(s.policy.perTxLimitPi, AGW.MAX_PER_TX_PI);
+  assert.equal(s.policy.dailyLimitPi, AGW.MAX_DAILY_PI);
+  const i = AGW.proposeIntent(s, { merchant: "Warung Contoh", amountPi: 0.8, piPriceUsd: 0.05, purpose: "invoice" }, now);
+  assert.equal(AGW.decideIntent(s, i.id, true, now + AGW.INTENT_TTL_MS + 1).ok, false);
+  assert.equal(i.status, "expired");
+  const j = AGW.proposeIntent(s, { merchant: "Warung Contoh", amountPi: 0.8, piPriceUsd: 0.05, purpose: "invoice" }, now);
+  AGW.emergencyStop(s, now);
+  assert.equal(s.policy.enabled, false);
+  assert.equal(j.status, "cancelled");
+  assert.equal(AGW.proposeIntent(s, { merchant: "Warung Contoh", amountPi: 0.1, piPriceUsd: 0.05, purpose: "invoice" }, now).status, "blocked");
+  assert.ok(s.audit.length >= 4);
+  assert.match(inside, /Agentic Wallet/);
+  assert.match(inside, /tidak bisa WD\/kirim keluar/);
+  assert.match(inside, /Emergency stop/);
+  assert.match(html, /agentic-core\.js/);
+  assert.ok(!/\.createPayment\s*\(/.test(appJs), "agent must not create payments");
+});
+
+test("Agentic Wallet tools service: scopes enforced for agent actor", () => {
+  const s = AGW.createState();
+  const now = Date.parse("2026-12-23T02:00:00Z");
+  AGW.setPolicy(s, { enabled: true, perTxLimitPi: 1, dailyLimitPi: 5,
+    approvalAbovePi: 0.5, allowlist: ["Warung Contoh"] }, now);
+  assert.ok(AGW.TOOLS.length >= 12);
+  assert.equal(AGW.runTool(s, "policy_read", {}, "agent", now).ok, true);
+  assert.equal(AGW.runTool(s, "risk_check", { merchant: "Asing", amountPi: 9, piPriceUsd: 0.05, purpose: "WD" }, "agent", now).result.level, "tinggi");
+  assert.deepEqual(AGW.runTool(s, "invoice_parse", { text: "Merchant: Warung Contoh Total 0.3 Pi" }, "agent", now).result.amountPi, 0.3);
+  assert.equal(AGW.runTool(s, "split_bill", { amountPi: 1, piPriceUsd: 0.05, people: 2 }, "agent", now).result.perPersonPi, 0.5);
+  assert.equal(AGW.runTool(s, "recurring_template", { merchant: "Warung Contoh", amountPi: 0.3, piPriceUsd: 0.05 }, "agent", now).ok, false);
+  AGW.grantPro(s, { simulated: true, now });
+  assert.equal(AGW.isPro(s, now), true);
+  assert.match(AGW.runTool(s, "recurring_template", { merchant: "Warung Contoh", amountPi: 0.3, piPriceUsd: 0.05 }, "agent", now).result.note, /tidak auto-debit/);
+  // Agent cannot change rules, approve, stop, WD, or export keys.
+  for (const id of ["policy_set", "allowlist_set", "intent_decide", "emergency_stop", "withdraw", "key_export"]) {
+    assert.equal(AGW.runTool(s, id, { perTxLimitPi: 100 }, "agent", now).ok, false, id);
+  }
+  assert.equal(s.policy.perTxLimitPi, 1);
+  // Forbidden even for user; user-only works for user.
+  assert.equal(AGW.runTool(s, "withdraw", {}, "user", now).ok, false);
+  assert.equal(AGW.runTool(s, "policy_set", { perTxLimitPi: 2 }, "user", now).ok, true);
+  assert.equal(s.policy.perTxLimitPi, 2);
+  assert.equal(AGW.runTool(s, "audit_export", {}, "agent", now).ok, true);
+  assert.match(inside, /Layanan tools agent/);
+  assert.match(inside, /data-agw-tool="withdraw"/);
+});
+
+test("Agentic Pro U2A design: simulation grant, no payment created", () => {
+  const s = AGW.createState();
+  assert.equal(AGW.PRO_PRICE_PI, 15);
+  assert.equal(AGW.isPro(s), false);
+  AGW.grantPro(s, { simulated: true, now: Date.parse("2026-12-23T02:00:00Z") });
+  assert.match(s.audit.at(-1).detail, /simulasi pratinjau, Pi belum berpindah/);
+  assert.match(inside, /Agentic Pro — bayar Pi \(U2A\)/);
+  assert.match(inside, /kamu bayar Pi/);
+  assert.ok(!/\.createPayment\s*\(/.test(appJs));
+});
+
+test("Agentic Wallet: default $10/day, raise only with approval warning, WD blocked", () => {
+  const s = AGW.createState();
+  const now = Date.parse("2026-12-23T02:00:00Z");
+  assert.equal(AGW.DEFAULT_DAILY_LIMIT_USD, 10);
+  assert.equal(s.policy.dailyLimitUsd, 10);
+  assert.equal(s.policy.withdrawalsBlocked, true);
+  // Raising without approval acknowledgement is held at $10.
+  AGW.setPolicy(s, { enabled: true, dailyLimitUsd: 50, allowlist: ["Warung Contoh"] }, now);
+  assert.equal(s.policy.dailyLimitUsd, 10);
+  assert.match(s.audit.at(-1).detail, /bawaan \$10\/hari|persetujuan pengguna/);
+  // With explicit approval, user may raise.
+  AGW.setPolicy(s, { dailyLimitUsd: 50, approveHigherDailyLimitUsd: true }, now);
+  assert.equal(s.policy.dailyLimitUsd, 50);
+  // Back to default: $10 cap enforced by USD value (Pi price $0.05).
+  AGW.setPolicy(s, { dailyLimitUsd: 10 }, now);
+  const exact = AGW.proposeIntent(s, { merchant: "Warung Contoh", amountPi: 200, piPriceUsd: 0.05, purpose: "invoice" }, now);
+  assert.equal(exact.amountUsd, 10);
+  assert.equal(exact.status, "needs_approval");
+  assert.equal(AGW.decideIntent(s, exact.id, true, now).ok, true);
+  assert.equal(s.spentTodayUsd, 10);
+  assert.equal(AGW.proposeIntent(s, { merchant: "Warung Contoh", amountPi: 1, piPriceUsd: 0.05, purpose: "invoice" }, now).status, "blocked");
+  // Missing Pi/USD price fails closed; WD action blocked for agent and user tool.
+  const s2 = AGW.createState();
+  AGW.setPolicy(s2, { enabled: true, allowlist: ["Warung Contoh"] }, now);
+  assert.equal(AGW.proposeIntent(s2, { merchant: "Warung Contoh", amountPi: 1, purpose: "invoice" }, now).status, "blocked");
+  assert.equal(AGW.proposeIntent(s2, { merchant: "Warung Contoh", amountPi: 1, piPriceUsd: 0.05, purpose: "invoice", action: "withdraw" }, now).status, "blocked");
+  assert.equal(AGW.runTool(s2, "withdraw", {}, "user", now).ok, false);
+  assert.match(inside, /\$10\/hari/);
+  assert.match(inside, /agw-daily-usd/);
+  assert.match(appJs, /PERINGATAN RISIKO/);
+  assert.match(appJs, /approveHigherDailyLimitUsd/);
+});
+
+import { isPiTestnetAccount, parsePiTestnetTx, parseOkxFutures, parsePolymarket, getPiTestnet, getFutures } from "../api/_lib.js";
+test("Pi Testnet API: public address only, tx parsing, no payment", async () => {
+  assert.equal(isPiTestnetAccount("G"+"A".repeat(55)), true);
+  assert.equal(isPiTestnetAccount("seed phrase words"), false);
+  assert.equal(isPiTestnetAccount("S"+"A".repeat(55)), false);
+  const tx = parsePiTestnetTx({hash:"abc",ledger:123,created_at:"2026-12-23T00:00:00Z",successful:true,fee_charged:"100",operation_count:1,memo_type:"none"});
+  assert.equal(tx.ledger,123); assert.equal(tx.successful,true);
+  const bad = await getPiTestnet("bukan-alamat");
+  assert.equal(bad.ok,false); assert.equal(bad.payments_enabled,false);
+  assert.match(html,/Pi Testnet — riwayat transaksi/);
+  assert.match(html,/Test Pi tidak bernilai uang/);
+  assert.match(html,/id="pi-testnet-account"/);
+  assert.ok(!/createPayment/.test(appJs));
+});
+test("futures OKX + Polymarket parsers, swap quote UI honest", async () => {
+  const f = parseOkxFutures("BTC",
+    {data:[{last:"100",bidPx:"99",askPx:"101",open24h:"90",high24h:"110",low24h:"80",volCcy24h:"10"}]},
+    {data:[{fundingRate:"0.0001",nextFundingTime:"1798012800000",premium:"0.001"}]},
+    {data:[{oiUsd:"1234567",oiCcy:"12"}]});
+  assert.equal(f.fundingRate,0.0001); assert.equal(f.openInterestUsd,1234567);
+  assert.ok(Math.abs(f.change24h-11.111)<0.01);
+  const stock = await getFutures("nvda");
+  assert.equal(stock.futures,null);
+  const markets = parsePolymarket([{id:1,question:"Q?",outcomes:'["Yes","No"]',outcomePrices:'["0.7","0.3"]',volume24hr:"100",liquidity:"50"}]);
+  assert.equal(markets[0].outcomes[0].price,0.7);
+  assert.match(html,/data-cat="polymarket"/); assert.match(html,/id="polymarket-list"/);
+  assert.match(html,/id="swap-estimate"/); assert.match(html,/id="fut-funding"/);
+  assert.match(html,/data futures nyata OKX/);
+  assert.ok(!/Funding tidak ditampilkan/.test(html));
 });
