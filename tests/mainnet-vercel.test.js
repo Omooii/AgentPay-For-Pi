@@ -143,8 +143,11 @@ test("honest mainnet: no fake balances/positions/points, money actions disabled"
   assert.match(html, /Pembayaran belum aktif/);
   assert.match(inside, /Saldo Pi tidak ditampilkan/);
   assert.match(inside, /Saldo tidak ditampilkan/);
+  // Test Pi is allowed ONLY inside the labelled Pi Testnet card (real
+  // testnet data, no cash value); everywhere else it stays banned.
+  const outsideTestnet = inside.replace(/<section class="card" aria-label="Pi Testnet[\s\S]*?<\/section>/, "");
   for (const fake of ["100.00", "Test Pi", "SIM", "APY", "PnL asli yang", "0 fees"]) {
-    assert.ok(!inside.includes(fake), `fake/claim text present: ${fake}`);
+    assert.ok(!outsideTestnet.includes(fake), `fake/claim text present: ${fake}`);
   }
   assert.ok(!/\.createPayment\s*\(/.test(appJs), "must not create payments");
   // localStorage only for notif/lang/chart + D1 AI app credits (not money,
@@ -669,7 +672,7 @@ test("futures perpetual layout, simulation honest, no fake funding", () => {
     "Long — Simulasi / belum aktif","Risiko likuidasi"]) {
     assert.ok(inside.includes(label), `missing futures label: ${label}`);
   }
-  assert.match(inside, /Funding tidak ditampilkan/);
+  assert.match(inside, /data futures nyata OKX/); assert.match(inside,/id="fut-funding"/);
   assert.match(appJs, /updateFutures/);
 });
 
@@ -1000,4 +1003,35 @@ test("Agentic Wallet: default $10/day, raise only with approval warning, WD bloc
   assert.match(inside, /agw-daily-usd/);
   assert.match(appJs, /PERINGATAN RISIKO/);
   assert.match(appJs, /approveHigherDailyLimitUsd/);
+});
+
+import { isPiTestnetAccount, parsePiTestnetTx, parseOkxFutures, parsePolymarket, getPiTestnet, getFutures } from "../api/_lib.js";
+test("Pi Testnet API: public address only, tx parsing, no payment", async () => {
+  assert.equal(isPiTestnetAccount("G"+"A".repeat(55)), true);
+  assert.equal(isPiTestnetAccount("seed phrase words"), false);
+  assert.equal(isPiTestnetAccount("S"+"A".repeat(55)), false);
+  const tx = parsePiTestnetTx({hash:"abc",ledger:123,created_at:"2026-12-23T00:00:00Z",successful:true,fee_charged:"100",operation_count:1,memo_type:"none"});
+  assert.equal(tx.ledger,123); assert.equal(tx.successful,true);
+  const bad = await getPiTestnet("bukan-alamat");
+  assert.equal(bad.ok,false); assert.equal(bad.payments_enabled,false);
+  assert.match(html,/Pi Testnet — riwayat transaksi/);
+  assert.match(html,/Test Pi tidak bernilai uang/);
+  assert.match(html,/id="pi-testnet-account"/);
+  assert.ok(!/createPayment/.test(appJs));
+});
+test("futures OKX + Polymarket parsers, swap quote UI honest", async () => {
+  const f = parseOkxFutures("BTC",
+    {data:[{last:"100",bidPx:"99",askPx:"101",open24h:"90",high24h:"110",low24h:"80",volCcy24h:"10"}]},
+    {data:[{fundingRate:"0.0001",nextFundingTime:"1798012800000",premium:"0.001"}]},
+    {data:[{oiUsd:"1234567",oiCcy:"12"}]});
+  assert.equal(f.fundingRate,0.0001); assert.equal(f.openInterestUsd,1234567);
+  assert.ok(Math.abs(f.change24h-11.111)<0.01);
+  const stock = await getFutures("nvda");
+  assert.equal(stock.futures,null);
+  const markets = parsePolymarket([{id:1,question:"Q?",outcomes:'["Yes","No"]',outcomePrices:'["0.7","0.3"]',volume24hr:"100",liquidity:"50"}]);
+  assert.equal(markets[0].outcomes[0].price,0.7);
+  assert.match(html,/data-cat="polymarket"/); assert.match(html,/id="polymarket-list"/);
+  assert.match(html,/id="swap-estimate"/); assert.match(html,/id="fut-funding"/);
+  assert.match(html,/data futures nyata OKX/);
+  assert.ok(!/Funding tidak ditampilkan/.test(html));
 });

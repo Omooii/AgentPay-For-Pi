@@ -708,7 +708,9 @@ async function renderChart(canvasId) {
         (src ? " · " + src : "") +
         (data.fallback ? " · timeframe ini belum tersedia untuk aset ini, ditampilkan " +
           String(data.actualTimeframe || "intraday").toUpperCase() + " nyata" : "") +
-        (data.stale ? " · data terakhir (stale)" : "");
+        (data.stale ? " · data terakhir (stale)" : "") +
+        (data.candles.length ? (() => { const c = data.candles[data.candles.length-1];
+          return " · O " + fmtInd(c.o) + " H " + fmtInd(c.h) + " L " + fmtInd(c.l) + " C " + fmtInd(c.c); })() : "");
   }
 }
 
@@ -762,6 +764,11 @@ function renderCoins() {
       "dan bukan saham tokenisasi. Trading saham <strong>Simulasi / belum aktif</strong> — " +
       "tidak ada kepemilikan, custody, atau order asli.";
     catNote.hidden = true;
+  } else if (pasarCat === "polymarket") {
+    list = [];
+    title.textContent = "Polymarket — Pasar Prediksi";
+    listNote.innerHTML = "Data nyata Polymarket (probabilitas tersirat). <strong>Referensi saja</strong> — tidak ada trading di AgentPay.";
+    catNote.hidden = true;
   } else if (pasarCat === "lintas") {
     list = [];
     title.textContent = "Lintas Swap Crypto";
@@ -778,6 +785,9 @@ function renderCoins() {
   }
   document.querySelector("#lintas-swap").hidden = !(pasarCat === "lintas" && !q);
   if (pasarCat === "lintas") updateLintas();
+  const polyPanel = document.querySelector("#polymarket-panel");
+  if (polyPanel) polyPanel.hidden = !(pasarCat === "polymarket" && !q);
+  if (pasarCat === "polymarket" && !q) loadPolymarket();
   document.querySelector("#asset-list").innerHTML =
     list.map((c) => coinRow(c, false)).join("") ||
     (q ? '<p class="warn">Tidak ada saham/crypto yang cocok.</p>' : "");
@@ -1366,12 +1376,12 @@ async function loadMarket() {
     const nvdaQuote = prices.nvda;
     const asOf = nvdaQuote && nvdaQuote.asOf ? " Quote Nasdaq terakhir: " + nvdaQuote.asOf +
       (nvdaQuote.realtime ? " (real-time)." : " (bursa tutup = harga penutupan terakhir).") : "";
-    updateFutures(); updateLintas();
+    updateFutures(); updateLintas(); updateSwap(); loadFuturesData();
     priceStatus.textContent = (data.stale
       ? "Sebagian harga referensi tidak tersedia saat ini."
       : "Harga saham sesuai quote Nasdaq; crypto dari Coinbase/CoinGecko. Hanya referensi, trading belum aktif.") + asOf;
   } catch {
-    updateFutures(); updateLintas();
+    updateFutures(); updateLintas(); updateSwap(); loadFuturesData();
     priceStatus.textContent = "Harga referensi tidak dapat dimuat saat ini.";
   }
   renderCoins();
@@ -1830,3 +1840,117 @@ setTimeout(() => {
     }
   }
 }, 700);
+
+// ---------- Swap quote (simulation, real market prices) ----------
+function swapKey(sym){ return String(sym||"").toLowerCase() === "pi" ? "pi" : String(sym||"").toLowerCase(); }
+function updateSwap(){
+  const from=document.querySelector("#swap-from"), to=document.querySelector("#swap-to");
+  if(!from||!to) return;
+  const pf=prices[swapKey(from.value)], pt=prices[swapKey(to.value)];
+  const amt=Number(document.querySelector("#swap-amount")?.value);
+  const rate=document.querySelector("#swap-rate"), est=document.querySelector("#swap-estimate");
+  if(pf&&pt){
+    rate.textContent="1 "+from.value+" ≈ "+(pf.usd/pt.usd).toLocaleString("en-US",{maximumFractionDigits:6})+" "+to.value;
+    est.textContent=Number.isFinite(amt)&&amt>0 ?
+      "≈ "+(amt*pf.usd/pt.usd).toLocaleString("en-US",{maximumFractionDigits:6})+" "+to.value+" (simulasi)" : "—";
+  } else { rate.textContent="Memuat harga nyata…"; est.textContent="—"; }
+}
+["#swap-from","#swap-to","#swap-amount"].forEach(sel=>{
+  const el=document.querySelector(sel); if(el) el.addEventListener("input",updateSwap); });
+const swapFlip=document.querySelector("#swap-flip");
+if(swapFlip) swapFlip.addEventListener("click",()=>{
+  const f=document.querySelector("#swap-from"), t=document.querySelector("#swap-to");
+  const tmp=f.value; f.value=t.value; t.value=tmp; updateSwap(); });
+
+// ---------- Futures real data (OKX public, reference only) ----------
+let futDataKey=null;
+async function loadFuturesData(){
+  const key=futKey(); if(futDataKey===key) return; futDataKey=key;
+  const set=(id,v)=>{ const el=document.querySelector(id); if(el) el.textContent=v; };
+  try{
+    const res=await fetch("/api/futures?symbol="+encodeURIComponent(key));
+    const d=await res.json(); const f=d.futures;
+    if(futKey()!==key) return;
+    if(!f){ set("#fut-funding","—"); set("#fut-next-funding","—"); set("#fut-oi","—");
+      set("#fut-vol","—"); set("#fut-bidask","—");
+      const n=document.querySelector("#fut-chart-note");
+      if(n && d.note) n.textContent=d.note; return; }
+    set("#fut-funding", f.fundingRate!==null ? (f.fundingRate*100).toFixed(4)+"% / 8j (OKX)" : "—");
+    set("#fut-next-funding", f.nextFundingTime ? new Date(f.nextFundingTime).toLocaleString("id-ID")+" WIB" : "—");
+    set("#fut-oi", f.openInterestUsd!==null ? fmtBig(f.openInterestUsd)+" (OKX)" : "—");
+    set("#fut-vol", f.volume24hUsd!==null ? fmtBig(f.volume24hUsd)+" (OKX)" : "—");
+    set("#fut-bidask", (f.bid!==null&&f.ask!==null) ? fmtUsd(f.bid)+" / "+fmtUsd(f.ask) : "—");
+  }catch{ futDataKey=null; set("#fut-funding","Tidak dapat dimuat (tidak dikarang)"); }
+}
+document.querySelector("#fut-pair").addEventListener("change",()=>{ futDataKey=null; loadFuturesData(); });
+
+// ---------- Polymarket (Gamma public API, reference only) ----------
+let polymarketLoaded=false;
+async function loadPolymarket(){
+  if(polymarketLoaded) return; polymarketLoaded=true;
+  const list=document.querySelector("#polymarket-list");
+  const status=document.querySelector("#polymarket-status");
+  try{
+    const res=await fetch("/api/polymarket"); const d=await res.json();
+    const markets=Array.isArray(d.markets)?d.markets:[];
+    list.replaceChildren();
+    if(!markets.length){ const p=document.createElement("p"); p.className="warn";
+      p.textContent=d.note||"Polymarket belum tersedia."; list.appendChild(p); }
+    for(const m of markets){
+      const row=document.createElement("div"); row.className="asset-row poly-row";
+      const main=document.createElement("span"); main.className="asset-main";
+      const q=document.createElement("strong"); q.textContent=m.question;
+      const sub=document.createElement("small");
+      sub.textContent="Vol 24j "+(m.volume24hr?fmtBig(m.volume24hr):"—")+
+        " · Likuiditas "+(m.liquidity?fmtBig(m.liquidity):"—")+
+        (m.endDate?" · Berakhir "+new Date(m.endDate).toLocaleDateString("id-ID"):"");
+      main.append(q,sub);
+      const odds=document.createElement("span"); odds.className="asset-price";
+      odds.textContent=m.outcomes.map(o=>o.name+" "+(o.price!==null?Math.round(o.price*100)+"%":"—")).join(" · ");
+      row.append(main,odds); list.appendChild(row);
+    }
+    status.textContent=(d.stale?"Data terakhir (stale). ":"")+(d.note||"Sumber: Polymarket Gamma API.");
+  }catch{ polymarketLoaded=false;
+    status.textContent="Polymarket tidak dapat dimuat saat ini. Tidak dikarang."; }
+}
+
+// ---------- Pi Testnet history (public Horizon API, read-only) ----------
+async function loadPiTestnetLedger(){
+  const el=document.querySelector("#pi-testnet-ledger"); if(!el) return;
+  try{
+    const d=await (await fetch("/api/pi-testnet")).json();
+    el.textContent=d.latest_ledger ?
+      "Ledger Pi Testnet terakhir: #"+d.latest_ledger.sequence.toLocaleString("id-ID")+
+      " · "+new Date(d.latest_ledger.closed_at).toLocaleString("id-ID")+" WIB · Testnet hidup." :
+      (d.note||"Pi Testnet API belum menjawab.");
+  }catch{ el.textContent="Pi Testnet API tidak dapat dihubungi saat ini."; }
+}
+async function loadPiTestnetAccount(){
+  const input=document.querySelector("#pi-testnet-account");
+  const status=document.querySelector("#pi-testnet-status");
+  const box=document.querySelector("#pi-testnet-result");
+  const account=(input.value||"").trim();
+  box.replaceChildren();
+  if(!/^G[A-Z2-7]{55}$/.test(account)){
+    status.textContent="Alamat harus publik Testnet diawali G, 56 karakter. Jangan masukkan seed/passphrase.";
+    return;
+  }
+  status.textContent="Memuat riwayat Pi Testnet…";
+  try{
+    const res=await fetch("/api/pi-testnet?account="+encodeURIComponent(account));
+    const d=await res.json();
+    status.textContent=d.note||"";
+    const add=(text)=>{ const p=document.createElement("p"); p.className="warn"; p.textContent=text; box.appendChild(p); };
+    if(d.found===false){ add("Akun belum terdanai di Pi Testnet."); return; }
+    for(const b of d.balances||[]) add("Saldo TESTNET: "+b.balance+" "+b.asset+" (tidak bernilai uang, bukan Mainnet)");
+    if(!(d.transactions||[]).length) add("Belum ada transaksi Testnet untuk alamat ini.");
+    for(const tx of d.transactions||[]){
+      add((tx.successful?"✅":"❌")+" Ledger #"+tx.ledger+" · "+
+        new Date(tx.created_at).toLocaleString("id-ID")+" WIB · fee "+tx.fee_charged+
+        " · "+tx.operation_count+" operasi · hash "+String(tx.hash).slice(0,12)+"…");
+    }
+  }catch{ status.textContent="Pi Testnet API tidak dapat dihubungi. Tidak ada data dikarang."; }
+}
+const piTestnetBtn=document.querySelector("#pi-testnet-load");
+if(piTestnetBtn) piTestnetBtn.addEventListener("click",loadPiTestnetAccount);
+loadPiTestnetLedger();

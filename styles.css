@@ -220,3 +220,5 @@ textarea{resize:vertical;line-height:1.5}
 .agw-row{display:flex;align-items:center;gap:8px}
 .agw-row input{width:auto}
 #agw-intents button{width:auto;margin-top:6px}
+.poly-row{cursor:default;text-align:left}
+#pi-testnet-result p{margin:.35rem 0;word-break:break-word}

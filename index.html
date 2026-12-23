@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>AgentPay Wallet — Pi Mainnet Candidate</title>
   <meta name="description" content="AgentPay Wallet for Pi: Pi Login, market reference, and invoice safety check. Mainnet candidate, payments not enabled yet.">
-  <link rel="stylesheet" href="/styles.css?v=20261223d">
+  <link rel="stylesheet" href="/styles.css?v=20261223e">
   <script src="https://sdk.minepi.com/pi-sdk.js"></script>
 </head>
 <body>
@@ -128,6 +128,19 @@
         <p id="price-status" class="warn">Memuat harga pasar nyata…</p>
         <p class="warn">Harga pasar nyata hanya referensi. Bukan saldo atau aset milikmu.</p>
       </section>
+      <section class="card" aria-label="Pi Testnet riwayat transaksi"><span class="tag">Testnet · Bukan Mainnet · Pembayaran Mainnet Belum aktif</span>
+        <h2>🧪 Pi Testnet — riwayat transaksi</h2>
+        <p class="warn">Data nyata dari Pi Testnet API (<code>api.testnet.minepi.com</code>).
+          Masukkan <strong>alamat publik</strong> Testnet (diawali G) untuk melihat saldo
+          Test Pi &amp; riwayat transaksinya. <strong>Jangan</strong> masukkan seed/passphrase.
+          Test Pi tidak bernilai uang. Ini <strong>bukan</strong> saldo Mainnet dan pembayaran Mainnet tetap belum aktif.</p>
+        <p class="warn" id="pi-testnet-ledger">Memuat ledger Pi Testnet terakhir…</p>
+        <label>Alamat publik Pi Testnet (G…)
+          <input id="pi-testnet-account" type="text" maxlength="56" autocomplete="off" spellcheck="false" placeholder="G… (56 karakter)"></label>
+        <button type="button" id="pi-testnet-load" class="secondary">Lihat riwayat Testnet</button>
+        <p id="pi-testnet-status" class="status" role="status"></p>
+        <div id="pi-testnet-result"></div>
+      </section>
       <section class="card" aria-label="Keamanan"><span class="tag">Keamanan · Belum aktif</span>
         <h2>🛡️ Keamanan &amp; peringatan risiko</h2>
         <ul class="steps">
@@ -158,6 +171,7 @@
           <button type="button" class="cat-chip" data-cat="crypto">Crypto</button>
           <button type="button" class="cat-chip" data-cat="perpetual">Perpetual</button>
           <button type="button" class="cat-chip" data-cat="lintas">Lintas Swap</button>
+          <button type="button" class="cat-chip" data-cat="polymarket">Polymarket</button>
         </nav>
         <p class="risk-banner" role="note">⚠️ <strong>Peringatan risiko:</strong> harga saham/crypto bisa bergerak tajam (volatilitas). Crypto likuiditas tipis rawan slippage &amp; honeypot; saham AS di luar jam bursa = harga penutupan terakhir. Ini referensi saja, bukan saran keuangan. Trading Simulasi / belum aktif.</p>
         <p id="pasar-cat-note" class="warn" hidden></p>
@@ -195,6 +209,13 @@
           <button type="button" class="primary" disabled>Lintas Swap — Simulasi / belum aktif</button>
         </div>
 
+        <div id="polymarket-panel" hidden>
+          <p class="warn"><strong>Polymarket — data pasar prediksi nyata (referensi).</strong>
+            Harga Yes/No = probabilitas tersirat pasar. Bukan saran keuangan,
+            tidak ada trading/posisi di AgentPay.</p>
+          <div id="polymarket-list" class="asset-list"><p class="warn">Memuat Polymarket…</p></div>
+          <p class="warn" id="polymarket-status">Sumber: Polymarket Gamma API.</p>
+        </div>
         <div id="coin-detail" class="card stock-detail" hidden><span class="tag">Simulasi / Belum aktif</span>
           <div class="sd-head">
             <span id="coin-detail-logo" class="coin-badge coin-badge-detail" aria-hidden="true"></span>
@@ -288,11 +309,19 @@
           <select id="swap-from"><option>Pi</option><option>BTC</option><option>ETH</option><option>USDT</option><option>USDC</option></select>
         </label>
         <label>Jumlah
-          <input type="number" min="0" step="any" value="1" inputmode="decimal">
+          <input id="swap-amount" type="number" min="0" step="any" value="1" inputmode="decimal">
         </label>
+        <button type="button" class="secondary small" id="swap-flip">⇅ Tukar arah</button>
         <label>Ke
           <select id="swap-to"><option>USDT</option><option>Pi</option><option>BTC</option><option>ETH</option><option>USDC</option></select>
         </label>
+        <div class="sd-rows">
+          <p><span>Kurs (harga pasar nyata)</span><strong id="swap-rate">—</strong></p>
+          <p><span>Estimasi menerima (simulasi)</span><strong id="swap-estimate">—</strong></p>
+          <p><span>Biaya / slippage</span><strong>— (simulasi, belum aktif)</strong></p>
+          <p><span>Saldo</span><strong>Saldo tidak ditampilkan</strong></p>
+        </div>
+        <p class="warn" id="swap-note">Estimasi dari harga nyata Coinbase/CoinGecko. Swap asli belum aktif — tidak ada dana bergerak.</p>
         <button type="button" class="primary" disabled>Swap — Simulasi / belum aktif</button>
       </section>
       <section id="trading-futures-panel" class="card fut-detail" hidden><span class="tag">Simulasi / Belum aktif</span>
@@ -303,8 +332,8 @@
             <small id="fut-change">—</small></div>
         </div>
         <p class="warn"><strong>Simulasi / belum aktif.</strong> Tidak ada posisi,
-          margin, leverage, atau PnL asli. Funding tidak ditampilkan karena
-          tidak ada data funding nyata di aplikasi ini.</p>
+          margin, leverage, atau PnL asli. Funding, open interest &amp; volume
+          di bawah adalah data futures nyata OKX sebagai referensi.</p>
         <p class="risk-banner">⚠️ <strong>Risiko likuidasi:</strong> leverage memperbesar untung DAN rugi. Gerakan berlawanan sekitar 100÷leverage % bisa melikuidasi margin. Long/short di sini Simulasi / belum aktif — bukan saran keuangan.</p>
         <div class="chart-controls" data-chart-controls="fut-chart" role="group" aria-label="Grafik: timeframe dan jenis"><button type="button" class="chart-btn" data-chart-tf="5m">5m</button><button type="button" class="chart-btn" data-chart-tf="15m">15m</button><button type="button" class="chart-btn" data-chart-tf="1j">1j</button><button type="button" class="chart-btn" data-chart-tf="4j">4j</button><button type="button" class="chart-btn" data-chart-tf="1H">1H</button><button type="button" class="chart-btn" data-chart-tf="1M">1M</button><span class="chart-sep" aria-hidden="true"></span><button type="button" class="chart-btn" data-chart-type="candle">Candle</button><button type="button" class="chart-btn" data-chart-type="line">Garis</button><small class="chart-note" id="fut-chart-note"></small></div>
           <canvas id="fut-chart" class="price-chart" width="560" height="140" role="img" aria-label="Grafik harga futures referensi"></canvas>
@@ -340,6 +369,11 @@
           <p><span>Saldo</span><strong>Saldo tidak ditampilkan</strong></p>
           <p><span>Estimasi margin (simulasi)</span><strong id="fut-margin">—</strong></p>
           <p><span>Estimasi likuidasi kasar</span><strong id="fut-liq">—</strong></p>
+          <p><span>Funding rate (OKX nyata)</span><strong id="fut-funding">Memuat…</strong></p>
+          <p><span>Funding berikutnya</span><strong id="fut-next-funding">—</strong></p>
+          <p><span>Open interest (OKX nyata)</span><strong id="fut-oi">—</strong></p>
+          <p><span>Volume 24j futures (OKX)</span><strong id="fut-vol">—</strong></p>
+          <p><span>Bid / Ask (OKX)</span><strong id="fut-bidask">—</strong></p>
         </div>
         <div class="row">
           <button type="button" class="primary fut-long" disabled>Long — Simulasi / belum aktif</button>
@@ -501,7 +535,7 @@
               </section>
       <section class="card" data-lainnya-panel="riwayat" hidden><span class="tag">Simulasi / Belum aktif</span>
                 <h3>Riwayat</h3>
-                <p class="warn">Belum ada riwayat transaksi Mainnet. Pembayaran belum aktif.</p>
+                <p class="warn">Belum ada riwayat transaksi Mainnet. Pembayaran belum aktif. Riwayat Pi <strong>Testnet</strong> bisa dilihat di Beranda → Pi Testnet (alamat publik G…).</p>
               </section>
       <section data-lainnya-panel="terminal3" hidden class="card" aria-label="Privasi Terminal 3"><span class="tag" id="t3-tag">Belum aktif</span>
               <h2>Privasi Terminal 3</h2>
