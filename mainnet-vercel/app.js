@@ -293,17 +293,20 @@ function d1aiReply(raw, history) {
   const coins = d1aiFindCoins(text);
   // General-assistant topics (jualan, hitung, caption, scam link, kredit…)
   // win over the trading/market intents below.
-  const ctx = window.D1AI ? window.D1AI.resolveContext(history || [], text) : null;
-  const followUp = !!(ctx && ctx.topic && ctx.followUp);
-  if (window.D1AI && (followUp || /caption|ide (bisnis|usaha)|peluang (usaha|bisnis)|usaha apa|bisnis apa|jualan apa|usaha sampingan|usaha modal|rencana bisnis|business plan|proposal usaha|strategi jualan|laporan penjualan|rekap penjualan|surat lamaran|resep|masak|belajar|pelajaran|motivasi|semangat|menyerah|hitung|https?:\/\/|www\.|kredit|premium|langganan|harga jual|untung berapa|bikin untung|selain itu|yang lain|yang mana|maksudnya|tanya apa|bisa apa aja|airdrop|potensial|potential|tugas harian|quest|garapan|testnet|faucet|puisi|pantun|coding|terjemah|kenapa|mengapa|bagaimana|siapa|kapan|cuaca|sakit|obat/.test(t))) {
-    const brain = window.D1AI.brainReply(text, history || []);
-    if (brain) return brain;
-  }
-  // Continuation of a business thread ("modal 500rb", "di kampung")
-  // must never fall into the trading/BTC branch below.
-  if (window.D1AI && ctx && ctx.topic === "usaha" && !coins.length &&
-      !/\blong\b|\bshort\b|leverage|futures|take profit/.test(t)) {
-    const brain = window.D1AI.brainReply(text, history || []);
+  // Brain first, with live market/news snapshot: it owns conversation
+  // context for EVERY topic (follow-ups, typos like "stop lose",
+  // statements like "platform resmi sudah jalan", "ya/sudah/nomor 2")
+  // and returns null only for live-data replies it cannot ground.
+  const brainCtx = {
+    history: history || [],
+    market: Object.fromEntries(COINS.filter((c) => prices[c.key])
+      .map((c) => [c.sym, { usd: prices[c.key].usd, change24h: prices[c.key].change24h }])),
+    news: (typeof newsItems !== "undefined" ? newsItems : [])
+      .map((n) => ({ title: n.title, category: n.category, source: n.source }))
+  };
+  const ctx = window.D1AI ? window.D1AI.resolveContext(brainCtx, text) : null;
+  if (window.D1AI) {
+    const brain = window.D1AI.brainReply(text, brainCtx);
     if (brain) return brain;
   }
   if (/^(halo|hai|hei|hello|hi|assalamualaikum|pagi|siang|sore|malam)\b/.test(t) && !coins.length) {
@@ -318,7 +321,7 @@ function d1aiReply(raw, history) {
     return "Kabar baik, siap membantu 🤖 Saya D1 AI, asisten panduan AgentPay. " +
       "Tanya harga saham/crypto, berita, risiko trading, keamanan, atau cara cek invoice ya.";
   }
-  if (/long|short|take profit|\btp\b|stop loss|\bsl\b|leverage|likuidasi|liquid|margin|futures|perpetual/.test(t) || (/modal/.test(t) && coins.length)) {
+  if (/long|short|take profit|\btp\b|stop loss|stop lose|\bsl\b|leverage|likuidasi|liquid|margin|futures|perpetual|platform resmi/.test(t) || (/modal/.test(t) && coins.length)) {
     return d1aiTradingReply(t, coins);
   }
   if (/tren|trending|topik.*(ramai|naik|hangat)|bakal ramai|prediksi topik/.test(t) && window.D1AI) {
@@ -333,7 +336,7 @@ function d1aiReply(raw, history) {
   if (/(naik|turun|bullish|bearish).*(besok|nanti|sekarang|bakal|akan|bisa)|bakal (naik|turun)|prediksi|ramalan|target harga/.test(t)) {
     const coin = coins[0];
     if (!coin && ctx && ctx.topic && ctx.topic !== "harga" && ctx.topic !== "trading") {
-      const brain = window.D1AI.brainReply(text, history || []);
+      const brain = window.D1AI.brainReply(text, brainCtx);
       if (brain) return brain;
     }
     const base = coin ? d1aiPriceLine(coin) :
@@ -443,7 +446,7 @@ function d1aiReply(raw, history) {
       "atau seed phrase ke siapa pun.";
   }
   if (window.D1AI) {
-    const brain = window.D1AI.brainReply(text, history || []);
+    const brain = window.D1AI.brainReply(text, brainCtx);
     if (brain) return brain;
   }
   if (ctx && ctx.topic === "usaha") {
