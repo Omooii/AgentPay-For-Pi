@@ -857,7 +857,7 @@ test("D1 AI brain: airdrop tasks + general chat; every chat deducts credit", () 
   assert.equal(D1AI.spendForChat(s, "tugas airdrop apa").ok, true);
   assert.equal(s.credits, 0);
   assert.equal(D1AI.spendForChat(s, "satu lagi").ok, false);
-  assert.match(appJs, /spendForChat\(d1aiState, clean\)/);
+  assert.match(appJs, /spendForChat\(d1aiState, clean, Date\.now\(\), history\)/);
 });
 
 test("D1 AI trending prediction: grounded scoring, honest uncertainty", () => {
@@ -1034,4 +1034,41 @@ test("futures OKX + Polymarket parsers, swap quote UI honest", async () => {
   assert.match(html,/id="swap-estimate"/); assert.match(html,/id="fut-funding"/);
   assert.match(html,/data futures nyata OKX/);
   assert.ok(!/Funding tidak ditampilkan/.test(html));
+});
+
+test("D1 AI long context: business follow-ups stay on business, never BTC", () => {
+  const h = [];
+  const a1 = D1AI.brainReply("peluang usaha apa yang bagus", h);
+  assert.match(a1, /Ide usaha \/ peluang usaha/);
+  assert.ok(a1.length > 900, "long detailed answer");
+  h.push({ role: "user", text: "peluang usaha apa yang bagus" },
+         { role: "bot", text: a1 });
+  const a2 = D1AI.brainReply("selain itu usaha apa yang bikin untung", h);
+  assert.match(a2, /Masih soal usaha/);
+  assert.match(a2, /Frozen food/); // next alternative set, not a repeat
+  assert.doesNotMatch(a2, /BTC|Bitcoin|leverage|likuidasi/i);
+  h.push({ role: "user", text: "selain itu usaha apa yang bikin untung" },
+         { role: "bot", text: a2 });
+  const a3 = D1AI.brainReply("yang mana maksudnya", h);
+  assert.match(a3, /soal usaha/);
+  assert.doesNotMatch(a3, /BTC|Bitcoin/i);
+  const a4 = D1AI.brainReply("selain itu yang bikin untung apa", h);
+  assert.match(a4, /usaha/);
+  assert.doesNotMatch(a4, /BTC|Bitcoin|take profit/i);
+  const a5 = D1AI.brainReply("modal aku 500rb", h);
+  assert.match(a5, /modal Rp500\.000/);
+  assert.match(a5, /Rp300\.000/);
+  // explicit topic switch still wins over sticky context
+  assert.equal(D1AI.detectTopic("harga BTC berapa"), "harga");
+  assert.equal(D1AI.resolveContext(h, "selain itu").topic, "usaha");
+  assert.equal(D1AI.isFollowUp("selain itu yang bikin untung apa"), true);
+  // chat history persists through state normalization (capped, sanitized)
+  const st = D1AI.normalizeState({ chat: [...h, { role: "x", text: "bad" },
+    { role: "user", text: "lanjut" }] });
+  assert.equal(st.chat.at(-1).text, "lanjut");
+  assert.ok(st.chat.every((m) => m.role === "user" || m.role === "bot"));
+  // app routing passes history and bare "modal" is not a BTC trade
+  assert.match(appJs, /d1aiReply\(clean, history\)/);
+  assert.match(appJs, /d1aiState\.chat = d1aiState\.chat\.slice\(-24\)/);
+  assert.doesNotMatch(appJs, /perpetual\|modal/);
 });

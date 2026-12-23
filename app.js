@@ -287,14 +287,23 @@ function d1aiTradingReply(t, coins) {
     "posisi asli yang dibuka di sini. Mau saya hitungkan dengan modal dan leverage " +
     "tertentu? Sebutkan saja, mis. 'modal 200rb leverage 5x TP 50rb'.";
 }
-function d1aiReply(raw) {
+function d1aiReply(raw, history) {
   const text = String(raw || "").trim();
   const t = text.toLowerCase();
   const coins = d1aiFindCoins(text);
   // General-assistant topics (jualan, hitung, caption, scam link, kredit…)
   // win over the trading/market intents below.
-  if (window.D1AI && /caption|ide (bisnis|usaha)|usaha apa|bisnis apa|jualan apa|rencana bisnis|business plan|proposal usaha|strategi jualan|laporan penjualan|rekap penjualan|surat lamaran|resep|masak|belajar|pelajaran|motivasi|semangat|menyerah|hitung|https?:\/\/|www\.|kredit|premium|langganan|harga jual|untung berapa|tanya apa|bisa apa aja|airdrop|potensial|potential|tugas harian|quest|garapan|testnet|faucet|puisi|pantun|coding|resep|terjemah|kenapa|mengapa|bagaimana|siapa|kapan|cuaca|sakit|obat/.test(t)) {
-    const brain = window.D1AI.brainReply(text);
+  const ctx = window.D1AI ? window.D1AI.resolveContext(history || [], text) : null;
+  const followUp = !!(ctx && ctx.topic && ctx.followUp);
+  if (window.D1AI && (followUp || /caption|ide (bisnis|usaha)|peluang (usaha|bisnis)|usaha apa|bisnis apa|jualan apa|usaha sampingan|usaha modal|rencana bisnis|business plan|proposal usaha|strategi jualan|laporan penjualan|rekap penjualan|surat lamaran|resep|masak|belajar|pelajaran|motivasi|semangat|menyerah|hitung|https?:\/\/|www\.|kredit|premium|langganan|harga jual|untung berapa|bikin untung|selain itu|yang lain|yang mana|maksudnya|tanya apa|bisa apa aja|airdrop|potensial|potential|tugas harian|quest|garapan|testnet|faucet|puisi|pantun|coding|terjemah|kenapa|mengapa|bagaimana|siapa|kapan|cuaca|sakit|obat/.test(t))) {
+    const brain = window.D1AI.brainReply(text, history || []);
+    if (brain) return brain;
+  }
+  // Continuation of a business thread ("modal 500rb", "di kampung")
+  // must never fall into the trading/BTC branch below.
+  if (window.D1AI && ctx && ctx.topic === "usaha" && !coins.length &&
+      !/\blong\b|\bshort\b|leverage|futures|take profit/.test(t)) {
+    const brain = window.D1AI.brainReply(text, history || []);
     if (brain) return brain;
   }
   if (/^(halo|hai|hei|hello|hi|assalamualaikum|pagi|siang|sore|malam)\b/.test(t) && !coins.length) {
@@ -309,7 +318,7 @@ function d1aiReply(raw) {
     return "Kabar baik, siap membantu 🤖 Saya D1 AI, asisten panduan AgentPay. " +
       "Tanya harga saham/crypto, berita, risiko trading, keamanan, atau cara cek invoice ya.";
   }
-  if (/long|short|take profit|\btp\b|stop loss|\bsl\b|leverage|likuidasi|liquid|margin|futures|perpetual|modal/.test(t)) {
+  if (/long|short|take profit|\btp\b|stop loss|\bsl\b|leverage|likuidasi|liquid|margin|futures|perpetual/.test(t) || (/modal/.test(t) && coins.length)) {
     return d1aiTradingReply(t, coins);
   }
   if (/tren|trending|topik.*(ramai|naik|hangat)|bakal ramai|prediksi topik/.test(t) && window.D1AI) {
@@ -323,8 +332,12 @@ function d1aiReply(raw) {
   }
   if (/(naik|turun|bullish|bearish).*(besok|nanti|sekarang|bakal|akan|bisa)|bakal (naik|turun)|prediksi|ramalan|target harga/.test(t)) {
     const coin = coins[0];
+    if (!coin && ctx && ctx.topic && ctx.topic !== "harga" && ctx.topic !== "trading") {
+      const brain = window.D1AI.brainReply(text, history || []);
+      if (brain) return brain;
+    }
     const base = coin ? d1aiPriceLine(coin) :
-      "BTC dan saham bisa saya cek harganya sekarang dari data nyata di Pasar.";
+      "Sebutkan asetnya ya (mis. BTC, ETH, saham NVDA), saya cek harganya dari data nyata di Pasar.";
     return base + " Soal bakal naik atau turun: tidak ada yang bisa menjamin — " +
       "harga digerakkan berita, likuiditas, dan sentimen, bisa berbalik cepat. " +
       "⚠️ Jangan pakai leverage besar mengejar prediksi; risiko likuidasi nyata. " +
@@ -430,10 +443,16 @@ function d1aiReply(raw) {
       "atau seed phrase ke siapa pun.";
   }
   if (window.D1AI) {
-    const brain = window.D1AI.brainReply(text);
+    const brain = window.D1AI.brainReply(text, history || []);
     if (brain) return brain;
   }
-  return "Biar saya jawab tepat, maksudmu yang mana? Contoh: \"harga BTC berapa\" " +
+  if (ctx && ctx.topic === "usaha") {
+    return "Kita sedang membahas peluang usaha. Mau lanjut yang mana: " +
+      "\"selain itu usaha apa lagi\", \"modal 500rb cocoknya apa\", atau " +
+      "sebutkan lokasimu (dekat sekolah/kantor/kampung)? Saya jawab " +
+      "nyambung dari obrolan usaha tadi.";
+  }
+  return "Biar saya jawab tepat, maksudmu yang mana? Contoh: \"peluang usaha modal kecil\" " +
     "(harga crypto), \"saham NVDA\" (saham asli), \"long TP 50rb modal 100rb " +
     "leverage 5x\" (hitung risiko trading), \"berita terbaru\", \"tips keamanan\", " +
     "atau \"cara cek invoice\". Ketik salah satunya, atau sebut nama asetnya ya.";
@@ -531,8 +550,10 @@ function d1aiAsk(text) {
   const clean = String(text || "").trim().slice(0, 300);
   if (!clean) return;
   d1aiAddMsg(clean, "user");
+  const history = (d1aiState && Array.isArray(d1aiState.chat))
+    ? d1aiState.chat.slice(-24) : [];
   if (d1aiState && window.D1AI) {
-    const spend = window.D1AI.spendForChat(d1aiState, clean);
+    const spend = window.D1AI.spendForChat(d1aiState, clean, Date.now(), history);
     if (!spend.ok) {
       d1aiSave(); d1aiRenderCredits(spend.reason);
       d1aiAddMsg("🪙 " + spend.reason, "bot");
@@ -547,7 +568,14 @@ function d1aiAsk(text) {
   // bubble per project). Credit was already deducted once above.
   const steps = (window.D1AI && window.D1AI.isAirdropPotentialQuery(clean.toLowerCase()))
     ? window.D1AI.airdropHotSteps()
-    : ["🤔 Berpikir… 🔎 memeriksa data aplikasi…", d1aiReply(clean)];
+    : ["🤔 Berpikir… 🔎 memeriksa data aplikasi…", d1aiReply(clean, history)];
+  if (d1aiState) {
+    if (!Array.isArray(d1aiState.chat)) d1aiState.chat = [];
+    d1aiState.chat.push({ role: "user", text: clean });
+    d1aiState.chat.push({ role: "bot", text: String(steps[steps.length - 1] || "").slice(0, 1200) });
+    d1aiState.chat = d1aiState.chat.slice(-24);
+    d1aiSave();
+  }
   let i = 0;
   const nextStep = () => {
     if (i >= steps.length) return;
