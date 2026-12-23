@@ -1,0 +1,671 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>AgentPay Wallet — Pi Mainnet Candidate</title>
+  <meta name="description" content="AgentPay Wallet for Pi: Pi Login, market reference, and invoice safety check. Mainnet candidate, payments not enabled yet.">
+  <link rel="stylesheet" href="/styles.css?v=20261223d">
+  <script src="https://sdk.minepi.com/pi-sdk.js"></script>
+</head>
+<body>
+  <svg class="sprite" aria-hidden="true" focusable="false">
+    <symbol id="icon-wallet" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h13a1 1 0 0 1 1 1v2"/><path d="M3 7v10a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1H5a2 2 0 0 1-2-2Z"/><circle cx="16.5" cy="14" r="1.1" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="icon-store" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v9a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-9"/><path d="M3 6.5 4.6 3h14.8L21 6.5a2.6 2.6 0 0 1-5.2.4 2.9 2.9 0 0 1-5.6 0A2.6 2.6 0 0 1 3 6.5Z"/><path d="M9.5 20v-5h5v5"/></symbol>
+    <symbol id="icon-pay" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></symbol>
+    <symbol id="icon-swap" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4 3.5 7.5 7 11"/><path d="M3.5 7.5H20M17 13l3.5 3.5L17 20"/><path d="M20.5 16.5H4"/></symbol>
+    <symbol id="icon-stake" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.2" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="icon-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></symbol>
+    <symbol id="icon-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 9-8 9 8"/><path d="M5 10v10h14V10"/></symbol>
+    <symbol id="icon-chart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16h16"/><path d="m7 15 4-5 3 3 5-7"/></symbol>
+    <symbol id="icon-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+    <symbol id="icon-scan" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16"/></symbol>
+    <symbol id="icon-more" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></symbol>
+    <!-- Coin logos: local inline SVG (CSP-safe, no hotlink), letter fallback behind -->
+    <symbol id="agentpay-logo" viewBox="0 0 48 48"><rect width="48" height="48" rx="13" fill="#123c69"/><path d="M24 7 38 13v10c0 9-5.7 14.8-14 18C15.7 37.8 10 32 10 23V13Z" fill="#18b7a6"/><path d="m17 24 5 5 10-11" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="coin-pi" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#f5b942"/><text x="12" y="17.5" text-anchor="middle" font-family="Georgia,serif" font-size="14" font-weight="800" fill="#4c1d95">π</text></symbol>
+    <symbol id="coin-usdt" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#26a17b"/><text x="12" y="17.5" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="800" fill="#fff">₮</text></symbol>
+    <symbol id="coin-usdc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#2775ca"/><path d="M7.2 5.6A8 8 0 0 0 7.2 18.4M16.8 5.6A8 8 0 0 1 16.8 18.4" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/><text x="12" y="16.8" text-anchor="middle" font-family="Arial,sans-serif" font-size="11" font-weight="800" fill="#fff">$</text></symbol>
+    <symbol id="coin-btc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#f7931a"/><text x="12" y="17.5" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="800" fill="#fff">₿</text></symbol>
+    <symbol id="coin-eth" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#627eea"/><path d="M12 3.5 17.5 12 12 15.2 6.5 12Z" fill="#fff" opacity=".85"/><path d="M12 16.8 17.5 13.4 12 20.5 6.5 13.4Z" fill="#fff"/></symbol>
+    <symbol id="coin-sol" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#14151a"/><path d="M7 7.2h10.5L15 10H4.5Z" fill="#9945ff"/><path d="M7 10.6h10.5L15 13.4H4.5Z" fill="#19fb9b"/><path d="M7 14h10.5L15 16.8H4.5Z" fill="#03e1ff"/></symbol>
+    <symbol id="coin-bnb" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#f0b90b"/><path d="M12 5.5 14.5 8 12 10.5 9.5 8Z M12 13.5 14.5 16 12 18.5 9.5 16Z M5.5 12 8 9.5 10.5 12 8 14.5Z M13.5 12 16 9.5 18.5 12 16 14.5Z" fill="#fff"/></symbol>
+    <symbol id="coin-xrp" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#111"/><path d="M6.5 7.5c2.4 3.4 3.6 5.2 5.5 5.2s3.1-1.8 5.5-5.2M6.5 16.5c2.4-3.4 3.6-5.2 5.5-5.2s3.1 1.8 5.5 5.2" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round"/></symbol>
+    <symbol id="coin-doge" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#c2a633"/><text x="12" y="17.5" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="800" fill="#fff">Ð</text></symbol>
+    <!-- Real-stock logos: local inline SVG company marks (CSP-safe) -->
+    <symbol id="stock-nvda" viewBox="0 0 24 24"><rect width="24" height="24" rx="6" fill="#76b900"/><path d="M5 8.5c2.8-2.6 7.2-2.6 10 0-2.8 2.6-7.2 2.6-10 0Z" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="10" cy="8.5" r="1.7" fill="#fff"/><path d="M5 15.5h9M5 18.5h6" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="stock-aapl" viewBox="0 0 24 24"><rect width="24" height="24" rx="6" fill="#111"/><path d="M15.8 6.2c-.9.1-1.9.6-2.5 1.3-.6-.8-1.7-1.3-2.8-1.2C8.1 6.5 6.4 8.6 6.6 11.4c.2 3.4 2.4 7 4.1 7 1 0 1.4-.6 2.5-.6s1.5.6 2.5.6c1.6 0 3.4-3.2 3.8-4.9-1.2-.5-2-1.7-2-3.1 0-1.5.9-2.7 1.9-3.3-.9-1.2-2.2-1.9-3.6-1.9Z" fill="#fff"/><path d="M13.4 5.6c.1-1.3 1-2.5 2.3-2.9.2 1.4-.8 2.8-2.3 2.9Z" fill="#fff"/></symbol>
+    <symbol id="stock-msft" viewBox="0 0 24 24"><rect width="24" height="24" rx="6" fill="#fff"/><rect x="5" y="5" width="6.4" height="6.4" fill="#f25022"/><rect x="12.6" y="5" width="6.4" height="6.4" fill="#7fba00"/><rect x="5" y="12.6" width="6.4" height="6.4" fill="#00a4ef"/><rect x="12.6" y="12.6" width="6.4" height="6.4" fill="#ffb900"/></symbol>
+    <symbol id="stock-amzn" viewBox="0 0 24 24"><rect width="24" height="24" rx="6" fill="#131921"/><text x="12" y="14.5" text-anchor="middle" font-family="Arial,sans-serif" font-size="13" font-weight="800" fill="#fff">a</text><path d="M6 16.8c3.8 2.2 8.2 2.2 12 0" fill="none" stroke="#ff9900" stroke-width="1.9" stroke-linecap="round"/><path d="M16.6 15.4 18.4 16.7l-2 .7" fill="none" stroke="#ff9900" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="stock-googl" viewBox="0 0 24 24"><rect width="24" height="24" rx="6" fill="#fff"/><text x="12" y="17.5" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" font-weight="800" fill="#4285f4">G</text><path d="M12 12h6.5" stroke="#ea4335" stroke-width="2.2" stroke-linecap="round"/></symbol>
+    <symbol id="stock-meta" viewBox="0 0 24 24"><rect width="24" height="24" rx="6" fill="#fff"/><path d="M7 16.5c-1.8 0-3-1.6-3-3.7C4 9.9 5.8 7.5 8 7.5c3.4 0 4.6 6 7.4 6 1.7 0 2.9-1.5 2.9-3.4 0-1.7-1.1-3-2.7-3" fill="none" stroke="#0082fb" stroke-width="2.4" stroke-linecap="round"/></symbol>
+    <symbol id="stock-tsla" viewBox="0 0 24 24"><rect width="24" height="24" rx="6" fill="#cc0000"/><path d="M12 5v13M5.5 7.2C8 6 16 6 18.5 7.2M8.5 10.5 12 8.8l3.5 1.7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </svg>
+
+  <!-- 1) Brief loading -->
+  <div id="loading" class="loading" role="status" aria-label="Memuat AgentPay">
+    <div class="logo" aria-hidden="true"><svg class="brand-logo"><use href="#agentpay-logo"></use></svg></div>
+    <p>AgentPay Wallet</p>
+    <div class="spinner" aria-hidden="true"></div>
+  </div>
+
+  <!-- 2) Single login screen: no menus before login -->
+  <main id="login-screen" class="screen" hidden>
+    <div class="logo" aria-hidden="true"><svg class="brand-logo"><use href="#agentpay-logo"></use></svg></div>
+    <h1>AgentPay Wallet</h1>
+    <p class="tagline">Bayar dengan Pi, diperiksa agent dulu.</p>
+    <p class="badge">Pi Mainnet Candidate · Pembayaran belum aktif</p>
+    <button type="button" class="lang-toggle login-lang" data-lang-toggle aria-label="Bahasa: Indonesia. Ganti ke English">ID</button>
+    <button id="login" type="button" class="primary">Login dengan Pi</button>
+    <p id="auth-status" class="status" role="status">Buka di Pi Browser, lalu tekan Login. Login hanya memakai Pi SDK.</p>
+    <p class="fine">Autentikasi hanya Pi SDK. Pemeriksaan sandbox Terminal 3 terpisah dan bukan login. Agent tidak pernah meminta passphrase, private key, atau seed phrase.
+      Tidak ada saldo ditampilkan dan tidak ada dana bergerak pada tahap ini.</p>
+    <p class="links"><a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms of Service</a></p>
+  </main>
+
+  <!-- 3) Inside UI after verified Pi Login: same structure as the approved
+       Testnet AgentPay Wallet, Mainnet-honest (simulation / not active). -->
+  <main id="home-screen" class="app" hidden>
+    <header class="topbar">
+      <div class="logo small" aria-hidden="true"><svg class="brand-logo"><use href="#agentpay-logo"></use></svg></div>
+      <label class="search-box"><svg class="icon" aria-hidden="true"><use href="#icon-search"></use></svg>
+        <input id="asset-search" type="search" placeholder="Cari saham / crypto (NVDA, BTC…)" aria-label="Cari saham atau crypto"></label>
+      <button type="button" class="lang-toggle" data-lang-toggle aria-label="Bahasa: Indonesia. Ganti ke English">ID</button>
+      <button type="button" id="notif-bell" class="notif-bell" aria-label="Notifikasi" aria-expanded="false" aria-controls="notif-panel">🔔<span id="notif-badge" class="notif-badge" hidden>0</span></button>
+      <span class="user-chip" id="username">Pengguna Pi</span>
+    </header>
+    <p class="badge">AgentPay Wallet · Pi Mainnet Candidate · Pembayaran belum aktif</p>
+    <section id="notif-panel" class="card" hidden aria-label="Notifikasi"><span class="tag">Notifikasi dalam aplikasi · Belum aktif</span>
+      <div class="live-head"><h2>🔔 Notifikasi</h2>
+        <button type="button" id="notif-read" class="secondary small">Tandai dibaca</button></div>
+      <div id="notif-list" class="notif-list"><p class="warn">Memuat notifikasi dari data nyata…</p></div>
+      <p class="warn">Notifikasi dalam aplikasi dari harga &amp; berita nyata — bukan push notification. Pembayaran Pi belum aktif.</p>
+    </section>
+
+    <!-- BERANDA -->
+    <div class="tab-panel" data-panel="beranda">
+      <section class="balance-card" aria-label="Rekening AgentPay"><span class="tag">Belum aktif</span>
+        <p class="label"><svg class="icon" aria-hidden="true"><use href="#icon-wallet"></use></svg>Rekening AgentPay</p>
+        <p class="account-name">Halo, <strong id="username-home">Pengguna Pi</strong></p>
+        <p class="balance">— <small>Saldo Pi tidak ditampilkan</small></p>
+        <p class="warn">Pembayaran Mainnet belum aktif. Tidak ada saldo, posisi, poin,
+          atau merchant asli yang ditampilkan pada tahap kandidat ini.</p>
+        <nav class="action-grid" aria-label="Menu utama">
+          <button type="button" class="action-btn" data-goto="lainnya" data-lainnya-mode="deposit"><span class="action-circle"><svg class="icon" aria-hidden="true"><use href="#icon-pay"></use></svg></span>Tambah dana</button>
+          <button type="button" class="action-btn" data-goto="dompet"><span class="action-circle"><svg class="icon" aria-hidden="true"><use href="#icon-send"></use></svg></span>Kirim</button>
+          <button type="button" class="action-btn" data-goto="pay"><span class="action-circle"><svg class="icon" aria-hidden="true"><use href="#icon-scan"></use></svg></span>Pindai</button>
+          <button type="button" class="action-btn" data-goto="pay"><span class="action-circle"><svg class="icon" aria-hidden="true"><use href="#icon-pay"></use></svg></span>Kartu</button>
+          <button type="button" class="action-btn" data-goto="lainnya" data-lainnya-mode="earn"><span class="action-circle"><svg class="icon" aria-hidden="true"><use href="#icon-stake"></use></svg></span>Earn</button>
+          <button type="button" class="action-btn" data-goto="trading" data-trading-mode="futures"><span class="action-circle"><svg class="icon" aria-hidden="true"><use href="#icon-chart"></use></svg></span>Futures</button>
+          <button type="button" class="action-btn" data-goto="pay"><span class="action-circle"><svg class="icon" aria-hidden="true"><use href="#icon-store"></use></svg></span>DApp</button>
+          <button type="button" class="action-btn" data-goto="lainnya"><span class="action-circle"><svg class="icon" aria-hidden="true"><use href="#icon-more"></use></svg></span>Lainnya</button>
+        </nav>
+      </section>
+      <section class="promo" aria-label="Agent penjaga pembayaran"><span class="tag">Belum aktif</span>
+        <div><h2>Agent penjaga pembayaran</h2>
+        <p>Merchant, jumlah, batas belanja, kedaluwarsa, dan replay diperiksa
+           sebelum pembayaran Pi dibuat.</p></div>
+        <button type="button" class="promo-badge" data-goto="pay">Cek<br><small>invoice</small></button>
+      </section>
+      <section class="promo" aria-label="D1 AI asisten"><span class="tag">Kredit gratis · Pembayaran Pi belum aktif</span>
+        <div><h2>🤖 D1 AI — tanya apa saja</h2>
+        <p>Asisten jualan &amp; panduan: caption, hitung untung, ide usaha,
+           cek link penipuan, harga nyata. Klaim kredit gratis tiap hari,
+           beli paket, atau Premium tanpa batas.</p></div>
+        <button type="button" class="promo-badge" id="d1ai-open-home">Chat<br><small>D1 AI</small></button>
+      </section>
+      <section class="promo" aria-label="Agentic Wallet"><span class="tag">Prototype · Simulasi · Belum aktif</span>
+        <div><h2>🤖 Agentic Wallet</h2>
+        <p>Agent hanya mengusulkan pembayaran dalam batas &amp; allowlist
+           yang kamu atur. Tanpa kunci, tanpa WD, kamu yang menyetujui.</p></div>
+        <button type="button" class="promo-badge" data-goto="dompet">Atur<br><small>batas</small></button>
+      </section>
+      <section class="card" aria-label="Ringkasan pasar"><span class="tag">Harga referensi · Belum aktif</span>
+        <h2><svg class="icon icon-h" aria-hidden="true"><use href="#icon-chart"></use></svg>Pergerakan pasar nyata</h2>
+        <div class="chart-controls" data-chart-controls="price-chart" role="group" aria-label="Grafik: timeframe dan jenis"><button type="button" class="chart-btn" data-chart-tf="5m">5m</button><button type="button" class="chart-btn" data-chart-tf="15m">15m</button><button type="button" class="chart-btn" data-chart-tf="1j">1j</button><button type="button" class="chart-btn" data-chart-tf="4j">4j</button><button type="button" class="chart-btn" data-chart-tf="1H">1H</button><button type="button" class="chart-btn" data-chart-tf="1M">1M</button><span class="chart-sep" aria-hidden="true"></span><button type="button" class="chart-btn" data-chart-type="candle">Candle</button><button type="button" class="chart-btn" data-chart-type="line">Garis</button><small class="chart-note" id="price-chart-note"></small></div>
+          <canvas id="price-chart" class="price-chart" width="560" height="140" role="img" aria-label="Grafik harga saham NVDA referensi nyata"></canvas>
+        <div id="market-summary" class="asset-list"></div>
+        <p id="price-status" class="warn">Memuat harga pasar nyata…</p>
+        <p class="warn">Harga pasar nyata hanya referensi. Bukan saldo atau aset milikmu.</p>
+      </section>
+      <section class="card" aria-label="Keamanan"><span class="tag">Keamanan · Belum aktif</span>
+        <h2>🛡️ Keamanan &amp; peringatan risiko</h2>
+        <ul class="steps">
+          <li><strong>Jangan pernah</strong> bagikan seed phrase, passphrase, private key, atau kode OTP — ke siapa pun, termasuk yang mengaku admin.</li>
+          <li>Verifikasi merchant &amp; invoice sebelum bayar; waspada link/connect wallet palsu dan janji profit pasti.</li>
+          <li>Likuiditas tipis = harga mudah dimainkan, slippage besar, rawan honeypot/rug.</li>
+        </ul>
+        <div class="row">
+          <button type="button" class="secondary small" data-goto="lainnya" data-lainnya-mode="terminal3">Privasi Terminal 3</button>
+          <button type="button" class="secondary small" data-goto="lainnya" data-lainnya-mode="privcheck">PrivCheck</button>
+        </div>
+      </section>
+      <section class="card" aria-label="Berita saham dan BTC"><span class="tag">Berita nyata · Belum aktif</span>
+        <h2>Berita saham &amp; BTC</h2>
+        <div id="news-list" class="news-list"><p class="warn">Memuat berita…</p></div>
+        <p id="news-status" class="warn">Sumber: CNBC Markets (saham) dan Cointelegraph (BTC).</p>
+      </section>
+    </div>
+
+    <!-- PASAR -->
+    <div class="tab-panel" data-panel="pasar" hidden>
+      <section class="card"><span class="tag">Simulasi / Belum aktif</span>
+        <h2><svg class="icon icon-h" aria-hidden="true"><use href="#icon-chart"></use></svg>Pasar, aset &amp; produk</h2>
+        <p class="warn">Harga pasar nyata sebagai referensi. Produk di bawah ini
+          <strong>Simulasi / belum aktif</strong> untuk Mainnet.</p>
+        <nav class="category-chips" aria-label="Kategori pasar">
+          <button type="button" class="cat-chip active" data-cat="saham">Saham AS</button>
+          <button type="button" class="cat-chip" data-cat="crypto">Crypto</button>
+          <button type="button" class="cat-chip" data-cat="perpetual">Perpetual</button>
+          <button type="button" class="cat-chip" data-cat="lintas">Lintas Swap</button>
+        </nav>
+        <p class="risk-banner" role="note">⚠️ <strong>Peringatan risiko:</strong> harga saham/crypto bisa bergerak tajam (volatilitas). Crypto likuiditas tipis rawan slippage &amp; honeypot; saham AS di luar jam bursa = harga penutupan terakhir. Ini referensi saja, bukan saran keuangan. Trading Simulasi / belum aktif.</p>
+        <p id="pasar-cat-note" class="warn" hidden></p>
+        <h3 id="pasar-list-title">Saham AS Populer</h3>
+        <p class="warn" id="pasar-list-note">Saham asli AS, harga referensi nyata dari Nasdaq. Bukan token kripto dan bukan saham tokenisasi. Trading saham <strong>Simulasi / belum aktif</strong> — tidak ada kepemilikan, custody, atau order asli.</p>
+        <div class="asset-list" id="asset-list"></div>
+        <div id="lintas-swap" class="lintas-swap" hidden>
+          <p class="warn"><strong>Lintas swap berbagai koin crypto — Simulasi / belum aktif.</strong>
+            Kurs dari harga nyata Coinbase/CoinGecko. Tidak ada swap, bridge,
+            atau dana asli yang bergerak.</p>
+          <label>Dari koin
+            <select id="lintas-from"></select>
+          </label>
+          <label>Chain asal
+            <select id="lintas-from-chain"></select>
+          </label>
+          <label>Jumlah
+            <input id="lintas-amount" type="number" min="0" step="any" value="1" inputmode="decimal">
+          </label>
+          <button type="button" class="secondary small" id="lintas-flip">⇅ Tukar arah</button>
+          <label>Ke koin
+            <select id="lintas-to"></select>
+          </label>
+          <label>Chain tujuan
+            <select id="lintas-to-chain"></select>
+          </label>
+          <div class="sd-rows">
+            <p><span>Kurs (harga nyata)</span><strong id="lintas-rate">—</strong></p>
+            <p><span>Estimasi menerima</span><strong id="lintas-estimate">—</strong></p>
+            <p><span>Rute</span><strong id="lintas-route">—</strong></p>
+            <p><span>Biaya jaringan</span><strong>— (simulasi, belum aktif)</strong></p>
+            <p><span>Saldo</span><strong>Saldo tidak ditampilkan</strong></p>
+          </div>
+          <p class="risk-banner">⚠️ Risiko lintas chain: salah chain/alamat bisa membuat dana hilang permanen di swap asli. Di sini Simulasi / belum aktif.</p>
+          <button type="button" class="primary" disabled>Lintas Swap — Simulasi / belum aktif</button>
+        </div>
+
+        <div id="coin-detail" class="card stock-detail" hidden><span class="tag">Simulasi / Belum aktif</span>
+          <div class="sd-head">
+            <span id="coin-detail-logo" class="coin-badge coin-badge-detail" aria-hidden="true"></span>
+            <div class="sd-title"><h3 id="coin-detail-title">Detail saham</h3>
+              <small id="coin-detail-company">—</small></div>
+            <div class="sd-price"><strong id="coin-detail-price">Memuat data nyata…</strong>
+              <small><span id="coin-detail-idr"></span> <span id="coin-detail-change"></span></small></div>
+            <button type="button" id="coin-detail-close" class="secondary small">Tutup</button>
+          </div>
+          <p class="warn" id="coin-detail-note">Saldo tidak ditampilkan.</p>
+          <div class="sd-stats" id="coin-detail-stats"></div>
+          <div class="chart-controls" data-chart-controls="coin-chart" role="group" aria-label="Grafik: timeframe dan jenis"><button type="button" class="chart-btn" data-chart-tf="5m">5m</button><button type="button" class="chart-btn" data-chart-tf="15m">15m</button><button type="button" class="chart-btn" data-chart-tf="1j">1j</button><button type="button" class="chart-btn" data-chart-tf="4j">4j</button><button type="button" class="chart-btn" data-chart-tf="1H">1H</button><button type="button" class="chart-btn" data-chart-tf="1M">1M</button><span class="chart-sep" aria-hidden="true"></span><button type="button" class="chart-btn" data-chart-type="candle">Candle</button><button type="button" class="chart-btn" data-chart-type="line">Garis</button><small class="chart-note" id="coin-chart-note"></small></div>
+          <p class="ind-legend" id="coin-ind-legend">Memuat data nyata…</p>
+          <canvas id="coin-chart" class="price-chart coin-chart" width="560" height="420" role="img" aria-label="Grafik candle harga referensi nyata dengan indikator"></canvas>
+          <nav class="ind-row" aria-label="Indikator grafik">
+            <button type="button" class="ind-btn" data-ind="EMA">EMA</button>
+            <button type="button" class="ind-btn" data-ind="MA">MA</button>
+            <button type="button" class="ind-btn" data-ind="BOLL">BOLL</button>
+            <button type="button" class="ind-btn" data-ind="VWAP">VWAP</button>
+            <button type="button" class="ind-btn" data-ind="SAR">SAR</button>
+            <span class="chart-sep" aria-hidden="true"></span>
+            <button type="button" class="ind-btn" data-ind="MACD">MACD</button>
+            <button type="button" class="ind-btn" data-ind="RSI">RSI</button>
+            <button type="button" class="ind-btn" data-ind="VOL">VOL</button>
+            <button type="button" class="ind-btn" data-ind="KDJ">KDJ</button>
+          </nav>
+          <div id="stock-trade">
+            <div class="sd-buysell" role="tablist" aria-label="Beli atau Jual">
+              <button type="button" class="sd-side active buy" data-stock-side="buy">Beli</button>
+              <button type="button" class="sd-side" data-stock-side="sell">Jual</button>
+            </div>
+            <label>Jenis order
+              <select id="stock-order-type"><option>Pasar</option><option>Limit (simulasi)</option></select>
+            </label>
+            <label>Alokasikan (USD) — simulasi
+              <input id="stock-amount" type="number" min="0" step="any" value="100" inputmode="decimal">
+            </label>
+            <input id="stock-slider" type="range" min="0" max="100" value="25" aria-label="Geser alokasi simulasi">
+            <div class="sd-rows">
+              <p><span>Nilai (Rp)</span><strong id="stock-idr">—</strong></p>
+              <p><span>Tersedia</span><strong>Saldo tidak ditampilkan</strong></p>
+              <p><span>Estimasi menerima</span><strong id="stock-estimate">—</strong></p>
+              <p><span>Biaya layanan</span><strong>— (simulasi)</strong></p>
+              <p><span>Rute</span><strong>Nasdaq referensi · bukan order asli</strong></p>
+            </div>
+            <p class="risk-banner" id="coin-risk-note">⚠️ Risiko: volatilitas &amp; likuiditas — harga bisa berubah cepat. Bukan saran keuangan.</p>
+            <button type="button" class="primary sd-cta" id="stock-cta" disabled>Beli — Simulasi / belum aktif</button>
+            <div class="subtabs sd-orders" role="tablist" aria-label="Order dan kepemilikan">
+              <button type="button" class="subtab active" data-stock-tab="orders">Order Terbuka</button>
+              <button type="button" class="subtab" data-stock-tab="holdings">Kepemilikan</button>
+              <button type="button" class="subtab" data-stock-tab="strategy">Strategi</button>
+            </div>
+            <p class="warn sd-empty" id="stock-tab-empty">Tidak ada order. Trading Simulasi / belum aktif — tidak ada kepemilikan atau order asli.</p>
+            <p class="warn sd-footer" id="stock-footer">Grafik referensi Nasdaq</p>
+          </div>
+          <div id="crypto-detail" hidden>
+            <label>Chain / jaringan
+              <select id="coin-network"></select>
+            </label>
+            <div class="crypto-actions">
+              <button type="button" class="secondary" data-crypto-action="deposit">Deposit</button>
+              <button type="button" class="secondary" data-crypto-action="transfer">Transfer</button>
+              <button type="button" class="primary" data-crypto-action="trading">Trading</button>
+            </div>
+            <p class="warn" id="coin-mode-note">Deposit/Transfer Simulasi / belum aktif — alamat dan pengiriman asli belum tersedia.</p>
+            <div class="subtabs" role="tablist" aria-label="Riwayat atau info token">
+              <button type="button" class="subtab active" data-crypto-tab="history">Riwayat transaksi</button>
+              <button type="button" class="subtab" data-crypto-tab="info">Info token</button>
+            </div>
+            <p class="warn sd-empty" id="crypto-tab-empty">Belum ada transaksi. Saldo tidak ditampilkan — Simulasi / belum aktif.</p>
+            <div class="sd-buysell-big">
+              <button type="button" class="sd-big buy" disabled>Beli — Simulasi</button>
+              <button type="button" class="sd-big sell" disabled>Jual — Simulasi</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- TRADING -->
+    <div class="tab-panel" data-panel="trading" hidden>
+      <nav class="subtabs" role="tablist" aria-label="Pilih Swap atau Futures">
+        <button type="button" class="subtab active" data-trading-tab="swap" role="tab" aria-selected="true">Swap</button>
+        <button type="button" class="subtab" data-trading-tab="futures" role="tab" aria-selected="false">Futures</button>
+      </nav>
+      <section id="trading-swap-panel" class="card"><span class="tag">Simulasi / Belum aktif</span>
+        <h2>Swap</h2>
+        <p class="warn"><strong>Simulasi / belum aktif.</strong> Harga pasar nyata
+          hanya referensi; tidak ada order, saldo, atau dana asli yang bergerak.</p>
+        <label>Dari
+          <select id="swap-from"><option>Pi</option><option>BTC</option><option>ETH</option><option>USDT</option><option>USDC</option></select>
+        </label>
+        <label>Jumlah
+          <input type="number" min="0" step="any" value="1" inputmode="decimal">
+        </label>
+        <label>Ke
+          <select id="swap-to"><option>USDT</option><option>Pi</option><option>BTC</option><option>ETH</option><option>USDC</option></select>
+        </label>
+        <button type="button" class="primary" disabled>Swap — Simulasi / belum aktif</button>
+      </section>
+      <section id="trading-futures-panel" class="card fut-detail" hidden><span class="tag">Simulasi / Belum aktif</span>
+        <div class="sd-head">
+          <div class="sd-title"><h3 id="fut-title">BTCUSDT Perp</h3>
+            <small>Perpetual · harga referensi nyata</small></div>
+          <div class="sd-price"><strong id="fut-price">—</strong>
+            <small id="fut-change">—</small></div>
+        </div>
+        <p class="warn"><strong>Simulasi / belum aktif.</strong> Tidak ada posisi,
+          margin, leverage, atau PnL asli. Funding tidak ditampilkan karena
+          tidak ada data funding nyata di aplikasi ini.</p>
+        <p class="risk-banner">⚠️ <strong>Risiko likuidasi:</strong> leverage memperbesar untung DAN rugi. Gerakan berlawanan sekitar 100÷leverage % bisa melikuidasi margin. Long/short di sini Simulasi / belum aktif — bukan saran keuangan.</p>
+        <div class="chart-controls" data-chart-controls="fut-chart" role="group" aria-label="Grafik: timeframe dan jenis"><button type="button" class="chart-btn" data-chart-tf="5m">5m</button><button type="button" class="chart-btn" data-chart-tf="15m">15m</button><button type="button" class="chart-btn" data-chart-tf="1j">1j</button><button type="button" class="chart-btn" data-chart-tf="4j">4j</button><button type="button" class="chart-btn" data-chart-tf="1H">1H</button><button type="button" class="chart-btn" data-chart-tf="1M">1M</button><span class="chart-sep" aria-hidden="true"></span><button type="button" class="chart-btn" data-chart-type="candle">Candle</button><button type="button" class="chart-btn" data-chart-type="line">Garis</button><small class="chart-note" id="fut-chart-note"></small></div>
+          <canvas id="fut-chart" class="price-chart" width="560" height="140" role="img" aria-label="Grafik harga futures referensi"></canvas>
+        <label>Pair
+          <select id="fut-pair"><option value="btc">BTCUSDT Perp (referensi)</option><option value="eth">ETHUSDT Perp (referensi)</option><option value="sol">SOLUSDT Perp (referensi)</option><option value="nvda">NVDA / USD (referensi)</option><option value="aapl">AAPL / USD (referensi)</option></select>
+        </label>
+        <div class="sd-buysell" role="tablist" aria-label="Buka atau Tutup posisi">
+          <button type="button" class="sd-side active buy" data-fut-mode="open">Buka</button>
+          <button type="button" class="sd-side" data-fut-mode="close">Tutup</button>
+        </div>
+        <div class="fut-controls">
+          <button type="button" class="secondary small" id="fut-margin-mode">Cross</button>
+          <label class="fut-lev">Leverage (simulasi)
+            <select id="fut-leverage"><option>1x</option><option>2x</option><option selected>5x</option><option>10x</option><option>20x</option></select>
+          </label>
+        </div>
+        <label>Jenis order
+          <select id="fut-order-type"><option>Limit Order</option><option>Market Order</option></select>
+        </label>
+        <label>Harga (USD) — referensi
+          <input id="fut-limit-price" type="number" min="0" step="any" inputmode="decimal">
+        </label>
+        <label>Jumlah (USD) — simulasi
+          <input id="fut-amount" type="number" min="0" step="any" value="100" inputmode="decimal">
+        </label>
+        <input id="fut-slider" type="range" min="0" max="100" value="25" aria-label="Geser jumlah simulasi">
+        <label class="fut-check"><input type="checkbox" id="fut-tpsl"> TP/SL (simulasi)</label>
+        <div class="fut-tpsl" id="fut-tpsl-fields" hidden>
+          <label>Take Profit (USD)<input id="fut-tp" type="number" min="0" step="any" inputmode="decimal"></label>
+          <label>Stop Loss (USD)<input id="fut-sl" type="number" min="0" step="any" inputmode="decimal"></label>
+        </div>
+        <div class="sd-rows">
+          <p><span>Saldo</span><strong>Saldo tidak ditampilkan</strong></p>
+          <p><span>Estimasi margin (simulasi)</span><strong id="fut-margin">—</strong></p>
+          <p><span>Estimasi likuidasi kasar</span><strong id="fut-liq">—</strong></p>
+        </div>
+        <div class="row">
+          <button type="button" class="primary fut-long" disabled>Long — Simulasi / belum aktif</button>
+          <button type="button" class="secondary fut-short" disabled>Short — Simulasi / belum aktif</button>
+        </div>
+        <div class="subtabs sd-orders" role="tablist" aria-label="Posisi dan order">
+          <button type="button" class="subtab active" data-fut-tab="positions">Posisi (0)</button>
+          <button type="button" class="subtab" data-fut-tab="orders">Order terbuka (0)</button>
+          <button type="button" class="subtab" data-fut-tab="assets">Aset</button>
+        </div>
+        <p class="warn sd-empty" id="fut-tab-empty">Tidak ada posisi. Futures Simulasi / belum aktif — tidak ada posisi atau order asli.</p>
+      </section>
+    </div>
+
+    <!-- PAY -->
+    <div class="tab-panel" data-panel="pay" hidden>
+      <section class="card"><span class="tag">Belum aktif</span>
+        <h2>AgentPay Invoice Guard — Periksa invoice</h2><p class="warn"><strong>Bukan Pi Wallet.</strong> Ini pemeriksa invoice AgentPay; pembayaran hanya dibuat di Pi Wallet setelah pembayaran aktif dan kamu menyetujuinya.</p>
+        <p class="warn">Pemeriksaan saja. Merchant contoh di bawah adalah
+          <strong>simulasi</strong>; pembayaran Pi belum aktif dan tidak dibuat.</p>
+        <label>Merchant (contoh simulasi)
+          <input id="merchant" value="Warung Contoh" maxlength="80" autocomplete="off">
+        </label>
+        <label>Jumlah (Pi)
+          <input id="amount" type="number" min="0.0000001" step="any" value="1" inputmode="decimal">
+        </label>
+        <label>Batas belanja saya (Pi)
+          <input id="limit" type="number" min="0.0000001" step="any" value="2" inputmode="decimal">
+        </label>
+        <button id="check" type="button" class="primary">Periksa invoice</button>
+        <p id="check-status" class="status" role="status">Pemeriksaan saja — pembayaran tidak dibuat.</p>
+        <div id="invoice-checks" aria-live="polite"></div>
+        <h3>Uji keputusan invoice</h3>
+        <p class="warn">Simulasi pemeriksaan: lolos, kedaluwarsa ditolak, lalu kode yang sama dipakai lagi sebagai duplikat dan ditolak. Ini bukan pembayaran berhasil.</p>
+        <button id="check-scenarios" type="button" class="secondary">Jalankan 3 uji invoice</button>
+        <ol id="invoice-decision-log" class="steps" aria-live="polite"></ol>
+        <div id="exception-review" hidden>
+          <h3>Review pengecualian merchant</h3>
+          <p class="warn">Untuk pesanan berulang, merchant dapat meninjau alasan penolakan. Review tidak dapat menghidupkan invoice kedaluwarsa/duplikat; buat invoice baru atau sesuaikan batas, lalu periksa ulang.</p>
+          <label>Catatan merchant<textarea id="exception-note" rows="2" maxlength="240" placeholder="Contoh: pesanan mingguan, minta invoice baru"></textarea></label>
+          <button id="exception-save" type="button" class="secondary">Simpan ke antrean review sesi ini</button>
+          <ul id="exception-queue" class="steps"></ul>
+        </div>
+      </section>
+      <section class="card"><span class="tag">Belum aktif</span>
+        <h2>Cara kerja</h2>
+        <ol class="steps">
+          <li><strong>Login Pi</strong> — identitas diverifikasi server lewat Pi Platform API.</li>
+          <li><strong>Agent memeriksa</strong> — merchant, jumlah, batas, kedaluwarsa, replay.</li>
+          <li><strong>Kamu menyetujui</strong> — pembayaran Pi hanya setelah aktif dan
+              selalu atas persetujuanmu di Pi Browser.</li>
+        </ol>
+        <p class="warn">Yang masih dikerjakan: aktivasi pembayaran Mainnet,
+           penyimpanan anti-replay permanen, dan uji merchant asli.</p>
+        <p class="links"><a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms of Service</a></p>
+      </section>
+    </div>
+
+    <!-- DOMPET -->
+    <div class="tab-panel" data-panel="dompet" hidden>
+      <section class="card"><span class="tag">Belum aktif</span>
+        <h2><svg class="icon icon-h" aria-hidden="true"><use href="#icon-wallet"></use></svg>Dompet</h2>
+        <p class="warn">Dompet khusus koin. <strong>Saldo tidak ditampilkan</strong>
+          dan Terima/Kirim masih <strong>Simulasi / belum aktif</strong>.</p>
+        <div class="asset-list" id="wallet-list"></div>
+        <nav class="action-grid two" aria-label="Menu dompet">
+          <button type="button" class="action-btn" data-goto="lainnya" data-lainnya-mode="riwayat"><span class="action-circle">≡</span>Riwayat</button>
+          <button type="button" class="action-btn" data-goto="lainnya"><span class="action-circle">…</span>Lainnya</button>
+        </nav>
+      </section>
+      <section class="card" aria-label="Agentic Wallet"><span class="tag">Prototype · Simulasi / belum aktif</span>
+        <h2>🤖 Agentic Wallet — agent dalam batasmu</h2>
+        <p class="warn"><strong>Non-kustodi:</strong> tidak ada seed/private key/API key
+          yang diminta atau disimpan, dan agent <strong>tidak bisa WD/kirim keluar</strong>.
+          Batas transaksi bawaan <strong>$10/hari</strong> (setara Pi menurut harga referensi);
+          menaikkan di atas $10 hanya olehmu setelah peringatan persetujuan risiko.
+          Agent hanya <strong>mengusulkan</strong> pembayaran; aturan hanya bisa diubah
+          olehmu, dan pembayaran asli (setelah Pi aktif) tetap wajib kamu setujui
+          sendiri di Pi Wallet. Sekarang semua <strong>simulasi</strong> — Pi tidak berpindah.</p>
+        <label class="agw-row"><input type="checkbox" id="agw-enabled"> Aktifkan Agentic Wallet (simulasi)</label>
+        <label>Batas per transaksi (Pi)<input id="agw-per-tx" type="number" min="0.01" max="1000" step="any" value="200" inputmode="decimal"></label>
+        <label>Batas harian (Pi)<input id="agw-daily" type="number" min="0.01" max="1000" step="any" value="200" inputmode="decimal"></label>
+        <label>Batas harian (USD, bawaan $10/hari)<input id="agw-daily-usd" type="number" min="0.01" max="1000" step="any" value="10" inputmode="decimal"></label>
+        <label>Wajib persetujuanku bila di atas (Pi)<input id="agw-approval" type="number" min="0.01" step="any" value="10" inputmode="decimal"></label>
+        <label>Allowlist merchant (pisah koma)<input id="agw-allowlist" type="text" maxlength="300" placeholder="Warung Contoh, Toko Berkah" autocomplete="off"></label>
+        <button type="button" id="agw-save" class="primary">Simpan aturan saya</button>
+        <button type="button" id="agw-stop" class="secondary">⛔ Emergency stop</button>
+        <p id="agw-status" class="status" role="status">Agentic Wallet mati secara bawaan.</p>
+        <h3>Uji usulan agent (simulasi)</h3>
+        <label>Merchant usulan agent<input id="agw-merchant" type="text" maxlength="80" value="Warung Contoh" autocomplete="off"></label>
+        <label>Jumlah usulan (Pi)<input id="agw-amount" type="number" min="0.01" step="any" value="0.3" inputmode="decimal"></label>
+        <label>Tujuan<input id="agw-purpose" type="text" maxlength="160" value="Bayar invoice belanja" autocomplete="off"></label>
+        <button type="button" id="agw-propose" class="secondary">Agent usulkan pembayaran</button>
+        <ul id="agw-intents" class="steps" aria-live="polite"></ul>
+        <h3>Agentic Pro — bayar Pi (U2A)</h3>
+        <p class="warn">Gratis: batas, allowlist, usulan, cek risiko, audit.
+          <strong>Pro 15 Pi/30 hari</strong>: template berulang &amp; tools lanjutan.
+          Alur setelah pembayaran aktif: kamu bayar Pi <strong>ke aplikasi (U2A)</strong>
+          di Pi Wallet → server memverifikasi → Pro terbuka. Tidak ada WD,
+          tidak ada likuiditas yang dijanjikan. Sekarang
+          <strong>simulasi pratinjau</strong> — Pi belum berpindah.</p>
+        <button type="button" id="agw-pro-buy" class="primary">⭐ Agentic Pro 15 Pi/30 hari (simulasi)</button>
+        <p id="agw-pro-status" class="status" role="status"></p>
+        <h3>Layanan tools agent (scope terbatas)</h3>
+        <p class="warn">Agent boleh membaca &amp; mengusulkan. Mengubah aturan,
+          menyetujui, dan emergency stop hanya pengguna. WD/export kunci
+          <strong>dilarang untuk semua</strong>.</p>
+        <div class="d1ai-packs" aria-label="Tools Agentic Wallet">
+          <button type="button" class="d1ai-pack" data-agw-tool="policy_read"><strong>Baca aturan</strong><small>read</small></button>
+          <button type="button" class="d1ai-pack" data-agw-tool="risk_check"><strong>Cek risiko</strong><small>read</small></button>
+          <button type="button" class="d1ai-pack" data-agw-tool="invoice_parse"><strong>Parse invoice</strong><small>read</small></button>
+          <button type="button" class="d1ai-pack" data-agw-tool="split_bill"><strong>Bagi tagihan 2 orang</strong><small>read</small></button>
+          <button type="button" class="d1ai-pack" data-agw-tool="recurring_template"><strong>Template berulang</strong><small>pengingat saja</small></button>
+          <button type="button" class="d1ai-pack" data-agw-tool="audit_export"><strong>Export audit</strong><small>read</small></button>
+          <button type="button" class="d1ai-pack" data-agw-tool="withdraw"><strong>Coba WD (uji blokir)</strong><small>forbidden</small></button>
+          <button type="button" class="d1ai-pack" data-agw-tool="policy_set"><strong>Agent coba ubah batas (uji blokir)</strong><small>user only</small></button>
+        </div>
+        <pre id="agw-tool-out" class="warn" aria-live="polite"></pre>
+        <details><summary>Riwayat audit agent</summary><ul id="agw-audit" class="steps"></ul></details>
+      </section>
+    </div>
+
+    <!-- LAINNYA: paket terpisah, satu panel sekali buka -->
+    <div class="tab-panel" data-panel="lainnya" hidden>
+      <section class="card" id="lainnya-menu"><span class="tag">Simulasi / Belum aktif</span>
+        <h2><svg class="icon icon-h" aria-hidden="true"><use href="#icon-more"></use></svg>Lainnya</h2>
+        <p class="warn">Pilih paket di bawah — tiap paket terbuka terpisah,
+          tanpa scroll panjang. Semua produk uang di sini
+          <strong>Simulasi / belum aktif</strong>.</p>
+        <nav class="lainnya-grid" aria-label="Paket Lainnya">
+          <button type="button" class="lainnya-item" data-lainnya-open="earn"><strong>Earn</strong><small>Simulasi / belum aktif</small></button>
+          <button type="button" class="lainnya-item" data-lainnya-open="deposit"><strong>Deposit</strong><small>Simulasi / belum aktif</small></button>
+          <button type="button" class="lainnya-item" data-lainnya-open="nft"><strong>NFT</strong><small>Simulasi / belum aktif</small></button>
+          <button type="button" class="lainnya-item" data-lainnya-open="riwayat"><strong>Riwayat</strong><small>Belum ada transaksi</small></button>
+          <button type="button" class="lainnya-item" data-lainnya-open="terminal3"><strong>Privasi Terminal 3</strong><small>Identitas / DID backend</small></button>
+          <button type="button" class="lainnya-item" data-lainnya-open="privcheck"><strong>PrivCheck</strong><small>Cek dokumen privat</small></button>
+          <button type="button" class="lainnya-item" data-lainnya-open="kontak"><strong>Info &amp; kontak</strong><small>Email · X · Discord</small></button>
+          <button type="button" class="lainnya-item" data-lainnya-open="faq"><strong>FAQ</strong><small>Pertanyaan umum</small></button>
+        </nav>
+      </section>
+      <button type="button" class="secondary small lainnya-back" id="lainnya-back" hidden>← Semua paket</button>
+      <section class="card" data-lainnya-panel="earn" hidden><span class="tag">Simulasi / Belum aktif</span>
+                <h3>Earn</h3>
+                <p class="warn">Simulasi / belum aktif. Tidak ada stake, imbal hasil, reward,
+                  atau poin asli yang dijanjikan.</p>
+                <button type="button" class="primary" disabled>Earn — belum aktif</button>
+              </section>
+      <section class="card" data-lainnya-panel="deposit" hidden><span class="tag">Simulasi / Belum aktif</span>
+                <h3>Deposit &amp; withdraw</h3>
+                <p class="warn">Simulasi / belum aktif. Jangan kirim dana asli ke
+                  alamat mana pun dari kandidat ini.</p>
+                <button type="button" class="primary" disabled>Deposit — belum aktif</button>
+              </section>
+      <section class="card" data-lainnya-panel="nft" hidden><span class="tag">Simulasi / Belum aktif</span>
+                <h3>NFT</h3>
+                <p class="warn">Simulasi / belum aktif. Tidak ada NFT asli, koleksi,
+                  atau mint yang ditampilkan.</p>
+                <button type="button" class="primary" disabled>NFT — belum aktif</button>
+              </section>
+      <section class="card" data-lainnya-panel="riwayat" hidden><span class="tag">Simulasi / Belum aktif</span>
+                <h3>Riwayat</h3>
+                <p class="warn">Belum ada riwayat transaksi Mainnet. Pembayaran belum aktif.</p>
+              </section>
+      <section data-lainnya-panel="terminal3" hidden class="card" aria-label="Privasi Terminal 3"><span class="tag" id="t3-tag">Belum aktif</span>
+              <h2>Privasi Terminal 3</h2>
+              <p class="warn" id="t3-status" role="status" aria-live="polite">Memeriksa sesi privasi Terminal 3 di server…</p>
+              <p class="warn">Pemeriksaan sandbox Terminal 3 terpisah dari autentikasi: login hanya Pi SDK. Terminal 3 hanya untuk identitas/privasi (DID) di backend.
+                Ini <strong>bukan</strong> pembayaran: pembayaran Pi tetap
+                <strong>belum aktif</strong>, tidak ada saldo atau dana yang bergerak.</p>
+            </section>
+      <section data-lainnya-panel="privcheck" hidden class="card" aria-label="PrivCheck demo pendukung"><span class="tag">Demo pendukung · Pembayaran belum aktif</span>
+              <h2>PrivCheck — cek dokumen privat</h2>
+              <p class="warn">Demo pendukung di dalam AgentPay: teks disamarkan
+                (email, telepon, ID, secret) lalu dinilai di server AgentPay dan
+                diberi sidik jari SHA-256. Teks <strong>tidak disimpan</strong>,
+                <strong>tidak dikirim ke Terminal 3</strong>, dan penyamaran hanya
+                best-effort, bukan jaminan. Jangan tempel passphrase, private key,
+                seed phrase, atau dokumen asli yang sensitif — pakai contoh dummy.
+                Pembayaran Pi tetap <strong>belum aktif</strong>.</p>
+              <label>Jenis teks
+                <select id="privcheck-type">
+                  <option value="document">Dokumen</option>
+                  <option value="resume">Resume / CV</option>
+                </select>
+              </label>
+              <label>Teks contoh (maks 8.000 karakter)
+                <textarea id="privcheck-text" rows="7" maxlength="8000"
+                  placeholder="Tempel teks contoh dummy di sini…"></textarea>
+              </label>
+              <div class="row">
+                <button type="button" class="secondary" id="privcheck-sample">Isi contoh dummy</button>
+                <button type="button" class="primary" id="privcheck-run">Cek dengan PrivCheck</button>
+              </div>
+              <p class="status" id="privcheck-status" role="status" aria-live="polite"></p>
+              <pre class="privcheck-result" id="privcheck-result" hidden></pre>
+            </section>
+      <section data-lainnya-panel="kontak" hidden class="contact-panel" aria-labelledby="contact-title">
+              <h2 id="contact-title">Info &amp; kontak</h2>
+              <p class="warn">Hubungi untuk pertanyaan tentang aplikasi. Jangan pernah
+                mengirim passphrase, private key, atau seed phrase.</p>
+              <ul class="contact-list">
+                <li>
+                  <span class="contact-label">Email</span>
+                  <a href="mailto:yahikoshi9@gmail.com">yahikoshi9@gmail.com</a>
+                </li>
+                <li>
+                  <span class="contact-label">X</span>
+                  <a href="https://x.com/boone_tatang" target="_blank" rel="noopener noreferrer">@boone_tatang</a>
+                </li>
+                <li>
+                  <span class="contact-label">Discord</span>
+                  <span class="contact-value"><code id="discord-username">abitatang</code>
+                    <button id="copy-discord" type="button" class="secondary small">Salin</button></span>
+                </li>
+              </ul>
+              <p id="contact-status" class="status" role="status" aria-live="polite"></p>
+            </section>
+      <section data-lainnya-panel="faq" hidden class="contact-panel faq-panel" aria-labelledby="faq-title">
+              <h2 id="faq-title">FAQ</h2>
+              <details>
+                <summary>Apakah pembayaran Pi sudah aktif?</summary>
+                <p>Belum. AgentPay saat ini kandidat Mainnet: login Pi dan cek
+                  invoice tersedia, tetapi pembayaran Pi asli, saldo, Earn, Deposit,
+                  dan NFT <strong>belum aktif</strong>. Jangan kirim dana asli ke
+                  alamat mana pun dari aplikasi ini.</p>
+              </details>
+              <details>
+                <summary>Apa fungsi cek invoice di menu Pay?</summary>
+                <p>Cek invoice memeriksa merchant, nominal, batas belanja, masa
+                  berlaku, dan pemakaian ulang (replay) sebelum pembayaran. Ini
+                  pemeriksaan keamanan, bukan pembayaran.</p>
+              </details>
+              <details>
+                <summary>Apakah PrivCheck menyimpan teks saya?</summary>
+                <p>Tidak. Teks contoh disamarkan dan dinilai di server AgentPay,
+                  tidak disimpan, dan tidak dikirim ke Terminal 3. Penyamaran hanya
+                  best-effort — jangan tempel passphrase, private key, seed phrase,
+                  atau dokumen asli yang sensitif.</p>
+              </details>
+              <details>
+                <summary>Apa itu Privasi Terminal 3?</summary>
+                <p>Lapisan identitas/privasi (DID) di backend AgentPay. Ini bukan
+                  pembayaran dan tidak menggerakkan saldo atau dana.</p>
+              </details>
+              <details>
+                <summary>Bagaimana cara menghubungi pengembang?</summary>
+                <p>Pakai email, X, atau Discord di paket Info &amp; kontak.
+                  Jangan pernah mengirim passphrase, private key, atau seed phrase
+                  kepada siapa pun.</p>
+              </details>
+              <p class="copyright">© 2026 AgentPay. Hak cipta dilindungi.</p>
+            </section>
+    </div>
+
+    <button type="button" id="d1ai-fab" class="d1ai-fab" aria-label="Chat dengan D1 AI" aria-expanded="false" aria-controls="d1ai-panel">
+      <svg class="d1ai-robot" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v2.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="2.6" r="1.3" fill="currentColor"/><rect x="4.5" y="5.2" width="15" height="12" rx="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="10.6" r="1.5" fill="currentColor"/><circle cx="15" cy="10.6" r="1.5" fill="currentColor"/><path d="M9 14.4c1.8 1.2 4.2 1.2 6 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M4.5 10H2.8M21.2 10h-1.7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <span class="d1ai-fab-label">D1 AI</span></button>
+    <section id="d1ai-panel" class="d1ai-panel" hidden aria-label="Chat D1 AI">
+      <div class="live-head"><h3>🤖 D1 AI</h3>
+        <button type="button" id="d1ai-close" class="secondary small">Tutup</button></div>
+      <p class="warn d1ai-sub">D1 AI — asisten panduan AgentPay, bisa tanya apa saja:
+        harga nyata, hitung untung jualan, caption, ide usaha, cek link
+        penipuan, belajar, resep. Pembayaran Pi masih belum aktif.</p>
+      <div class="d1ai-credits" aria-label="Kredit D1 AI">
+        <div class="d1ai-credit-row">
+          <strong>🪙 <span id="d1ai-credit-balance">0</span> kredit</strong>
+          <span id="d1ai-premium-badge" class="d1ai-premium-badge" hidden>⭐ Premium</span>
+          <button type="button" id="d1ai-claim" class="primary small">Klaim gratis +20</button>
+        </div>
+        <p class="warn d1ai-credit-note">1 pertanyaan = 1 kredit · jawaban
+          mendalam = 5 kredit · Premium = tanpa batas. Kredit hanya untuk
+          memakai AI, bukan uang dan tidak bisa ditarik (WD).</p>
+        <div class="d1ai-packs" aria-label="Beli paket kredit">
+          <button type="button" class="d1ai-pack" data-d1ai-pack="pack-100"><strong>100 kredit</strong><small>5 Pi</small></button>
+          <button type="button" class="d1ai-pack" data-d1ai-pack="pack-300"><strong>300 kredit</strong><small>12 Pi · Populer</small></button>
+          <button type="button" class="d1ai-pack" data-d1ai-pack="pack-1000"><strong>1.000 kredit</strong><small>35 Pi · Hemat</small></button>
+          <button type="button" class="d1ai-pack premium" id="d1ai-premium-buy"><strong>⭐ Premium 30 hari</strong><small>25 Pi · chat tanpa batas</small></button>
+        </div>
+        <p class="warn d1ai-credit-note">Pembayaran Pi belum aktif: tombol
+          beli/Premium saat ini <strong>simulasi pratinjau</strong> — tidak ada
+          Pi yang berpindah. Setelah aktif, pembayaran Pi ke aplikasi
+          membuka kredit/Premium yang sama.</p>
+        <p id="d1ai-credit-status" class="status" role="status"></p>
+        <details class="d1ai-history-wrap"><summary>Riwayat kredit</summary>
+          <ul id="d1ai-history" class="steps"></ul></details>
+      </div>
+      <div id="d1ai-messages" class="d1ai-messages" aria-live="polite"></div>
+      <div class="d1ai-chips" aria-label="Pertanyaan cepat">
+        <button type="button" class="d1ai-chip" data-d1ai-ask="Harga BTC sekarang berapa?">Harga BTC?</button>
+        <button type="button" class="d1ai-chip" data-d1ai-ask="Harga saham NVDA berapa?">Saham NVDA?</button>
+        <button type="button" class="d1ai-chip" data-d1ai-ask="Berita terbaru apa?">Berita terbaru</button>
+        <button type="button" class="d1ai-chip" data-d1ai-ask="Cara cek invoice gimana?">Cek invoice</button>
+        <button type="button" class="d1ai-chip" data-d1ai-ask="Pembayaran Pi sudah aktif belum?">Pembayaran aktif?</button>
+        <button type="button" class="d1ai-chip" data-d1ai-ask="Kalau long take profit 50rb apa bisa naik sekarang?">Long TP 50rb?</button>
+        <button type="button" class="d1ai-chip" data-d1ai-ask="Apa risiko likuidasi dan likuiditas?">Risiko likuidasi</button>
+        <button type="button" class="d1ai-chip" data-d1ai-ask="Tips keamanan seed phrase dan scam">Keamanan</button>
+        <button type="button" class="d1ai-chip" data-d1ai-ask="Buatkan caption kopi susu">Caption jualan</button>
+        <button type="button" class="d1ai-chip" data-d1ai-ask="Ide usaha modal kecil apa?">Ide usaha</button>
+        <button type="button" class="d1ai-chip" data-d1ai-ask="Modal 8000 jual 12000 untung berapa?">Hitung untung</button>
+        <button type="button" class="d1ai-chip" data-d1ai-ask="Bisa tanya apa aja?">Tanya apa aja?</button>
+        <button type="button" class="d1ai-chip" data-d1ai-ask="Cara garap tugas airdrop yang aman gimana?">Tugas airdrop</button>
+        <button type="button" class="d1ai-chip" data-d1ai-ask="Prediksi tren topik apa yang bakal ramai?">📈 Prediksi tren</button>
+      </div>
+      <form id="d1ai-form" class="d1ai-form">
+        <input id="d1ai-input" type="text" maxlength="300" autocomplete="off"
+          placeholder="Tanya D1 AI… mis. harga ETH" aria-label="Tanya D1 AI">
+        <button type="submit" class="primary small">Kirim</button>
+      </form>
+      <div class="d1ai-actions">
+        <button type="button" class="secondary small" data-goto="pay">Ke Pay</button>
+        <button type="button" class="secondary small" data-goto="pasar">Ke Pasar</button>
+        <button type="button" class="secondary small" data-goto="beranda">Ke Beranda</button>
+      </div>
+    </section>
+
+    <nav class="bottom-nav" aria-label="Navigasi bawah">
+      <button type="button" data-tab="beranda" class="active"><svg class="icon" aria-hidden="true"><use href="#icon-home"></use></svg>Beranda</button>
+      <button type="button" data-tab="pasar"><svg class="icon" aria-hidden="true"><use href="#icon-chart"></use></svg>Pasar</button>
+      <button type="button" data-tab="trading"><svg class="icon" aria-hidden="true"><use href="#icon-swap"></use></svg>Trading</button>
+      <button type="button" data-tab="pay"><svg class="icon" aria-hidden="true"><use href="#icon-pay"></use></svg>Pay</button>
+      <button type="button" data-tab="dompet"><svg class="icon" aria-hidden="true"><use href="#icon-wallet"></use></svg>Dompet</button>
+    </nav>
+  </main>
+
+  <script src="/d1ai-core.js?v=20261223e"></script>
+  <script src="/agentic-core.js?v=20261223f"></script>
+  <script src="/app.js?v=20261223f"></script>
+</body>
+</html>

@@ -1,176 +1,133 @@
-# AgentPay Wallet — Edisi Pi (Testnet)
+# AgentPay Wallet — Pi Mainnet Candidate (Vercel build)
 
-**AgentPay Wallet** adalah prototipe wallet multi-aset dengan agent yang
-memeriksa invoice merchant dan batas belanja sebelum pembayaran dibuat.
-Edisi ini adalah **Edisi Pi — Staging/Testnet** untuk Pi Network.
+Vercel adaptation of the audited Pi Mainnet candidate, prepared 9 Dec 2026
+for the Pi Next mid-term submission (deadline 16 Dec 2026 14:59 WIB).
+This folder lives on the `mainnet-vercel` branch; the `main` branch
+(Staging/Testnet app) is untouched.
 
-**Demo live Testnet:** https://agentpay-for-pi.pages.dev/
-
-**Kandidat Mainnet live:** https://agent-pay-mainnet.vercel.app/
-(branch `mainnet-vercel`, folder `mainnet-vercel/`; domain terverifikasi,
-login Pi Browser berhasil, Terminal 3 sandbox live, pembayaran Pi belum
-aktif, app wallet belum diaktifkan)
-
-**Video demo:** https://youtube.com/shorts/uzjL_9FPeas
-(AgentPay Wallet + Bond Gold, Pi Testnet)
-
-**Demo mid-term Pi Next (Facebook Reel):**
+**Mid-term demo (Facebook Reel):**
 https://facebook.com/reel/4514565745477778/
 
-**Demo mid-term Pi Next (YouTube):**
+**Mid-term demo (YouTube):**
 https://youtube.com/shorts/SmbR5FDCfWc
-(kandidat Mainnet; belum ada saldo aktif/pembayaran Pi aktif)
+(no active balance or Pi payments in this session)
 
-> **Status jujur (7 Desember 2026):** ini prototipe **testnet**.
-> Pembayaran Pi asli **belum aktif** (`payments_enabled: false`).
-> Saldo, posisi, NFT, dan poin di aplikasi adalah saldo testnet lokal
-> di browser — **bukan dana asli**, tidak punya nilai uang, dan tidak
-> dijamin bisa ditukar menjadi Pi atau aset apa pun. Harga pasar yang
-> ditampilkan adalah harga nyata sebagai referensi. Layanan merchant
-> yang disebut (mis. Alipay, ShopeePay, Amazon, listrik, pulsa) adalah
-> contoh alur testnet, **bukan integrasi asli dan bukan kemitraan**.
-> Jangan kirim aset atau uang asli ke alamat mana pun dari aplikasi ini.
+## Honest Mainnet status
 
-## Fitur
+Verified live 9 Dec 2026 at https://agent-pay-mainnet.vercel.app/ :
+Pi domain ownership verified, Pi Browser login succeeded, and the
+Terminal 3 backend session is live in **sandbox** mode
+(`t3Live: true`, `t3Mode: "t3-live-sandbox"`). Pi payments remain inactive and the Pi app wallet has not been activated/funded.
 
-- **Beranda** — dasbor rekening testnet, grid menu (Tambah dana, Kirim,
-  Pindai kamera, Kartu, Earn, Futures, DApp, Lainnya), banner testnet,
-  dan berita pasar yang diturunkan dari data harga nyata (tanpa berita
-  palsu atas nama media).
-- **Pasar** — kartu Kripto dengan gauge sentimen dari perubahan BTC/ETH
-  nyata, grafik candle mini bergerak, chip kategori
-  Kripto/Saham/Perpetual/Prediksi, dan daftar Kripto Populer dengan
-  harga, perubahan 24 jam, dan volume nyata. Indeks saham tidak
-  ditampilkan karena tidak ada sumber data nyata gratis di sini —
-  angkanya tidak dipalsukan.
-- **Harga real** — `GET /api/prices`: harga pasar nyata
-  USDT/USDC/BTC/ETH/ZEC/BNB/SOL/XRP dari Coinbase Exchange public API
-  (tanpa API key), cache 60 detik, fallback berlabel `stale` bila gagal.
-  Pada build Testnet ini USDC memakai peg $1 sebagai referensi;
-  kandidat Mainnet mengambil USDC dari Coinbase dan tidak mengarang harga.
-- **Candle nyata** — `GET /api/candles?symbol=BTC`: candle per jam nyata
-  Coinbase Exchange (48 titik OHLCV) untuk grafik besar dan sparkline.
-- **Trading — Swap** — tab Swap/Limit, kartu token dari/ke (termasuk
-  USDC), tombol Maks dan flip, tombol Trading; eksekusi terhadap saldo
-  testnet lokal dengan harga pasar nyata sebagai referensi.
-- **Trading — Futures** — panel terpisah dari Swap: chart candlestick
-  nyata, order book contoh dari harga real, long/short, leverage
-  1–20x, margin USDT testnet, estimasi likuidasi, posisi dan PnL
-  testnet mengikuti harga real. Bukan trading asli.
-- **Pay** — chip eSIM/top up seluler/transfer bank/belanja, banner
-  belanja dengan Pi testnet, dan katalog merchant testnet (listrik,
-  pulsa/data, barcode minimarket, top up) dengan cek invoice dan batas
-  belanja oleh agent sebelum pembayaran testnet dibuat.
-- **Dompet** — khusus koin: rekening, saldo, dan daftar aset
-  kepemilikan testnet dengan harga pasar nyata. Setiap koin bisa
-  diklik untuk detail **Terima/Kirim menurut jaringan testnet
-  masing-masing** (Test Pi → Pi Testnet, ETH → Ethereum Sepolia,
-  BTC → Bitcoin Testnet, USDT/USDC → ERC20 Sepolia / BNB Testnet,
-  SOL → Solana Devnet, XRP → XRP Testnet, ZEC → Zcash Testnet,
-  BNB → BNB Testnet). Alamat terima adalah alamat testnet contoh;
-  kirim dieksekusi lokal testnet dan tercatat di Riwayat.
-- **Lainnya** — Earn (stake USDT, Pi/Test Pi, BTC, ETH, Solana/SOL
-  testnet; APY contoh testnet USDT 8,00%, Test Pi 12,00%, BTC 3,00%,
-  ETH 5,00%, SOL 7,00% — bukan janji hasil uang asli; APY tampil di
-  pilihan, hasil stake, dan Riwayat),
-  Deposit & withdraw testnet lokal, NFT testnet (mint dan koleksi
-  lokal, bukan NFT asli/bernilai), dan Riwayat.
-- **Login Pi** — Pi SDK scope hanya `username`; access token
-  diverifikasi di server ke `https://api.minepi.com/v2/me`, token
-  tidak di-log dan tidak disimpan. Sandbox hanya di Pi
-  Sandbox/localhost; di frontend ter-deploy sandbox dimatikan.
-- **Profil** — drawer profil setelah login menampilkan username dan
-  **UID Pi**, tombol Beralih dan Salin UID, menu Kelola / Profil saya /
-  Notifikasi / Referral / Favorit Saya / Terakhir digunakan /
-  Pengaturan / Dukungan, serta hubungan sosial media X dan Discord
-  (username tersimpan lokal; setelah disimpan form hilang dan hanya
-  username tampil, belum terhubung resmi).
-- **Notifikasi** — menyala untuk semua koin dan berita pasar dari data
-  harga nyata hari ini (mis. BTC/ETH naik hari ini). Notifikasi dalam
-  aplikasi, bukan push asli.
-- **Pengaturan** — Keamanan dan izin, Buku alamat lokal, Notifikasi,
-  Preferensi (bahasa dan mata uang tampilan), **Node & rute jaringan**
-  (daftar node testnet tiap jaringan dengan status testing contoh
-  lokal dan pilihan rute), dan Tentang. Tanpa ikat akun exchange.
-- **Alamat deposit hanya testnet** — keterangan ini tampil di panel
-  Deposit, Terima koin, dan Kartu/Virtual Account Pi: jangan kirim
-  aset asli.
-- **Asisten AI pemandu** — tombol menonjol + tombol melayang membuka
-  panel chat pemandu **lokal berbasis aturan** (`public/assistant.js`)
-  dalam bahasa Indonesia sederhana untuk pemula: menjelaskan
-  Beranda/Pasar/Trading (Swap–Futures)/Pay/Dompet/Earn/Deposit/NFT,
-  cara login Pi, saldo testnet, dan harga koin dari data harga yang
-  sudah dimuat aplikasi, lengkap dengan pertanyaan cepat dan tombol
-  buka menu terkait. **Bukan AI eksternal/live**: tanpa API key, tanpa
-  biaya, pertanyaan tidak dikirim ke server mana pun, dan selalu
-  mengingatkan testnet bukan uang asli — jangan kirim aset asli.
-- Bahasa antarmuka: Indonesia (default), English, 中文, 日本語.
+- Flow: brief loading → single **Login dengan Pi** screen (no menus or
+  balances before login) → inside UI like the approved Testnet build
+  (Beranda / Pasar / Trading / Pay / Dompet / Lainnya).
+- Labelled **Pi Mainnet Candidate · Pembayaran belum aktif**; every
+  feature/balance/money card carries its own **Belum aktif** /
+  **Simulasi / Belum aktif** tag. Money actions are disabled, no
+  balance is shown, no `Pi.createPayment` call exists, `/health`
+  reports `payments_enabled: false`, no funds move.
+- Pi Login access token is verified server-side against
+  `api.minepi.com/v2/me` and never stored or logged. The invoice
+  safety check (merchant, amount, spending limit, expiry, replay
+  nonce) requires that verified login.
+- Market (Pasar) has two separated collections side by side, as in the
+  submitted demo: Crypto (BTC, ETH, SOL, BNB, XRP, DOGE, USDC, USDT,
+  Pi) and an added real-US-stock collection (NVDA, AAPL, MSFT, AMZN,
+  GOOGL, META, TSLA), each with local inline-SVG logos; search covers
+  both with per-row category labels. Stock prices/candles are real
+  Nasdaq quotes fetched server-side (`/api/prices` + `/api/candles`,
+  quote timestamp shown in UI; market closed = last close). Crypto
+  prices are real Coinbase (BTC/ETH/SOL/XRP/DOGE/USDT) and CoinGecko
+  (BNB/USDC/Pi) quotes with source/timestamp. Trading both collections
+  is Simulasi / belum aktif: no ownership, custody, or real orders.
+  Upstream failure returns stale/empty or "harga referensi belum
+  tersedia" instead of invented prices.
+- Beranda shows real stock/BTC headlines (CNBC Markets + Cointelegraph
+  RSS, server-side). The small round **D1 AI** robot button above the
+  bottom nav opens a chat panel: a local smart assistant answering in
+  Indonesian from real app data (prices, news, invoice/feature status)
+  with quick-question chips. No API key is embedded in client or repo
+  and no live-LLM claim is made.
+- Terminal 3 privacy session is **backend-only and fail-closed**:
+  `GET /api/terminal3/status` reads the key only from the Vercel
+  environment variable `T3N_API_KEY` (set by the account owner in
+  Vercel, never in code/chat/browser). The verified live session is
+  sandbox mode. With any session failure it returns `t3Live: false`
+  and the Lainnya card stays **Belum aktif**. `t3Live: true` is claimed
+  only after the SDK handshake + authenticate succeed on the server
+  (sandbox by default; `T3N_ENV=production` is explicit opt-in).
+  The public status route never returns the full DID. After
+  authenticate it also takes a read-only credits snapshot via the SDK
+  5.45 self-only sealed reads `getBalance()` + `getUsage({limit:1})`,
+  but returns only an aggregate verdict
+  (`credits: {status: "measured"|"unavailable"|"not-measured",
+  consumption: "not-claimed"}`) — never the raw balance or usage feed.
+  A snapshot measures credits; it does not prove consumption, which
+  would need charge-delta evidence around a real metered operation.
+  If the snapshot fails, the authenticated session stays live and
+  `credits.status` is honestly `"unavailable"`. Terminal 3 is
+  identity/privacy only — it never enables Pi payments.
+- PrivCheck supporting demo inside AgentPay (Lainnya card +
+  `POST /api/privcheck/analyze`): best-effort PII/secret redaction,
+  deterministic document/resume scoring, and a SHA-256 fingerprint
+  of the redacted text, adapted from the standalone PrivCheck logic
+  after its separate Vercel deployment repeatedly failed at GitHub
+  clone. Analysis runs in the AgentPay server function — text is
+  **not** sent to Terminal 3, **not** processed in a Terminal 3
+  enclave, and never stored or logged; the existing Terminal 3
+  session is reported only as aggregate live/mode/credits status.
+  Guards: JSON content type, 64 KiB body cap, 8,000-char text cap,
+  best-effort 10/minute/IP rate limit. No extra environment
+  variable or secret is needed, and Pi payments remain inactive.
+- Known limitation: replay nonces live in server memory per warm
+  instance. Before real payments: durable nonce store, merchant-signed
+  invoices, app-wallet decision, real-merchant test. See `AUDIT.md`
+  (AI-assisted self-audit, not an independent audit).
 
-## Status live
+## Layout (this folder is the Vercel root)
 
-- Homepage: https://agentpay-for-pi.pages.dev/ — live
-- `GET /health` → `{"ok":true,"network":"testnet","payments_enabled":false}`
-- `GET /api/prices` dan `GET /api/candles?symbol=BTC` — harga/candle nyata
-- `/privacy` dan `/terms` — live
-- Belum terdaftar di Pi Directory; akses lewat URL langsung.
+- `index.html`, `app.js`, `styles.css`, `privacy.html`, `terms.html`
+  — static site served from the folder root, plus
+  `validation-key.txt` (full Production key from the Pi portal,
+  served at `/validation-key.txt`; domain ownership verified).
+- `api/` — Vercel serverless functions (Web-standard fetch handlers):
+  `health.js` (`/health` rewrites here), `prices.js`, `candles.js`,
+  `auth/verify.js`, `invoice/check.js`, `terminal3/status.js`,
+  `privcheck/analyze.js`, shared `_lib.js` + `_terminal3.js` +
+  `_privcheck.js`.
+- `vercel.json` — security headers (CSP, Referrer-Policy, nosniff,
+  Permissions-Policy), `cleanUrls` (`/privacy`, `/terms`), and the
+  `/health` rewrite. No build command. The only environment variable
+  is `T3N_API_KEY` (Terminal 3, optional/fail-closed; see below).
+- `tests/` — `npm test` (24 tests: per-card Belum aktif labels,
+  honest-status checks, invoice/auth guards, Vercel config,
+  Terminal 3 fail-closed/live-mock checks, PrivCheck
+  redaction/caps/rate-limit/no-leak checks).
 
-## Arsitektur
+## Vercel import settings
 
-- `public/` — frontend statis: `index.html`, `app.js`, `assistant.js`
-  (Asisten AI pemandu lokal rule-based), `i18n.js`,
-  `styles.css`, `privacy.html`, `terms.html`, `_headers` (CSP dan
-  header keamanan Cloudflare Pages), `validation-key.txt` (verifikasi
-  domain Pi Developers).
-- `functions/` — Cloudflare Pages Functions:
-  - `functions/health.js` — `GET /health`
-  - `functions/api/auth/verify.js` — verifikasi token Pi di server
-  - `functions/api/invoice/check.js` — validasi invoice: merchant,
-    jumlah positif (parsing desimal eksak), batas belanja, masa
-    berlaku, nonce anti-replay
-  - `functions/api/prices.js` — harga pasar nyata (Coinbase, server-side)
-  - `functions/api/candles.js` — candle nyata (Coinbase, server-side)
-  - `functions/_lib.js` — logika bersama
-- `worker/src/index.js` + `wrangler.toml` — alternatif Cloudflare
-  Workers dengan logika yang sama.
-- `server.py` — server lokal Python (stdlib saja) dengan logika yang sama.
+- Repository: `Omooii/AgentPay-For-Pi`, branch: **`mainnet-vercel`**
+  (not `main` — that is the Testnet app).
+- Project Name: `agentpay-for-pi-mainnet`
+- Root Directory: **`mainnet-vercel`**
+- Application Preset: **Other**
+- Build Command: leave empty / default. Output Directory: leave
+  empty / default. Install Command: leave default (installs the
+  `@terminal3/t3n-sdk` dependency from `package.json`).
+- Environment Variables: account owner adds **`T3N_API_KEY`** in
+  Vercel (Production) himself — never paste it in chat or code.
+  Optional `T3N_ENV` defaults to sandbox. Without `T3N_API_KEY`
+  the app still runs and Terminal 3 stays Belum aktif.
 
-Batasan yang diketahui (belum untuk dana asli):
-
-- Pembayaran Pi belum aktif; app wallet dan API key Pi belum disiapkan.
-- Nonce anti-replay in-memory per isolate (best-effort); produksi
-  wajib KV/Durable Object. Invoice belum bertanda tangan merchant.
-- Belum ada rate limiting pada endpoint API.
-- Saldo/posisi/NFT testnet tersimpan lokal di browser (localStorage).
-
-## Menjalankan lokal
-
-```sh
-python3 server.py          # http://127.0.0.1:3000
-```
-
-Rute lokal: `/`, `/privacy`, `/terms`, `/health`, `/api/prices`,
-`/api/candles?symbol=BTC`, `POST /api/auth/verify`,
-`POST /api/invoice/check`.
-
-## Tes
-
-```sh
-npm test                                   # Node: Pages Functions + Worker
-python3 -m unittest discover -s tests      # Python: server.py
-```
-
-## Deploy
-
-Lihat `DEPLOY.md` (Cloudflare Pages) dan `AUDIT-DEPLOY.md`
-(audit AI-assisted self-audit, bukan audit independen).
-
-## Disclaimer
-
-Prototipe Staging/Testnet untuk pembelajaran dan hackathon. Bukan
-produk keuangan, bukan nasihat investasi, dan tidak terafiliasi
-dengan Pi Network, Coinbase, atau merchant yang disebut sebagai
-contoh. Semua saldo testnet tidak bernilai dan tidak dapat ditukar.
-
-## Lisensi
-
-MIT — lihat `LICENSE`.
+Live verification: `/` shows loading → Pi Login only before auth,
+`/health` reports `payments_enabled: false` and
+`privcheck: "supporting-demo"`, `/api/terminal3/status`
+reports the sandbox session and aggregate credits verdict without
+exposing the full DID, raw balance, or usage feed,
+`POST /api/privcheck/analyze` redacts/scores dummy text without
+storing it or sending it to Terminal 3, and
+`/privacy` + `/terms` return 200 with security headers. The deployed
+URL is registered in the Pi portal, domain ownership is verified,
+and Pi Browser login has succeeded. Payments stay inactive;
+app-wallet activation/funding is a separate explicit decision.

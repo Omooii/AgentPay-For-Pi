@@ -1,11 +1,1 @@
-{
-  "name": "agentpay-for-pi",
-  "version": "0.1.0",
-  "private": true,
-  "type": "module",
-  "description": "AgentPay Wallet Pi edition \u2014 Staging/Testnet prototype: Pi login, real market prices/candles, Swap/Futures/Pay/Dompet testnet. Payments not enabled, not real funds.",
-  "license": "MIT",
-  "scripts": {
-    "test": "node --test tests/pages-functions.test.js tests/assistant.test.js tests/earn.test.js tests/layout.test.js worker/test/worker.test.js"
-  }
-}
+{"dependencies":{"@terminal3/t3n-sdk":"^5.45.0"},"description":"AgentPay Wallet Pi Mainnet candidate (Vercel build): loading, Pi Login only, then Testnet-style inside UI (Beranda/Pasar/Trading/Pay/Dompet/Lainnya) labelled Belum aktif/Simulasi. Payments not enabled, no balance shown, no funds move. Terminal 3 privacy session is backend-only and fail-closed until T3N_API_KEY is set in the Vercel environment and t3Live verifies true. PrivCheck supporting demo (redaction/scoring, text not stored or sent to Terminal 3) runs in the same deployment with no extra env.","engines":{"node":">=20"},"license":"MIT","name":"agentpay-for-pi-mainnet-vercel","private":true,"scripts":{"test":"node --test tests/mainnet-vercel.test.js"},"type":"module","version":"0.5.0"}
