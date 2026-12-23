@@ -38,6 +38,7 @@
       lastClaimDay: "",
       totalClaimed: 0,
       totalAsked: 0,
+      chat: [],
       history: [{ type: "welcome", credits: WELCOME_CREDITS, at: Date.now(),
                   note: "Kredit sambutan gratis" }]
     };
@@ -52,6 +53,14 @@
     if (Number.isFinite(raw.totalClaimed)) s.totalClaimed = raw.totalClaimed;
     if (Number.isFinite(raw.totalAsked)) s.totalAsked = raw.totalAsked;
     if (Array.isArray(raw.history)) s.history = raw.history.slice(-30);
+    if (Array.isArray(raw.chat)) {
+      s.chat = raw.chat.filter(function (m) {
+        return m && (m.role === "user" || m.role === "bot") &&
+          typeof m.text === "string" && m.text.trim();
+      }).map(function (m) {
+        return { role: m.role, text: m.text.slice(0, 1200) };
+      }).slice(-24);
+    }
     return s;
   }
 
@@ -103,16 +112,16 @@
 
   // Deep answers (business plan, sales report, caption pack, scam deep-check)
   // cost DEEP_COST credits, or are unlimited for Premium.
-  function classify(text) {
+  function classify(text, context) {
     var t = String(text || "").toLowerCase();
-    if (/rencana bisnis|business plan|proposal usaha|laporan penjualan|rekap penjualan|analisis mendalam|strategi jualan|caption.*(banyak|paket)|buat(kan)? caption|ide bisnis|ide usaha|usaha apa|prediksi tren|trending|topik tren/.test(t)) {
+    if (/rencana bisnis|business plan|proposal usaha|laporan penjualan|rekap penjualan|analisis mendalam|strategi jualan|caption.*(banyak|paket)|buat(kan)? caption|ide bisnis|ide usaha|peluang usaha|peluang bisnis|usaha apa|prediksi tren|trending|topik tren/.test(t)) {
       return { kind: "deep" };
     }
     return { kind: "basic" };
   }
 
-  function spendForChat(state, text, now) {
-    var kind = classify(text).kind;
+  function spendForChat(state, text, now, context) {
+    var kind = classify(text, context).kind;
     if (isPremium(state, now)) {
       state.totalAsked += 1;
       return { ok: true, cost: 0, kind: kind, premium: true };
@@ -263,11 +272,188 @@
     return steps;
   }
 
+
+  // ---------- conversational context (long, topic-sticky) ----------
+  // The chat must behave like one continuous conversation: a follow-up
+  // ("selain itu?", "yang mana maksudnya?", "yang bikin untung apa?")
+  // resolves against the PREVIOUS topic, never falls through to a
+  // default asset (BTC). Explicit new topics always win.
+  var TOPIC_PATTERNS = [
+    ["usaha", /peluang usaha|peluang bisnis|ide usaha|ide bisnis|usaha apa|bisnis apa|jualan apa|usaha modal|bisnis modal|buka usaha|mulai usaha|usaha sampingan|usaha yang|bisnis yang|jualan online|cara jualan|jualan\b|usaha\b|bisnis\b|umkm|warung|dagang/],
+    ["airdrop", /airdrop|garapan|tugas harian|testnet|faucet|quest/],
+    ["caption", /caption/],
+    ["resep", /resep|masak|bikin kue/],
+    ["belajar", /belajar|pelajaran|sekolah|bahasa inggris/],
+    ["kredit", /kredit|premium|langganan/],
+    ["keamanan", /scam|penipuan|seed|passphrase|phishing|link.*(aman|mencurigakan)/],
+    ["invoice", /invoice|cek bayar/],
+    ["trading", /\blong\b|\bshort\b|leverage|futures|take profit|\btp\b|likuidasi|margin trading|trading/],
+    ["harga", /harga (btc|bitcoin|eth|ethereum|sol|bnb|xrp|doge|pi|saham)|saham (nvda|aapl|msft|amzn|googl|meta|tsla)|\bbtc\b|\bbitcoin\b|\beth\b/]
+  ];
+  function detectTopic(text) {
+    var t = String(text || "").toLowerCase();
+    for (var i = 0; i < TOPIC_PATTERNS.length; i++) {
+      if (TOPIC_PATTERNS[i][1].test(t)) return TOPIC_PATTERNS[i][0];
+    }
+    return null;
+  }
+  function isFollowUp(text) {
+    var t = String(text || "").toLowerCase().trim();
+    return /selain itu|yang lain|lainnya|alternatif|terus gimana|terus apa|lanjut|yang mana|maksudnya|maksud kamu|itu gimana|itu apa|tersebut|contohnya|lebih detail|jelaskan lagi|gimana caranya|bagaimana caranya|modalnya|untungnya|bikin untung|yang untung|paling untung|lebih untung|kalau modal|dengan modal|modal (aku|saya|ku)|di daerah|di kampung|di kota|buat pemula|untuk pemula|yang gampang|yang mudah|yang murah|risikonya|resikonya|langkahnya|mulainya dari mana|terus\??$|^terus\b|^lalu\b|^kalau\b|^gimana\??$|^bagaimana\??$|^kenapa\??$|^berapa\??$/.test(t);
+  }
+  function normalizeHistory(context) {
+    var h = [];
+    if (Array.isArray(context)) h = context;
+    else if (context && Array.isArray(context.history)) h = context.history;
+    else if (context && Array.isArray(context.chat)) h = context.chat;
+    return h.filter(function (m) {
+      return m && typeof m.text === "string" && m.text.trim();
+    }).slice(-24);
+  }
+  // Walk backwards: most recent explicit topic wins; keep entities
+  // (modal amount, how many business lists already shown) so answers
+  // continue instead of repeating or switching subject.
+  function resolveContext(context, currentText) {
+    var history = normalizeHistory(context);
+    var topic = null, modal = null, usahaRounds = 0, lastBot = "", lastUser = "";
+    for (var i = history.length - 1; i >= 0; i--) {
+      var m = history[i];
+      if (!lastBot && m.role === "bot") lastBot = m.text;
+      if (!lastUser && m.role === "user") lastUser = m.text;
+      if (!topic) topic = detectTopic(m.text);
+      if (modal === null) {
+        var mm = String(m.text).toLowerCase().match(/modal\s*(?:aku|saya|ku)?\s*(?:rp\s*)?(\d+(?:[.,]\d+)?\s*(?:rb|ribu|jt|juta|k)?)/);
+        if (mm) modal = parseRp(mm[1]);
+      }
+      if (m.role === "bot" && /ide usaha|peluang usaha|usaha modal kecil|alternatif usaha/i.test(m.text)) usahaRounds++;
+    }
+    return { history: history, topic: topic, modal: modal,
+             usahaRounds: usahaRounds, lastBot: lastBot, lastUser: lastUser,
+             followUp: isFollowUp(currentText) };
+  }
+  var USAHA_SETS = [
+    [
+      "Makanan/minuman harian dekat sekolah, kantor, atau kos — kopi, gorengan, nasi bungkus, es teh. Modal bahan harian, putaran uang cepat, sisa bahan kecil kalau porsi diatur.",
+      "Jasa titip & antar lingkungan — belanja pasar, antar paket, titip makanan. Modal utamanya HP + motor; untung dari ongkos per trip, tanpa stok.",
+      "Jualan online kebutuhan rumah tangga via status WA/marketplace — sabun, beras, telur, frozen food. Mulai pre-order supaya tidak menumpuk stok.",
+      "Servis ringan — cuci motor, laundry kiloan, jahit permak, tambal ban. Keahlian yang dijual, bahan habis pakai sedikit."
+    ],
+    [
+      "Frozen food & lauk siap masak untuk ibu bekerja — ayam ungkep, nugget rumahan, sambal kemasan. Margin bagus karena nilai tambahnya di bumbu + kemasan, jual pre-order mingguan.",
+      "Kopi/minuman keliling atau titip di warung & kantin — botol kopi susu, es teh, jus. Titip jual = tanpa sewa tempat; yang tidak laku diambil kembali, jadi sepakati jumlah titipan kecil dulu.",
+      "Sayur & lauk paket harian (meal kit sederhana) — paket sayur sop + lauk untuk 1 keluarga, pesan malam, antar pagi. Pembeli membayar kemudahan, bukan cuma bahan.",
+      "Jasa bersih-bersih & bantu pindahan skala kecil — modal alat kebersihan, tarif per jam/per rumah, pelanggan dari grup WA RT/perumahan."
+    ],
+    [
+      "Produk digital sederhana — jasa desain status WA/katalog untuk warung, edit foto produk, buat menu digital. Modal HP/laptop yang sudah ada, tanpa stok sama sekali.",
+      "Sewa barang lingkungan — tenda kecil, kursi, sound portable, gerobak. Beli satu dulu dari yang paling sering dicari tetangga, sewakan per hari.",
+      "Bengkel/servis panggilan — servis kipas, pompa air, instalasi listrik ringan (sesuai keahlian & keamanan). Tarif jasa + sparepart dari pelanggan.",
+      "Oleh-oleh/kue titipan — kue kering, keripik, sambal botol titip di warung oleh-oleh & kantin. Umur simpan panjang = risiko basi rendah."
+    ]
+  ];
+  function usahaReply(text, ctx, follow) {
+    var t = String(text || "").toLowerCase();
+    var modal = ctx.modal;
+    var mm = t.match(/modal\s*(?:aku|saya|ku)?\s*(?:rp\s*)?(\d+(?:[.,]\d+)?\s*(?:rb|ribu|jt|juta|k)?)/);
+    if (mm) modal = parseRp(mm[1]);
+    var round = Math.min(ctx.usahaRounds, USAHA_SETS.length - 1);
+    if (follow && ctx.usahaRounds > 0) round = Math.min(ctx.usahaRounds, USAHA_SETS.length - 1);
+    var set = USAHA_SETS[round];
+    var head = follow
+      ? "Masih soal usaha ya — ini alternatif lain selain yang tadi, yang peluang untungnya nyata:\n"
+      : "Ide usaha / peluang usaha yang nyata laku, saya urutkan dari yang putaran uangnya paling cepat:\n";
+    var body = set.map(function (x, i) { return (i + 1) + ") " + x; }).join("\n");
+    var modalBit = modal
+      ? "\n\nDengan modal " + fmtRp(modal) + ": jangan habiskan semua untuk stok. " +
+        "Bagi kira-kira 60% bahan/alat (" + fmtRp(modal * 0.6) + "), 20% kemasan & promosi (" +
+        fmtRp(modal * 0.2) + "), 20% cadangan (" + fmtRp(modal * 0.2) + "). " +
+        "Uji jual 3–7 hari dalam jumlah kecil; kalau habis terus, baru naikkan produksi. " +
+        "Target sehat: margin kotor 30–50% dari harga jual, dan modal kembali dari " +
+        "keuntungan harian, bukan dari menaikkan harga sampai pembeli kabur."
+      : "\n\nCara memilih yang paling untung untukmu: (1) pembelinya sudah ada di " +
+        "sekitarmu — dekat sekolah/kantor/kos/pasar; (2) modal kembali cepat — bahan " +
+        "harian atau jasa, bukan stok besar; (3) bisa mulai kecil dan diuji 3–7 hari. " +
+        "Sebutkan modalmu dan lokasimu, mis. \"modal 500rb di kampung\" atau " +
+        "\"modal 2jt dekat sekolah\" — saya pilihkan satu yang paling cocok, " +
+        "lengkap dengan hitungan modal, harga jual, dan target laku per hari.";
+    var risk = "\n\nYang sering bikin usaha kecil rugi: stok kebanyakan di awal, " +
+      "harga tidak dihitung dari modal per barang, dan uang usaha tercampur uang " +
+      "rumah. Catat tiap hari: modal keluar, laku berapa, untung berapa. " +
+      "Mau lanjut yang mana? Ketik nomornya (1–4), atau tanya \"selain itu\" " +
+      "untuk alternatif berikutnya — saya ingat kita sedang membahas usaha.";
+    return head + body + modalBit + risk;
+  }
+  function followUpReply(text, ctx) {
+    var t = String(text || "").toLowerCase();
+    if (!ctx.topic) return null;
+    if (ctx.topic === "usaha") {
+      if (/yang mana|maksudnya|maksud kamu/.test(t) && ctx.lastBot) {
+        return "Maksud saya dari jawaban sebelumnya soal usaha: pilih usaha yang " +
+          "pembelinya sudah ada di sekitarmu dan modalnya kembali cepat, jangan " +
+          "stok besar dulu.\n\n" + usahaReply(text, ctx, true);
+      }
+      return usahaReply(text, ctx, true);
+    }
+    if (ctx.topic === "airdrop") {
+      return "Masih soal airdrop/garapan ya. Selain yang tadi, prinsipnya tetap: " +
+        "gratis dulu, wallet khusus tugas, check-in/tugas harian konsisten, " +
+        "jangan bayar/deposit di depan, dan klaim hanya dari pengumuman resmi. " +
+        "Tanya \"ada airdrop potential\" untuk daftar hot satu-satu, atau sebut " +
+        "nama proyeknya — saya buatkan langkah garapnya.";
+    }
+    if (ctx.topic === "caption") {
+      return "Masih soal caption jualan ya. Versi lain: \"Stok hari ini terbatas, " +
+        "yang cepat yang dapat! Chat sekarang, fast respon ✨\" — mau versi lucu, " +
+        "formal, atau pakai harga? Sebutkan produk + harganya, saya tuliskan " +
+        "beberapa pilihan sekaligus.";
+    }
+    if (ctx.topic === "resep") {
+      return "Masih soal resep ya. Sebutkan bahan yang ada di rumah dan mau " +
+        "masak untuk berapa orang, saya sesuaikan takaran dan langkahnya.";
+    }
+    if (ctx.topic === "kredit") {
+      return "Masih soal kredit/Premium D1 AI ya: klaim gratis " +
+        FREE_CLAIM_CREDITS + "/hari, pertanyaan biasa " + CHAT_COST +
+        " kredit, mendalam " + DEEP_COST + " kredit, Premium " +
+        PREMIUM_PRICE_PI + " Pi/" + PREMIUM_DAYS + " hari tanpa batas. " +
+        "Kredit bukan uang dan tidak bisa ditarik (WD); pembayaran Pi belum " +
+        "aktif, tombol beli masih simulasi pratinjau.";
+    }
+    if (ctx.topic === "keamanan") {
+      return "Masih soal keamanan ya: jangan bagikan seed phrase/passphrase/" +
+        "OTP, jangan connect wallet dari link kiriman, dan verifikasi domain " +
+        "resmi sebelum login/klaim. Tempel linknya di sini kalau mau saya cek.";
+    }
+    if (ctx.topic === "invoice") {
+      return "Masih soal cek invoice ya: di menu Pay, isi merchant, jumlah Pi, " +
+        "dan batas belanjamu, lalu \"Periksa invoice\". Hasilnya menunjukkan " +
+        "lolos/ditolak beserta alasannya; pembayaran Pi belum aktif.";
+    }
+    return null;
+  }
+
   // General brain: returns a string, or null to fall through to the app's
   // live-data replies (prices, news, trading risk, invoice, security).
-  function brainReply(raw) {
+  function brainReply(raw, context) {
     var text = String(raw || "").trim();
     var t = text.toLowerCase();
+    var ctx = resolveContext(context, text);
+    var explicitTopic = detectTopic(text);
+    // Follow-up with no new explicit topic (or still on the same topic)
+    // stays on the previous topic — e.g. after peluang usaha,
+    // "selain itu yang bikin untung apa" is about business, not BTC.
+    if (ctx.topic && ctx.followUp &&
+        (!explicitTopic || explicitTopic === ctx.topic ||
+         /selain itu|yang lain|lainnya|yang mana|maksudnya/.test(t))) {
+      var fu = followUpReply(text, ctx);
+      if (fu) return fu;
+    }
+    // Short continuation on a known topic even without follow-up words:
+    // "modal 500rb" / "di kampung" right after a business answer.
+    if (ctx.topic === "usaha" && !explicitTopic &&
+        /modal|di kampung|di kota|dekat|pemula|untung/.test(t)) {
+      return usahaReply(text, ctx, true);
+    }
 
     var scam = scamCheck(text);
     if (scam && /http|www\.|\.(com|xyz|top|click|site|online|io)\b/.test(t)) return scam;
@@ -328,15 +514,8 @@
         "Mau versi lebih lucu, formal, atau pakai harga? Sebutkan harganya.";
     }
 
-    if (/ide bisnis|ide usaha|usaha apa|bisnis apa|jualan apa/.test(t)) {
-      return "Ide usaha modal kecil yang nyata laku:\n" +
-        "1) Makanan/minuman harian dekat sekolah/kantor (modal bahan harian, putaran cepat).\n" +
-        "2) Jasa titip & antar lingkungan (modal HP + motor).\n" +
-        "3) Jualan online produk kebutuhan rumah tangga via status WA/marketplace.\n" +
-        "4) Servis ringan: cuci motor, laundry kiloan, jahit permak.\n" +
-        "Kunci: mulai dari yang pembelinya sudah ada di sekitarmu, hitung modal " +
-        "per barang, jangan stok besar dulu. Sebutkan modalmu (mis. \"modal 500rb\"), " +
-        "saya buatkan rencana rinci + hitungan untungnya.";
+    if (/ide bisnis|ide usaha|peluang usaha|peluang bisnis|usaha apa|bisnis apa|jualan apa|usaha sampingan|usaha yang (bikin )?untung|usaha modal/.test(t)) {
+      return usahaReply(text, ctx, false);
     }
 
     if (/rencana bisnis|business plan|proposal usaha|strategi jualan/.test(t)) {
@@ -505,7 +684,9 @@
         "detailnya ya — tentang apa persisnya? Saya bisa jawab soal: harga & " +
         "pasar, jualan/usaha, hitungan, airdrop & tugas harian, keamanan " +
         "crypto, belajar, resep, surat/CV, coding, dan panduan AgentPay. " +
-        "Contoh: \"kenapa harga BTC turun\" atau \"bagaimana cara mulai jualan online\".";
+        (ctx.topic === "usaha"
+          ? "Kita sedang membahas usaha — tanya saja \"selain itu apa\" atau \"modal 500rb cocoknya apa\"."
+          : "Contoh: \"peluang usaha modal kecil\" atau \"bagaimana cara mulai jualan online\".");
     }
 
     if (/siapa (yang )?(buat|membuat|pemilik)|pengembang|developer/.test(t)) {
@@ -596,6 +777,9 @@
     evalMath: evalMath,
     scamCheck: scamCheck,
     brainReply: brainReply,
+    detectTopic: detectTopic,
+    isFollowUp: isFollowUp,
+    resolveContext: resolveContext,
     isAirdropPotentialQuery: isAirdropPotentialQuery,
     airdropHotSteps: airdropHotSteps,
     scoreTrends: scoreTrends,
