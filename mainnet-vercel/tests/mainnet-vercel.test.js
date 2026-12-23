@@ -280,7 +280,7 @@ test("api handlers reject wrong methods", async () => {
 });
 
 test("terminal3 card is inside-only, labelled Belum aktif, payments stay off", () => {
-  assert.ok(!loginSection.includes("Terminal 3"), "no T3 before login");
+  assert.match(loginSection,/Login hanya memakai Pi SDK/); assert.match(loginSection,/sandbox Terminal 3 terpisah dan bukan login/);
   assert.match(inside, /Privasi Terminal 3/);
   assert.match(inside, /id="t3-tag">Belum aktif<\/span>/);
   assert.match(inside, /pembayaran Pi tetap/);
@@ -742,4 +742,15 @@ test("Bitget-style candle menu: 4 real stats, indicators, Beli/Jual simulation",
   assert.match(inside, /Jual — Simulasi/);
   assert.match(css, /\.sd-stats\{grid-template-columns:repeat\(4,1fr\)/);
   assert.match(css, /\.ind-btn\{width:auto/); // never full-width
+});
+
+test("Pi midpoint feedback: original logo, invoice reasons, expired/duplicate, exception review",()=>{
+ assert.match(html,/id="agentpay-logo"/); assert.ok(!/<div class="logo[^"]*"[^>]*>π<\/div>/.test(html));
+ assert.match(inside,/AgentPay Invoice Guard/); assert.match(inside,/Bukan Pi Wallet/);
+ assert.match(inside,/id="check-scenarios"/); assert.match(inside,/Review pengecualian merchant/);
+ __resetSeenNonces(); const base={merchant:"Toko",amount:"1",limit:"2",nonce:"fb-1",expires_at:Math.floor(Date.now()/1000)+600};
+ const [,ok]=checkInvoice(base); assert.equal(ok.code,"approved"); assert.ok(ok.checks.every(c=>c.passed)); assert.equal(ok.payment_created,false);
+ const [,dup]=checkInvoice(base); assert.equal(dup.code,"duplicate"); assert.equal(dup.exception_review.eligible,true);
+ const [,exp]=checkInvoice({...base,nonce:"fb-2",expires_at:Math.floor(Date.now()/1000)-1}); assert.equal(exp.code,"expired");
+ assert.match(appJs,/2 Kedaluwarsa/); assert.match(appJs,/3 Duplikat/);
 });

@@ -85,55 +85,48 @@ function compareDecimal(a, b) {
 const MAX_SEEN_NONCES = 10000;
 
 export function checkInvoice(payload) {
-  const merchant =
-    typeof payload.merchant === "string" ? payload.merchant.trim() : "";
+  const merchant = typeof payload.merchant === "string" ? payload.merchant.trim() : "";
   const nonce = typeof payload.nonce === "string" ? payload.nonce.trim() : "";
   const amount = decimalValue(payload.amount);
   const limit = decimalValue(payload.limit);
   const expiresAt = payload.expires_at;
   const now = Date.now() / 1000;
+  const checks = [];
+  const add = (key, label, passed, reason) => checks.push({key,label,passed,reason});
+  const finish = (status, approved, code, reason, extra={}) => [status, {
+    approved, decision: approved ? "approved_for_payment" : "rejected", code, reason, checks,
+    payment_created: false, payments_enabled: false,
+    exception_review: approved ? {eligible:false, guidance:"Tidak perlu pengecualian."} : {
+      eligible:true, recurring_order:true,
+      guidance:"Merchant dapat meninjau pengecualian pesanan berulang, tetapi penolakan kedaluwarsa/duplikat tidak dapat diubah menjadi pembayaran; buat invoice baru atau sesuaikan batas lalu periksa ulang."},
+    ...extra}];
 
-  if (!merchant || merchant.length > 80) {
-    return [400, { approved: false, reason: "Merchant tidak valid." }];
-  }
-  if (amount === null || !amount.positive) {
-    return [400, { approved: false, reason: "Jumlah harus lebih dari 0." }];
-  }
-  if (limit === null || !limit.positive) {
-    return [400, { approved: false, reason: "Batas belanja harus lebih dari 0." }];
-  }
-  if (compareDecimal(amount, limit) > 0) {
-    return [200, { approved: false, reason: "Jumlah melebihi batas belanja." }];
-  }
-  // JSON.parse turns 1e999 into Infinity; require a finite, sane expiry.
-  if (typeof expiresAt !== "number" || !Number.isFinite(expiresAt) || expiresAt <= now) {
-    return [200, { approved: false, reason: "Invoice sudah kedaluwarsa." }];
-  }
-  if (expiresAt > now + 86400) {
-    return [200, { approved: false, reason: "Masa berlaku invoice tidak valid." }];
-  }
-  if (!nonce || nonce.length > 128) {
-    return [400, { approved: false, reason: "Nonce invoice tidak valid." }];
-  }
-  if (seenNonces.has(nonce)) {
-    return [200, { approved: false, reason: "Invoice terdeteksi replay." }];
-  }
-
-  // Bound memory: evict oldest nonces (insertion order) past the cap.
-  if (seenNonces.size >= MAX_SEEN_NONCES) {
-    seenNonces.delete(seenNonces.values().next().value);
-  }
+  const merchantOk = !!merchant && merchant.length <= 80;
+  add("merchant","Merchant",merchantOk,merchantOk?"Nama merchant terbaca.":"Merchant kosong atau terlalu panjang.");
+  if (!merchantOk) return finish(400,false,"invalid_merchant","Merchant tidak valid.");
+  const amountOk = amount !== null && amount.positive;
+  add("amount","Jumlah",amountOk,amountOk?"Jumlah lebih dari 0.":"Jumlah harus lebih dari 0.");
+  if (!amountOk) return finish(400,false,"invalid_amount","Jumlah harus lebih dari 0.");
+  const limitOk = limit !== null && limit.positive;
+  add("limit_present","Batas belanja",limitOk,limitOk?"Batas belanja terbaca.":"Batas belanja harus lebih dari 0.");
+  if (!limitOk) return finish(400,false,"invalid_limit","Batas belanja harus lebih dari 0.");
+  const within = compareDecimal(amount, limit) <= 0;
+  add("within_limit","Dalam batas",within,within?`Jumlah ${amount.text} Pi tidak melebihi batas ${limit.text} Pi.`:`Jumlah ${amount.text} Pi melebihi batas ${limit.text} Pi.`);
+  if (!within) return finish(200,false,"over_limit","Jumlah melebihi batas belanja.");
+  const expiryValid = typeof expiresAt === "number" && Number.isFinite(expiresAt) && expiresAt <= now + 86400;
+  const notExpired = expiryValid && expiresAt > now;
+  add("expiry","Masa berlaku",notExpired,!expiryValid?"Masa berlaku invoice tidak valid.":notExpired?"Invoice belum kedaluwarsa.":"Invoice sudah kedaluwarsa.");
+  if (!expiryValid) return finish(200,false,"invalid_expiry","Masa berlaku invoice tidak valid.");
+  if (!notExpired) return finish(200,false,"expired","Invoice sudah kedaluwarsa.");
+  const nonceOk = !!nonce && nonce.length <= 128;
+  add("nonce","Kode invoice",nonceOk,nonceOk?"Kode invoice terbaca.":"Nonce invoice tidak valid.");
+  if (!nonceOk) return finish(400,false,"invalid_nonce","Nonce invoice tidak valid.");
+  const duplicate = seenNonces.has(nonce);
+  add("duplicate","Anti-duplikat",!duplicate,duplicate?"Invoice duplikat/replay terdeteksi dan ditolak.":"Invoice belum pernah dipakai.");
+  if (duplicate) return finish(200,false,"duplicate","Invoice duplikat/replay ditolak.");
+  if (seenNonces.size >= MAX_SEEN_NONCES) seenNonces.delete(seenNonces.values().next().value);
   seenNonces.add(nonce);
-  return [
-    200,
-    {
-      approved: true,
-      reason: "Invoice lolos pemeriksaan awal. Pembayaran belum dibuat.",
-      merchant,
-      amount: amount.text,
-      limit: limit.text,
-    },
-  ];
+  return finish(200,true,"approved","Invoice lolos semua pemeriksaan. Pembayaran belum dibuat karena pembayaran Pi belum aktif.",{merchant,amount:amount.text,limit:limit.text});
 }
 
 export async function verifyPiToken(accessToken) {

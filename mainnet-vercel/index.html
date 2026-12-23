@@ -22,6 +22,7 @@
     <symbol id="icon-scan" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16"/></symbol>
     <symbol id="icon-more" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></symbol>
     <!-- Coin logos: local inline SVG (CSP-safe, no hotlink), letter fallback behind -->
+    <symbol id="agentpay-logo" viewBox="0 0 48 48"><rect width="48" height="48" rx="13" fill="#123c69"/><path d="M24 7 38 13v10c0 9-5.7 14.8-14 18C15.7 37.8 10 32 10 23V13Z" fill="#18b7a6"/><path d="m17 24 5 5 10-11" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="coin-pi" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#f5b942"/><text x="12" y="17.5" text-anchor="middle" font-family="Georgia,serif" font-size="14" font-weight="800" fill="#4c1d95">π</text></symbol>
     <symbol id="coin-usdt" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#26a17b"/><text x="12" y="17.5" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="800" fill="#fff">₮</text></symbol>
     <symbol id="coin-usdc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#2775ca"/><path d="M7.2 5.6A8 8 0 0 0 7.2 18.4M16.8 5.6A8 8 0 0 1 16.8 18.4" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/><text x="12" y="16.8" text-anchor="middle" font-family="Arial,sans-serif" font-size="11" font-weight="800" fill="#fff">$</text></symbol>
@@ -43,21 +44,21 @@
 
   <!-- 1) Brief loading -->
   <div id="loading" class="loading" role="status" aria-label="Memuat AgentPay">
-    <div class="logo" aria-hidden="true">π</div>
+    <div class="logo" aria-hidden="true"><svg class="brand-logo"><use href="#agentpay-logo"></use></svg></div>
     <p>AgentPay Wallet</p>
     <div class="spinner" aria-hidden="true"></div>
   </div>
 
   <!-- 2) Single login screen: no menus before login -->
   <main id="login-screen" class="screen" hidden>
-    <div class="logo" aria-hidden="true">π</div>
+    <div class="logo" aria-hidden="true"><svg class="brand-logo"><use href="#agentpay-logo"></use></svg></div>
     <h1>AgentPay Wallet</h1>
     <p class="tagline">Bayar dengan Pi, diperiksa agent dulu.</p>
     <p class="badge">Pi Mainnet Candidate · Pembayaran belum aktif</p>
     <button type="button" class="lang-toggle login-lang" data-lang-toggle aria-label="Bahasa: Indonesia. Ganti ke English">ID</button>
     <button id="login" type="button" class="primary">Login dengan Pi</button>
-    <p id="auth-status" class="status" role="status">Buka di Pi Browser, lalu tekan Login.</p>
-    <p class="fine">Agent tidak pernah meminta passphrase, private key, atau seed phrase.
+    <p id="auth-status" class="status" role="status">Buka di Pi Browser, lalu tekan Login. Login hanya memakai Pi SDK.</p>
+    <p class="fine">Autentikasi hanya Pi SDK. Pemeriksaan sandbox Terminal 3 terpisah dan bukan login. Agent tidak pernah meminta passphrase, private key, atau seed phrase.
       Tidak ada saldo ditampilkan dan tidak ada dana bergerak pada tahap ini.</p>
     <p class="links"><a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms of Service</a></p>
   </main>
@@ -66,7 +67,7 @@
        Testnet AgentPay Wallet, Mainnet-honest (simulation / not active). -->
   <main id="home-screen" class="app" hidden>
     <header class="topbar">
-      <div class="logo small" aria-hidden="true">π</div>
+      <div class="logo small" aria-hidden="true"><svg class="brand-logo"><use href="#agentpay-logo"></use></svg></div>
       <label class="search-box"><svg class="icon" aria-hidden="true"><use href="#icon-search"></use></svg>
         <input id="asset-search" type="search" placeholder="Cari saham / crypto (NVDA, BTC…)" aria-label="Cari saham atau crypto"></label>
       <button type="button" class="lang-toggle" data-lang-toggle aria-label="Bahasa: Indonesia. Ganti ke English">ID</button>
@@ -343,7 +344,7 @@
     <!-- PAY -->
     <div class="tab-panel" data-panel="pay" hidden>
       <section class="card"><span class="tag">Belum aktif</span>
-        <h2>Pay — Periksa invoice</h2>
+        <h2>AgentPay Invoice Guard — Periksa invoice</h2><p class="warn"><strong>Bukan Pi Wallet.</strong> Ini pemeriksa invoice AgentPay; pembayaran hanya dibuat di Pi Wallet setelah pembayaran aktif dan kamu menyetujuinya.</p>
         <p class="warn">Pemeriksaan saja. Merchant contoh di bawah adalah
           <strong>simulasi</strong>; pembayaran Pi belum aktif dan tidak dibuat.</p>
         <label>Merchant (contoh simulasi)
@@ -357,6 +358,18 @@
         </label>
         <button id="check" type="button" class="primary">Periksa invoice</button>
         <p id="check-status" class="status" role="status">Pemeriksaan saja — pembayaran tidak dibuat.</p>
+        <div id="invoice-checks" aria-live="polite"></div>
+        <h3>Uji keputusan invoice</h3>
+        <p class="warn">Simulasi pemeriksaan: lolos, kedaluwarsa ditolak, lalu kode yang sama dipakai lagi sebagai duplikat dan ditolak. Ini bukan pembayaran berhasil.</p>
+        <button id="check-scenarios" type="button" class="secondary">Jalankan 3 uji invoice</button>
+        <ol id="invoice-decision-log" class="steps" aria-live="polite"></ol>
+        <div id="exception-review" hidden>
+          <h3>Review pengecualian merchant</h3>
+          <p class="warn">Untuk pesanan berulang, merchant dapat meninjau alasan penolakan. Review tidak dapat menghidupkan invoice kedaluwarsa/duplikat; buat invoice baru atau sesuaikan batas, lalu periksa ulang.</p>
+          <label>Catatan merchant<textarea id="exception-note" rows="2" maxlength="240" placeholder="Contoh: pesanan mingguan, minta invoice baru"></textarea></label>
+          <button id="exception-save" type="button" class="secondary">Simpan ke antrean review sesi ini</button>
+          <ul id="exception-queue" class="steps"></ul>
+        </div>
       </section>
       <section class="card"><span class="tag">Belum aktif</span>
         <h2>Cara kerja</h2>
@@ -430,7 +443,7 @@
       <section data-lainnya-panel="terminal3" hidden class="card" aria-label="Privasi Terminal 3"><span class="tag" id="t3-tag">Belum aktif</span>
               <h2>Privasi Terminal 3</h2>
               <p class="warn" id="t3-status" role="status" aria-live="polite">Memeriksa sesi privasi Terminal 3 di server…</p>
-              <p class="warn">Terminal 3 hanya untuk identitas/privasi (DID) di backend.
+              <p class="warn">Pemeriksaan sandbox Terminal 3 terpisah dari autentikasi: login hanya Pi SDK. Terminal 3 hanya untuk identitas/privasi (DID) di backend.
                 Ini <strong>bukan</strong> pembayaran: pembayaran Pi tetap
                 <strong>belum aktif</strong>, tidak ada saldo atau dana yang bergerak.</p>
             </section>

@@ -197,3 +197,7 @@ textarea{resize:vertical;line-height:1.5}
 .sd-head{flex-wrap:wrap}
 .sd-price{margin-left:auto;min-width:0}
 .sd-price small{display:block;white-space:nowrap}
+
+.sd-title small{display:block;line-height:1.35}
+
+.brand-logo{width:100%;height:100%;display:block}.logo{background:transparent!important;box-shadow:none!important}

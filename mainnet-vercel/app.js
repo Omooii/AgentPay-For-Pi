@@ -1499,35 +1499,37 @@ document.querySelector("#copy-discord").addEventListener("click", async () => {
 });
 
 // ---------- Invoice safety check only (never creates a payment) ----------
-document.querySelector("#check").addEventListener("click", async () => {
-  const merchant = document.querySelector("#merchant").value.trim();
-  const amount = document.querySelector("#amount").value;
-  const limit = document.querySelector("#limit").value;
-  const nonce =
-    window.crypto && crypto.randomUUID
-      ? crypto.randomUUID()
-      : "n-" + Date.now() + "-" + Math.random().toString(36).slice(2);
-  checkStatus.textContent = "Memeriksa invoice…";
-  try {
-    const response = await fetch("/api/invoice/check", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        access_token: accessToken,
-        merchant,
-        amount,
-        limit,
-        nonce,
-        expires_at: Math.floor(Date.now() / 1000) + 600,
-      }),
-    });
-    const result = await response.json();
-    checkStatus.textContent = result.approved
-      ? "Lolos pemeriksaan awal. Pembayaran belum dibuat (belum aktif)."
-      : "Ditolak agent: " + (result.reason || "invoice tidak valid");
-  } catch {
-    checkStatus.textContent = "Pemeriksaan gagal dihubungi. Coba lagi.";
-  }
+const invoiceChecksEl=document.querySelector("#invoice-checks");
+const invoiceLogEl=document.querySelector("#invoice-decision-log");
+const exceptionEl=document.querySelector("#exception-review");
+function newNonce(){return window.crypto&&crypto.randomUUID?crypto.randomUUID():"n-"+Date.now()+"-"+Math.random().toString(36).slice(2);}
+async function runInvoiceCheck({nonce,expires_at,label}){
+ const merchant=document.querySelector("#merchant").value.trim();
+ const amount=document.querySelector("#amount").value;
+ const limit=document.querySelector("#limit").value;
+ const response=await fetch("/api/invoice/check",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({access_token:accessToken,merchant,amount,limit,nonce,expires_at})});
+ const result=await response.json();
+ checkStatus.textContent=(result.approved?"LOLOS: ":"DITOLAK: ")+(result.reason||"invoice tidak valid");
+ invoiceChecksEl.replaceChildren(...(result.checks||[]).map(c=>{const li=document.createElement("p");li.className="warn";li.textContent=(c.passed?"✓ ":"✕ ")+c.label+" — "+c.reason;return li;}));
+ const li=document.createElement("li");li.textContent=(label?label+": ":"")+(result.approved?"Lolos pemeriksaan (pembayaran belum dibuat)":"Ditolak")+" — "+(result.reason||"");
+ invoiceLogEl.append(li);
+ exceptionEl.hidden=!!result.approved;
+ return result;
+}
+document.querySelector("#check").addEventListener("click",async()=>{checkStatus.textContent="Memeriksa invoice…";try{await runInvoiceCheck({nonce:newNonce(),expires_at:Math.floor(Date.now()/1000)+600,label:"Invoice"});}catch{checkStatus.textContent="Pemeriksaan gagal dihubungi. Coba lagi.";}});
+document.querySelector("#check-scenarios").addEventListener("click",async()=>{
+ invoiceLogEl.replaceChildren();checkStatus.textContent="Menjalankan uji invoice…";
+ const nonce=newNonce(),now=Math.floor(Date.now()/1000);
+ try{
+  await runInvoiceCheck({nonce,expires_at:now+600,label:"1 Lolos"});
+  await runInvoiceCheck({nonce:newNonce(),expires_at:now-60,label:"2 Kedaluwarsa"});
+  await runInvoiceCheck({nonce,expires_at:now+600,label:"3 Duplikat"});
+ }catch{checkStatus.textContent="Uji invoice gagal dihubungi. Coba lagi.";}
+});
+document.querySelector("#exception-save").addEventListener("click",()=>{
+ const note=document.querySelector("#exception-note").value.trim()||"Review pesanan berulang";
+ const li=document.createElement("li");li.textContent="Menunggu review merchant: "+note+" — buat invoice baru/sesuaikan batas, lalu periksa ulang.";
+ document.querySelector("#exception-queue").append(li);
 });
 
 // Brief loading, then the single login screen.
