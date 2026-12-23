@@ -846,7 +846,7 @@ test("D1 AI brain: airdrop tasks + general chat; every chat deducts credit", () 
   assert.equal(D1AI.isAirdropPotentialQuery("ada airdrop potential"), true);
   assert.match(appJs, /airdropHotSteps\(\)/);
   assert.match(appJs, /nextStep/);
-  assert.match(appJs, /airdrop\|potensial\|potential/);
+  assert.match(appJs, /brainCtx/);
   assert.match(D1AI.brainReply("apa itu blockchain"), /buku catatan/);
   assert.match(D1AI.brainReply("buatkan pantun"), /Pantun/);
   assert.match(D1AI.brainReply("kenapa langit biru"), /Pertanyaan bagus/);
@@ -1071,4 +1071,81 @@ test("D1 AI long context: business follow-ups stay on business, never BTC", () =
   assert.match(appJs, /d1aiReply\(clean, history\)/);
   assert.match(appJs, /d1aiState\.chat = d1aiState\.chat\.slice\(-24\)/);
   assert.doesNotMatch(appJs, /perpetual\|modal/);
+});
+
+test("D1 AI all topics: follow-ups stay connected, video sequence fixed", () => {
+  const market = { BTC: { usd: 47335, change24h: 4.06 }, ETH: { usd: 1600, change24h: 2.1 } };
+  const chat = (qs, ctx = {}) => {
+    const h = []; const out = [];
+    for (const q of qs) {
+      const a = D1AI.brainReply(q, { history: h, market, news: ctx.news || [] });
+      out.push(a); h.push({ role: "user", text: q }, { role: "bot", text: String(a || "").slice(0, 1200) });
+    }
+    return out;
+  };
+  // Exact video sequence (23 Dec 15:12): statement, typo, verdict.
+  const v = chat(["Kalau long take profit 50rb apa bisa naik sekarang?",
+    "Buka di sini di platform resmi sudah jalan",
+    "Kalo pake stop lose dan take profit",
+    "Jika long bagus gak btc",
+    "entry 47000 leverage 5x modal 200rb",
+    "entry 47000 sl 46000 tp 49000 modal 200rb leverage 5x",
+    "selain itu", "ya"]);
+  assert.match(v[1], /posisimu sudah jalan di platform resmi/);
+  assert.match(v[2], /stop loss \(SL\) \+ take profit \(TP\)/);
+  assert.match(v[2], /risk:reward 1:2/);
+  assert.match(v[3], /Momentum 24 jamnya kuat naik/);
+  assert.match(v[3], /Posisimu sudah jalan/);
+  assert.match(v[4], /Rencana long BTC/); assert.match(v[4], /Take profit: \$49,350/);
+  assert.match(v[5], /Risk:reward = 1:2\.00/);
+  assert.match(v[6], /Selain long leverage/);
+  assert.equal(new Set(v).size, v.length, "no repeated canned answer");
+  // Every topic: initial + follow-ups connected, never null/clarification,
+  // and bot text must not poison the topic (caption/belajar/kredit != usaha).
+  const topics = {
+    usaha: "peluang usaha modal kecil", airdrop: "cara garap tugas airdrop harian gimana",
+    caption: "buatkan caption kopi susu", resep: "resep nasi goreng telur",
+    belajar: "belajar bahasa inggris buat jualan", kredit: "kredit premium itu apa",
+    keamanan: "tips keamanan crypto", invoice: "cara cek invoice",
+    trading: "kalau long btc take profit 50rb bisa naik sekarang",
+    harga: "harga btc berapa", hitung: "hitung 250 x 12",
+    marginjualan: "modal 8000 jual 12000 untung berapa",
+    rencana: "rencana bisnis kopi", laporan: "laporan penjualan",
+    cv: "surat lamaran kerja", motivasi: "aku capek mau menyerah",
+    pantun: "buatkan pantun", coding: "contoh coding javascript",
+    kesehatan: "aku demam pusing", terjemah: "terjemahkan terima kasih",
+    pi: "apa itu pi network", wallet: "dompet vault gimana",
+    earn: "earn staking gimana", privasi: "terminal 3 privcheck apa",
+    kontak: "kontak developer", menu: "fitur aplikasi ini apa aja",
+    pembayaran: "pembayaran pi sudah aktif belum",
+    likuiditas: "likuiditas tipis bahaya apa"
+  };
+  const follows = ["selain itu", "terus gimana", "nomor 2", "ya", "sudah",
+    "kalo gitu gimana", "yang mana maksudnya", "contohnya", "risikonya apa",
+    "langkahnya gimana", "belum", "bagus gak"];
+  for (const [name, q] of Object.entries(topics)) {
+    const seq = chat([q, ...follows]);
+    assert.ok(seq[0], name + " initial");
+    seq.slice(1).forEach((a, i) => {
+      assert.ok(a, name + " follow-up " + follows[i]);
+      assert.doesNotMatch(a, /Biar saya jawab tepat/, name + " " + follows[i]);
+    });
+    assert.equal(D1AI.resolveContext(
+      [{ role: "user", text: q }, { role: "bot", text: String(seq[0]) }], "x").topic,
+      name, name + " topic not poisoned by bot text");
+  }
+  // Berita/tren with live snapshot; explicit topic switch wins.
+  const bn = chat(["berita terbaru", "selain itu", "nomor 1"],
+    { news: [{ title: "BTC naik" }, { title: "Saham hijau" }, { title: "ETH ramai" }, { title: "Pi ekosistem" }] });
+  assert.match(bn[0], /BTC naik/); assert.match(bn[1], /Pi ekosistem/);
+  const sw = chat(["peluang usaha modal kecil", "harga btc berapa", "selain itu"]);
+  assert.match(sw[1], /BTC sekarang \$47,335/);
+  assert.match(sw[2], /ETH/);
+  const sw2 = chat(["harga btc berapa", "peluang usaha modal kecil", "selain itu yang bikin untung apa"]);
+  assert.match(sw2[1], /Ide usaha/); assert.doesNotMatch(sw2[2], /BTC/);
+  // Entity-aware initials.
+  assert.match(D1AI.brainReply("resep nasi goreng"), /Nasi goreng \(2 porsi\)/);
+  assert.match(D1AI.brainReply("terjemahkan terima kasih sudah membeli"), /thank you for your purchase/);
+  assert.match(D1AI.brainReply("contoh coding python"), /print/);
+  assert.match(appJs, /brainReply\(text, brainCtx\)/);
 });
